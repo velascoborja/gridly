@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
+import type { McpTokenScope } from "@/lib/mcp-tokens";
 import { db } from "@/db";
 import { tags } from "@/db/schema";
 import { deriveEvolutionMetrics, summarizeEvolutionMetrics } from "@/lib/evolution";
@@ -13,33 +14,40 @@ import {
 } from "@/lib/mcp-tool-data";
 import { round2 } from "@/lib/calculations";
 import { getEvolutionSourcesForUser, getHistoricalYearsForUser } from "./historical-years";
+import { json, monthSchema, toolError, yearSchema } from "./mcp-shared";
+import { registerGridlyWriteTools } from "./mcp-write-tools";
 import { getYearData, getYearsForUser } from "./year-data";
 
-const SERVER_INSTRUCTIONS = [
-  "Gridly is a personal finance tracker. Every tool is read-only and scoped to the account that owns the access token.",
+const DOMAIN_INSTRUCTIONS = [
   "Amounts are euros (EUR). Rates (savingsRate, annualInterestRate) are fractions: 0.25 means 25%.",
   "A Gridly year has 12 months. Each month's startingBalance is the previous month's endingBalance; savings = totalIncome - totalExpenses.",
   "June and December can include an additionalPayslip (Spanish extra pay). Historical years are summary-only imports without monthly detail.",
   "Call list_years first when you don't know which years exist.",
+];
+
+const READ_ONLY_INSTRUCTIONS = [
+  "Gridly is a personal finance tracker. Every tool is read-only and scoped to the account that owns the access token.",
+  ...DOMAIN_INSTRUCTIONS,
+].join(" ");
+
+const READ_WRITE_INSTRUCTIONS = [
+  "Gridly is a personal finance tracker. Every tool is scoped to the account that owns the access token.",
+  "The write tools (add_entry, update_entry, delete_entry, update_month, update_recurring_expense, create_tag) change the user's real financial records:",
+  "make only the changes the user asked for, and confirm before deleting or changing several records.",
+  "Find entry ids with list_entries or get_month first; recurring expenses (kind \"recurring\") are edited with update_recurring_expense.",
+  "Every write recalculates the month chain and later years, and returns the resulting balances.",
+  ...DOMAIN_INSTRUCTIONS,
 ].join(" ");
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
 
-const yearSchema = z.number().int().min(1900).max(2200).describe("Calendar year, e.g. 2026");
-const monthSchema = z.number().int().min(1).max(12).describe("Month number, 1 = January … 12 = December");
+const notFound = toolError;
 
-function json(value: unknown) {
-  return { content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }] };
-}
-
-function notFound(message: string) {
-  return { isError: true, content: [{ type: "text" as const, text: message }] };
-}
-
-export function createGridlyMcpServer(userId: string) {
+/** Read tools are always available; write tools only for tokens with the "write" scope. */
+export function createGridlyMcpServer(userId: string, scope: McpTokenScope = "read") {
   const server = new McpServer(
-    { name: "gridly", version: "1.0.0" },
-    { instructions: SERVER_INSTRUCTIONS }
+    { name: "gridly", version: "1.1.0" },
+    { instructions: scope === "write" ? READ_WRITE_INSTRUCTIONS : READ_ONLY_INSTRUCTIONS }
   );
 
   server.registerTool(
@@ -157,6 +165,10 @@ export function createGridlyMcpServer(userId: string) {
       });
     }
   );
+
+  if (scope === "write") {
+    registerGridlyWriteTools(server, userId);
+  }
 
   return server;
 }

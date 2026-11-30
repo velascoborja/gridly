@@ -21,6 +21,9 @@ The helper explicitly owns and releases its client, including failures during co
 - Prefill: deletion of existing months and their dependent records, recreation, recurring copies, and downstream balances.
 - Annual recurring replacement: templates, selected monthly copies, and downstream balances. Earlier monthly values remain unchanged; their old template references become null as before.
 - Monthly fixed fields, additional entries, group movement/deletion, and monthly recurring changes, including associated group-child and series-tag writes.
+- MCP write tools (`add_entry`, `update_entry`, `delete_entry`, `update_month`, `update_recurring_expense`). They run the same shared mutations as the HTTP routes.
+
+Monthly fixed fields, additional entries and monthly recurring expenses are implemented once in `src/lib/server/mutations/`. These functions take the transaction client as their last argument and return a typed result instead of a `Response`; both the HTTP routes and the MCP tools open the transaction and call them inside it.
 
 Year creation validates the shared immediate-successor/current-calendar-year rule against the year list read under the user lock. The actual calendar year is server-derived. A jump to the current year still inserts only the requested year, derives its starting balance from the latest registered predecessor, and performs recurring copying and carry-over in the same transaction; no intermediate years or schema changes are introduced.
 
@@ -36,7 +39,7 @@ This change prevents new partially persisted operations. It does not automatical
 
 ## Verification
 
-Run `npm test`, `npm run lint`, and `npx tsc --noEmit` for local regression checks. Runtime tests exercise lock/commit/rollback order, connection cleanup, and absence of automatic retries; boundary tests verify that all fourteen financial entrypoints pass the transaction to dependent helpers. Existing CAS and domain tests remain in place.
+Run `npm test`, `npm run lint`, and `npx tsc --noEmit` for local regression checks. Runtime tests exercise lock/commit/rollback order, connection cleanup, and absence of automatic retries; boundary tests verify that all fourteen financial operations (route handlers, server actions and shared mutations) pass the transaction to dependent helpers, and that every route and MCP tool calls the shared mutations inside a transaction. Existing CAS and domain tests remain in place.
 
 For real PostgreSQL rollback and concurrency checks:
 

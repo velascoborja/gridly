@@ -23,6 +23,12 @@ test("MCP token creation validates the name, enforces the limit and is never cac
   assert.match(collection, /"Cache-Control": "no-store"/);
 });
 
+test("MCP token creation accepts an optional scope and rejects unknown ones", () => {
+  assert.match(collection, /parseMcpTokenScope\(body\?\.scope\)/);
+  assert.match(collection, /invalidScope/);
+  assert.match(collection, /createMcpTokenForUser\(user\.id, name, scope\)/);
+});
+
 test("MCP token revocation validates the id and scopes to the user", () => {
   assert.match(item, /Number\.isInteger\(id\) && id > 0|!Number\.isInteger\(id\) \|\| id <= 0/);
   assert.match(item, /revokeMcpTokenForUser\(user\.id, id\)/);

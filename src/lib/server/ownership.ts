@@ -23,6 +23,21 @@ export async function getOwnedMonth(userId: string, monthId: number, db: Databas
   return row[0]?.month ?? null;
 }
 
+export async function getOwnedMonthByNumber(
+  userId: string,
+  year: number,
+  month: number,
+  db: DatabaseExecutor = defaultDb,
+) {
+  const row = await db
+    .select({ month: months })
+    .from(months)
+    .innerJoin(years, eq(months.yearId, years.id))
+    .where(and(eq(years.userId, userId), eq(years.year, year), eq(months.month, month)));
+
+  return row[0]?.month ?? null;
+}
+
 export async function getOwnedEntry(userId: string, entryId: number, db: DatabaseExecutor = defaultDb) {
   const row = await db
     .select({ entry: additionalEntries })

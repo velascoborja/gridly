@@ -13,15 +13,17 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { MCP_TOKEN_NAME_MAX_LENGTH } from "@/lib/mcp-tokens";
+import { MCP_TOKEN_NAME_MAX_LENGTH, type McpTokenScope } from "@/lib/mcp-tokens";
 
 interface McpToken {
   id: number;
   name: string;
   tokenPrefix: string;
+  scope: McpTokenScope;
   createdAt: string | null;
   lastUsedAt: string | null;
 }
@@ -67,6 +69,7 @@ export function McpTokensCard() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [name, setName] = useState("");
+  const [allowWrites, setAllowWrites] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [newToken, setNewToken] = useState<string | null>(null);
   const [revokeCandidate, setRevokeCandidate] = useState<McpToken | null>(null);
@@ -109,7 +112,7 @@ export function McpTokensCard() {
       const response = await fetch("/api/user/mcp-tokens", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: trimmed }),
+        body: JSON.stringify({ name: trimmed, scope: allowWrites ? "write" : "read" }),
       });
       if (response.status === 409) {
         setError(t("limitError"));
@@ -121,6 +124,7 @@ export function McpTokensCard() {
       setTokens((current) => [summary, ...current]);
       setNewToken(token);
       setName("");
+      setAllowWrites(false);
     } catch (createError) {
       console.error("Failed to create MCP token:", createError);
       setError(t("createError"));
@@ -206,11 +210,11 @@ export function McpTokensCard() {
           </div>
         ) : null}
 
-        <form onSubmit={(event) => void handleCreate(event)} className="space-y-2">
-          <label htmlFor="mcp-token-name" className="text-sm font-medium text-foreground">
-            {t("nameLabel")}
-          </label>
-          <div className="flex flex-col gap-2 sm:flex-row">
+        <form onSubmit={(event) => void handleCreate(event)} className="space-y-3">
+          <div className="space-y-2">
+            <label htmlFor="mcp-token-name" className="block text-sm font-medium text-foreground">
+              {t("nameLabel")}
+            </label>
             <Input
               id="mcp-token-name"
               value={name}
@@ -221,11 +225,25 @@ export function McpTokensCard() {
               autoComplete="off"
               className="sm:max-w-xs"
             />
-            <Button type="submit" disabled={isCreating || name.trim().length === 0} aria-busy={isCreating} className="gap-1.5">
-              {isCreating ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4" />}
-              {isCreating ? t("creating") : t("create")}
-            </Button>
           </div>
+          <label htmlFor="mcp-token-write" className="flex items-start gap-3">
+            <input
+              id="mcp-token-write"
+              type="checkbox"
+              checked={allowWrites}
+              onChange={(event) => setAllowWrites(event.target.checked)}
+              disabled={isCreating}
+              className="mt-0.5 size-4 shrink-0 rounded border-border accent-primary"
+            />
+            <span className="space-y-0.5">
+              <span className="block text-sm font-medium text-foreground">{t("allowWrites")}</span>
+              <span className="block text-sm text-muted-foreground">{t("allowWritesDescription")}</span>
+            </span>
+          </label>
+          <Button type="submit" disabled={isCreating || name.trim().length === 0} aria-busy={isCreating} className="gap-1.5">
+            {isCreating ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4" />}
+            {isCreating ? t("creating") : t("create")}
+          </Button>
         </form>
 
         {isLoading ? (
@@ -240,7 +258,12 @@ export function McpTokensCard() {
             {tokens.map((token) => (
               <li key={token.id} className="flex items-center justify-between gap-3 py-3">
                 <div className="min-w-0 space-y-0.5">
-                  <p className="truncate text-sm font-medium text-foreground">{token.name}</p>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <p className="truncate text-sm font-medium text-foreground">{token.name}</p>
+                    <Badge variant={token.scope === "write" ? "secondary" : "outline"}>
+                      {token.scope === "write" ? t("scopeWrite") : t("scopeRead")}
+                    </Badge>
+                  </div>
                   <p className="truncate font-mono text-xs text-muted-foreground">{token.tokenPrefix}…</p>
                   <p className="text-xs text-muted-foreground">
                     {t("createdOn", { date: formatDate(token.createdAt) })}

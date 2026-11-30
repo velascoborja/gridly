@@ -1,6 +1,6 @@
 # Feature: MCP Server (AI Assistant Access)
 
-Gridly exposes a [Model Context Protocol](https://modelcontextprotocol.io) server so Claude (or any MCP client) can read a user's financial data. Phase 1 is **read-only**: no tool writes to the database.
+Gridly exposes a [Model Context Protocol](https://modelcontextprotocol.io) server so Claude (or any MCP client) can read a user's financial data and, with a token that allows it, record changes. Every token is read-only unless it was created with the `write` scope.
 
 ## Endpoint
 
@@ -21,7 +21,8 @@ MCP clients can't use the NextAuth session cookie, so the endpoint authenticates
 
 - **Format:** `gridly_mcp_` + 32 random bytes in base64url (43 characters). Malformed values are rejected before any database query.
 - **Storage:** only the SHA-256 hash (`token_hash`, unique) and a display prefix (`gridly_mcp_` + 4 chars) are stored. The plaintext is returned once, at creation, and never again. Generation and hashing live in the server-only `src/lib/server/mcp-token-crypto.ts`, so the client bundle never imports `node:crypto`.
-- **Lookup:** `authenticateMcpRequest` hashes the presented token, updates `last_used_at` and returns the owning `userId` in a single `UPDATE … RETURNING`. An unknown or revoked token returns `401` with `WWW-Authenticate: Bearer realm="gridly-mcp"`.
+- **Scope:** `read` (default) or `write`, chosen when the token is created and never changed afterwards; to change it, create another token. Stored values other than `write` are treated as `read` (`toMcpTokenScope`).
+- **Lookup:** `authenticateMcpRequest` hashes the presented token, updates `last_used_at` and returns the owning `userId` and the token `scope` in a single `UPDATE … RETURNING`. An unknown or revoked token returns `401` with `WWW-Authenticate: Bearer realm="gridly-mcp"`.
 - **Limit:** 10 tokens per user (`MCP_TOKENS_PER_USER_LIMIT`). Names are trimmed, 1–60 characters.
 - **Revocation** deletes the row, so access ends on the next request. Tokens cascade-delete with the user.
 
@@ -34,6 +35,7 @@ MCP clients can't use the NextAuth session cookie, so the endpoint authenticates
 | `name` | text NOT NULL | User label, e.g. "Claude" |
 | `token_hash` | text NOT NULL UNIQUE | SHA-256 hex of the token |
 | `token_prefix` | text NOT NULL | Shown in Settings to recognise the token |
+| `scope` | text NOT NULL DEFAULT `'read'` | `read` or `write` (`drizzle/0008_mcp_token_scope.sql`) |
 | `created_at` | timestamp | `defaultNow()` |
 | `last_used_at` | timestamp | Updated on every authenticated MCP request |
 
@@ -42,16 +44,16 @@ MCP clients can't use the NextAuth session cookie, so the endpoint authenticates
 | Method | Route | Result |
 |---|---|---|
 | `GET` | `/api/user/mcp-tokens` | The user's tokens (no hashes, no plaintext) |
-| `POST` | `/api/user/mcp-tokens` `{ name }` | `201` with `{ token, …summary }`; `400 invalidName`; `409 tokenLimitReached` |
+| `POST` | `/api/user/mcp-tokens` `{ name, scope? }` | `201` with `{ token, …summary }`; `400 invalidName`; `400 invalidScope`; `409 tokenLimitReached`. A missing `scope` creates a read-only token |
 | `DELETE` | `/api/user/mcp-tokens/[tokenId]` | `204`; `404` if the token isn't the user's |
 
 ### Settings UI
 
-`McpTokensCard` (`src/components/settings/mcp-tokens-card.tsx`) sits on the Settings page between Tags and Help. It shows the endpoint URL (built from `window.location.origin`) with a copy button, a form to create a named token, a one-time panel with the new plaintext token, and the token list with created and last-used dates. Revoking confirms through `AlertDialog`. Strings live under `Settings.mcp` in `messages/es.json` and `messages/en.json`.
+`McpTokensCard` (`src/components/settings/mcp-tokens-card.tsx`) sits on the Settings page between Tags and Help. It shows the endpoint URL (built from `window.location.origin`) with a copy button, a form to create a named token with an "Allow changes" checkbox (unchecked creates a read-only token), a one-time panel with the new plaintext token, and the token list with a scope badge and created and last-used dates. Revoking confirms through `AlertDialog`. Strings live under `Settings.mcp` in `messages/es.json` and `messages/en.json`.
 
-## Tools
+## Read tools
 
-Defined in `src/lib/server/mcp-server.ts`. All of them carry `readOnlyHint: true` and are scoped to the token owner's `userId`. They reuse the same loaders the UI uses (`getYearData`, `getYearsForUser`, `getHistoricalYearsForUser`, `getEvolutionSourcesForUser`), so balances and the month chain match the app exactly. The output shaping is pure and unit-tested in `src/lib/mcp-tool-data.ts`.
+Defined in `src/lib/server/mcp-server.ts` and available to every token. All of them carry `readOnlyHint: true` and are scoped to the token owner's `userId`. They reuse the same loaders the UI uses (`getYearData`, `getYearsForUser`, `getHistoricalYearsForUser`, `getEvolutionSourcesForUser`), so balances and the month chain match the app exactly. The output shaping is pure and unit-tested in `src/lib/mcp-tool-data.ts`.
 
 | Tool | Input | Returns |
 |---|---|---|
@@ -68,11 +70,38 @@ Notes:
 - `tag` matches the exact tag name, ignoring case and accents. `search` matches text in the entry label or group name, also ignoring case and accents.
 - Amounts are euros rounded to 2 decimals. Rates are fractions (`0.25` = 25%).
 - A missing year or month returns a tool error (`isError: true`) with a hint to call `list_years`. Out-of-range arguments are rejected by the Zod input schemas.
-- The server sends `instructions` describing these units and the domain rules (month chain, June/December extra pay).
+- The server sends `instructions` describing these units and the domain rules (month chain, June/December extra pay). With a write token the instructions also say that the write tools change real records and ask the client to confirm deletions and bulk changes.
+
+## Write tools
+
+Defined in `src/lib/server/mcp-write-tools.ts`. `createGridlyMcpServer(userId, scope)` registers them only when the token scope is `write`, so a read-only token doesn't see them in `tools/list` and gets an error if it calls one.
+
+They don't write to the database themselves. Each tool resolves the MCP arguments (year and month numbers, tag and group names) inside `withFinancialTransaction` and then calls the same shared mutation in `src/lib/server/mutations/` that the HTTP route uses. Validation, ownership checks, completion locks, manual-override flags and `propagateYearCarryOver` therefore behave exactly as in the app, and the whole write, including downstream years, commits or rolls back together. After the mutation, the tool reloads the year with `getYearData` on the same transaction and returns the result with the affected months' balances (`describeBalancesAfterWrite` in `src/lib/mcp-tool-data.ts`).
+
+| Tool | Input | Mutation | Annotations |
+|---|---|---|---|
+| `add_entry` | `year`, `month`, `type`, `label`, `amount`, optional `tag`, `group`, `isInvestment`, `isRecurring` | `createAdditionalEntry` | additive |
+| `update_entry` | `entryId`, optional `label`, `amount`, `tag` (`null` removes it), `isInvestment`, `isRecurring`, `isCompleted`, `month` (same year) | `updateAdditionalEntry` | destructive, idempotent |
+| `delete_entry` | `entryId` | `deleteAdditionalEntry` | destructive |
+| `update_month` | `year`, `month`, optional `payslip`, `additionalPayslip`, `interests`, `homeExpense`, `personalExpense`, `personalRemaining`, `investment` | `updateMonthFields` | destructive, idempotent |
+| `update_recurring_expense` | `entryId`, optional `label`, `amount`, `tag` | `updateMonthlyRecurringExpense` | destructive, idempotent |
+| `create_tag` | `name`, `color` (a `TAG_COLOR_KEYS` key) | `createTag` | additive |
+
+Notes:
+
+- Entry ids come from `list_entries` or `get_month`. Entries with `kind: "additional"` use `update_entry` / `delete_entry`; `kind: "recurring"` use `update_recurring_expense`.
+- `tag` and `group` are matched by name, ignoring case and accents (`findByName`). An unknown or ambiguous name is a tool error. An entry in a group takes the group's tag, so `add_entry` rejects `tag` together with `group`. `create_tag` rejects a name that already exists.
+- Amounts are rounded to 2 decimals. Entry amounts must be positive (the type decides the sign); month fields and recurring amounts can be zero.
+- Values set with `update_month` mark the field as a manual override, like an edit in the app. A tag change on a recurring expense created from the annual template applies to the template and every month (`tagAppliedToWholeSeries: true` in the result).
+- Completed entries and entries in a completed group are locked. `update_entry` with only `isCompleted: false` reopens one.
+- Mutation error codes are turned into readable messages by `describeMutationError`.
+- Out of scope on purpose, because one call could overwrite or delete a lot: creating, configuring, prefilling or deleting years, annual recurring templates, groups, historical imports, and deleting tags.
+- The stateless transport doesn't deduplicate retries: if a client retries `add_entry` after a network error, the entry can be added twice. The returned balances let the client check.
+- There is no separate audit log; `last_used_at` shows which token was used last.
 
 ## Connecting a client
 
-1. In Gridly, open Settings → "Acceso para asistentes de IA (MCP)", create a token and copy it.
+1. In Gridly, open Settings → "Acceso para asistentes de IA (MCP)", create a token (check "Permitir cambios" if the assistant should record changes) and copy it.
 2. Add a remote MCP server in the client with the endpoint URL and the token:
    - **claude.ai / Claude app** (Settings → Connectors → custom connector): header name `x-api-key`, value the token.
    - **Claude Code:**
@@ -84,6 +113,19 @@ Notes:
 
 Clients that only support OAuth for remote connectors can't use personal tokens; OAuth support is a possible later phase.
 
+## Shared mutations
+
+`src/lib/server/mutations/` holds the write logic for monthly fields (`months.ts`), additional entries (`entries.ts`), monthly recurring expenses (`recurring.ts`) and tag creation (`tags.ts`). Each financial mutation takes the caller's `FinancialTransaction` as its last argument and returns a `MutationResult` (`result.ts`): `{ ok: true, value }`, or `{ ok: false, status, error, details? }` returned before any write. HTTP routes map it to a `Response` with `mutationResponse` / `failureResponse`; MCP tools map it to a tool result. `tests/financial-write-boundaries.test.mjs` checks that every caller runs these functions inside `withFinancialTransaction` and passes its client.
+
+## Deploying
+
+Apply `drizzle/0008_mcp_token_scope.sql` (or `npx drizzle-kit push`) before deploying code that reads `mcp_tokens.scope`.
+
+## Testing
+
+- `tests/mcp-write-tools.test.mjs` runs the real MCP server through the SDK's in-memory client against a stubbed Neon connection: tool lists per scope, annotations, a full `add_entry`, `delete_entry`, completion locks and rejected inputs without writes.
+- `src/app/api/mcp/route.test.ts` and `src/app/api/user/mcp-tokens/route.test.ts` check authentication, scope handling and that write tools go through the shared mutations.
+
 ## Future phases
 
-Write tools (adding and editing entries, assigning tags) need the financial write logic that now lives in the route handlers (`withFinancialTransaction`, ownership checks, `propagateYearCarryOver`) to move into shared server functions first, so HTTP routes and MCP tools run the same code.
+Possible next steps: OAuth for clients that can't send a static header, an idempotency key for `add_entry`, and an audit log of MCP writes.

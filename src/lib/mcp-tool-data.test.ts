@@ -1,7 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { computeMonthChain } from "./calculations.ts";
-import { describeMonth, filterYearEntries, sumEntries, summarizeYear } from "./mcp-tool-data.ts";
+import {
+  describeBalancesAfterWrite,
+  describeMonth,
+  describeMutationError,
+  filterYearEntries,
+  findByName,
+  sumEntries,
+  summarizeYear,
+} from "./mcp-tool-data.ts";
 
 const food = { id: 1, name: "Comida", color: "green" };
 const leisure = { id: 2, name: "Ocio", color: "blue" };
@@ -127,3 +135,27 @@ test("describeMonth exposes balances, fixed figures and entries", () => {
 function round(value: number) {
   return Math.round(value * 100) / 100;
 }
+
+test("findByName matches names ignoring case, accents and surrounding spaces", () => {
+  const tags = [{ id: 1, name: "Café" }, { id: 2, name: "Ocio" }, { id: 3, name: "cafe" }];
+  assert.deepEqual(findByName(tags, "  CAFE ", (tag) => tag.name).map((tag) => tag.id), [1, 3]);
+  assert.deepEqual(findByName(tags, "ocio", (tag) => tag.name).map((tag) => tag.id), [2]);
+  assert.deepEqual(findByName(tags, "Viajes", (tag) => tag.name), []);
+});
+
+test("describeBalancesAfterWrite returns the requested months and the year's final balance", () => {
+  const data = yearData();
+  const [jan, feb] = summarizeYear(data).months;
+  const result = describeBalancesAfterWrite(data, [2]);
+  assert.deepEqual(result.months.map((month) => month.month), [2]);
+  assert.equal(result.months[0].startingBalance, jan.endingBalance);
+  assert.equal(result.months[0].endingBalance, feb.endingBalance);
+  assert.equal(result.yearFinalBalance, feb.endingBalance);
+  assert.deepEqual(describeBalancesAfterWrite(data, []).months, []);
+});
+
+test("describeMutationError explains domain errors and passes others through", () => {
+  assert.match(describeMutationError("completed_locked"), /marked as completed/);
+  assert.match(describeMutationError("PERSONAL_REMAINING_OUT_OF_RANGE"), /personalRemaining/);
+  assert.equal(describeMutationError("Entry not found"), "Entry not found");
+});

@@ -1,13 +1,20 @@
 import { and, count, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { mcpTokens } from "@/db/schema";
-import { MCP_TOKENS_PER_USER_LIMIT, extractMcpToken, mcpTokenDisplayPrefix } from "@/lib/mcp-tokens";
+import {
+  MCP_TOKENS_PER_USER_LIMIT,
+  extractMcpToken,
+  mcpTokenDisplayPrefix,
+  toMcpTokenScope,
+  type McpTokenScope,
+} from "@/lib/mcp-tokens";
 import { generateMcpToken, hashMcpToken } from "./mcp-token-crypto";
 
 export interface McpTokenSummary {
   id: number;
   name: string;
   tokenPrefix: string;
+  scope: McpTokenScope;
   createdAt: string | null;
   lastUsedAt: string | null;
 }
@@ -17,6 +24,7 @@ function toSummary(row: typeof mcpTokens.$inferSelect): McpTokenSummary {
     id: row.id,
     name: row.name,
     tokenPrefix: row.tokenPrefix,
+    scope: toMcpTokenScope(row.scope),
     createdAt: row.createdAt?.toISOString() ?? null,
     lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
   };
@@ -31,7 +39,7 @@ export async function listMcpTokensForUser(userId: string): Promise<McpTokenSumm
   return rows.map(toSummary);
 }
 
-export async function createMcpTokenForUser(userId: string, name: string) {
+export async function createMcpTokenForUser(userId: string, name: string, scope: McpTokenScope = "read") {
   const [{ value: existing }] = await db
     .select({ value: count() })
     .from(mcpTokens)
@@ -48,6 +56,7 @@ export async function createMcpTokenForUser(userId: string, name: string) {
       name,
       tokenHash: hashMcpToken(token),
       tokenPrefix: mcpTokenDisplayPrefix(token),
+      scope,
     })
     .returning();
 
@@ -63,7 +72,12 @@ export async function revokeMcpTokenForUser(userId: string, tokenId: number) {
   return row !== undefined;
 }
 
-export async function authenticateMcpRequest(headers: Pick<Headers, "get">): Promise<string | null> {
+export interface McpAuthentication {
+  userId: string;
+  scope: McpTokenScope;
+}
+
+export async function authenticateMcpRequest(headers: Pick<Headers, "get">): Promise<McpAuthentication | null> {
   const token = extractMcpToken(headers);
   if (!token) return null;
 
@@ -71,7 +85,7 @@ export async function authenticateMcpRequest(headers: Pick<Headers, "get">): Pro
     .update(mcpTokens)
     .set({ lastUsedAt: new Date() })
     .where(eq(mcpTokens.tokenHash, hashMcpToken(token)))
-    .returning({ userId: mcpTokens.userId });
+    .returning({ userId: mcpTokens.userId, scope: mcpTokens.scope });
 
-  return row?.userId ?? null;
+  return row ? { userId: row.userId, scope: toMcpTokenScope(row.scope) } : null;
 }

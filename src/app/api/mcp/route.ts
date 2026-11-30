@@ -14,14 +14,14 @@ function jsonRpcError(status: number, message: string, headers: Record<string, s
 }
 
 export async function POST(request: Request) {
-  const userId = await authenticateMcpRequest(request.headers);
-  if (!userId) {
+  const auth = await authenticateMcpRequest(request.headers);
+  if (!auth) {
     return jsonRpcError(401, "Unauthorized", { "WWW-Authenticate": 'Bearer realm="gridly-mcp"' });
   }
 
   // Stateless mode: a fresh server and transport per request, so each serverless
   // invocation is independent and no session state is kept between calls.
-  const server = createGridlyMcpServer(userId);
+  const server = createGridlyMcpServer(auth.userId, auth.scope);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
