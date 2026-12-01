@@ -1,16 +1,39 @@
-import test from "node:test";
 import assert from "node:assert/strict";
+import test from "node:test";
 
-test("horizontal swipe direction ignores short or mostly vertical gestures", async () => {
-  const { getHorizontalSwipeDirection } = await import(new URL("./mobile-swipe.ts", import.meta.url).href);
+const loadSwipe = () => import(new URL("./mobile-swipe.ts", import.meta.url).href);
 
-  assert.equal(getHorizontalSwipeDirection({ startX: 40, startY: 10, endX: 88, endY: 12 }), null);
-  assert.equal(getHorizontalSwipeDirection({ startX: 40, startY: 10, endX: 130, endY: 78 }), null);
+test("swipe axis waits for enough movement and prefers vertical when ambiguous", async () => {
+  const { getSwipeAxis } = await loadSwipe();
+
+  assert.equal(getSwipeAxis(4, 3), null);
+  assert.equal(getSwipeAxis(-30, 6), "horizontal");
+  assert.equal(getSwipeAxis(20, 18), "vertical");
+  assert.equal(getSwipeAxis(2, 40), "vertical");
 });
 
-test("horizontal swipe direction maps left and right swipes", async () => {
-  const { getHorizontalSwipeDirection } = await import(new URL("./mobile-swipe.ts", import.meta.url).href);
+test("drag offset follows the finger and resists towards a missing month", async () => {
+  const { getSwipeDragOffset } = await loadSwipe();
 
-  assert.equal(getHorizontalSwipeDirection({ startX: 140, startY: 20, endX: 48, endY: 26 }), "next");
-  assert.equal(getHorizontalSwipeDirection({ startX: 48, startY: 20, endX: 140, endY: 26 }), "previous");
+  assert.equal(getSwipeDragOffset(-120, { canGoPrevious: true, canGoNext: true }), -120);
+  assert.equal(getSwipeDragOffset(80, { canGoPrevious: true, canGoNext: false }), 80);
+  assert.equal(getSwipeDragOffset(100, { canGoPrevious: false, canGoNext: true }), 20);
+  assert.equal(getSwipeDragOffset(-600, { canGoPrevious: true, canGoNext: false }), -48);
+});
+
+test("release direction ignores short slow drags and maps left and right swipes", async () => {
+  const { getSwipeReleaseDirection } = await loadSwipe();
+
+  assert.equal(getSwipeReleaseDirection({ deltaX: 0, velocityX: 0 }), null);
+  assert.equal(getSwipeReleaseDirection({ deltaX: -40, velocityX: -0.1 }), null);
+  assert.equal(getSwipeReleaseDirection({ deltaX: -92, velocityX: 0 }), "next");
+  assert.equal(getSwipeReleaseDirection({ deltaX: 92, velocityX: 0 }), "previous");
+});
+
+test("a quick flick commits with less distance and a flick back cancels", async () => {
+  const { getSwipeReleaseDirection } = await loadSwipe();
+
+  assert.equal(getSwipeReleaseDirection({ deltaX: -30, velocityX: -0.8 }), "next");
+  assert.equal(getSwipeReleaseDirection({ deltaX: 30, velocityX: 0.8 }), "previous");
+  assert.equal(getSwipeReleaseDirection({ deltaX: -120, velocityX: 0.6 }), null);
 });

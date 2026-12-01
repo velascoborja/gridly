@@ -18,7 +18,7 @@ import { sortAdditionalEntriesDesc } from "@/lib/additional-entries";
 import { applyRecurringSeriesTag, sortRecurringExpensesAsc } from "@/lib/recurring-expenses";
 import { cn, formatCurrency, formatMonthName } from "@/lib/utils";
 import { computeMonthChain } from "@/lib/calculations";
-import { getHorizontalSwipeDirection } from "@/lib/mobile-swipe";
+import { getSwipeAxis, getSwipeDragOffset, getSwipeReleaseDirection, type HorizontalSwipeDirection, type SwipeAxis } from "@/lib/mobile-swipe";
 import type { MonthData, YearData, AdditionalEntry, AdditionalEntryGroup, RecurringExpense, Tag, YearRecurringExpense } from "@/lib/types";
 
 interface Props {
@@ -78,11 +78,37 @@ type MovingAdditionalGroup = {
   sourceMonthId: number;
 };
 
-type SwipeStart = {
+type SwipeGesture = {
   pointerId: number;
   x: number;
   y: number;
+  axis: SwipeAxis | null;
+  offset: number;
+  lastX: number;
+  lastTime: number;
+  velocityX: number;
+  reducedMotion: boolean;
 };
+
+type PendingSwipeEnter = {
+  month: number;
+  direction: HorizontalSwipeDirection;
+};
+
+// Month swipe motion (DESIGN.md §8): the outgoing month leaves with ease-in, the
+// incoming one enters from the opposite side with the app's ease-out curve.
+const SWIPE_EXIT_DURATION_MS = 140;
+const SWIPE_ENTER_DURATION_MS = 240;
+const SWIPE_SETTLE_DURATION_MS = 200;
+const SWIPE_REDUCED_FADE_DURATION_MS = 150;
+const SWIPE_EXIT_OFFSET_RATIO = 0.5;
+const SWIPE_ENTER_OFFSET_RATIO = 0.3;
+// Safety net so the content never stays hidden if the month change does not render.
+const SWIPE_ENTER_FALLBACK_MS = 600;
+const SWIPE_EASE_OUT = "cubic-bezier(0.16, 1, 0.3, 1)";
+const SWIPE_EASE_IN = "cubic-bezier(0.4, 0, 1, 1)";
+
+const swipeTranslate = (offset: number) => `translate3d(${offset}px, 0, 0)`;
 
 const interactiveSwipeIgnoreSelector = "a, button, input, textarea, select, [role='button'], [role='dialog'], [draggable='true']";
 
@@ -172,7 +198,11 @@ export function MonthOverview({
   const activeMonthTabRef = useRef<HTMLDivElement>(null);
   const fixedEditorsInnerRef = useRef<HTMLDivElement>(null);
   const fixedEditorsFrameRef = useRef<number | null>(null);
-  const swipeStartRef = useRef<SwipeStart | null>(null);
+  const swipeGestureRef = useRef<SwipeGesture | null>(null);
+  const swipeContentRef = useRef<HTMLDivElement>(null);
+  const swipeAnimationRef = useRef<Animation | null>(null);
+  const pendingSwipeEnterRef = useRef<PendingSwipeEnter | null>(null);
+  const swipeEnterFallbackRef = useRef<number | null>(null);
   const sortedMonths = [...months].sort((a, b) => a.month - b.month);
 
   useEffect(() => {
@@ -293,39 +323,234 @@ export function MonthOverview({
     [onMonthSelect]
   );
 
+  const resetSwipeContent = useCallback(() => {
+    const content = swipeContentRef.current;
+    if (!content) return;
+    content.style.transform = "";
+    content.style.opacity = "";
+    content.style.willChange = "";
+  }, []);
+
+  const stopSwipeAnimation = useCallback(() => {
+    swipeAnimationRef.current?.cancel();
+    swipeAnimationRef.current = null;
+  }, []);
+
+  /**
+   * Runs one swipe animation on the month content. Settle and enter animations
+   * clear themselves when done; the exit animation keeps its final frame so the
+   * old month stays hidden until the new one starts entering.
+   */
+  const runSwipeAnimation = useCallback((
+    keyframes: Keyframe[],
+    options: { duration: number; easing: string },
+    { keepFinalFrame = false, onFinish }: { keepFinalFrame?: boolean; onFinish?: () => void } = {}
+  ) => {
+    const content = swipeContentRef.current;
+    stopSwipeAnimation();
+    resetSwipeContent();
+
+    if (!content || typeof content.animate !== "function") {
+      onFinish?.();
+      return;
+    }
+
+    content.style.willChange = "transform, opacity";
+    const animation = content.animate(keyframes, { ...options, fill: "forwards" });
+    swipeAnimationRef.current = animation;
+    animation.onfinish = () => {
+      if (swipeAnimationRef.current !== animation) return;
+      if (!keepFinalFrame) {
+        swipeAnimationRef.current = null;
+        animation.cancel();
+        resetSwipeContent();
+      }
+      onFinish?.();
+    };
+  }, [resetSwipeContent, stopSwipeAnimation]);
+
+  const settleSwipeContent = useCallback((fromOffset: number) => {
+    if (fromOffset === 0) {
+      resetSwipeContent();
+      return;
+    }
+
+    runSwipeAnimation(
+      [{ transform: swipeTranslate(fromOffset) }, { transform: swipeTranslate(0) }],
+      { duration: SWIPE_SETTLE_DURATION_MS, easing: SWIPE_EASE_OUT }
+    );
+  }, [resetSwipeContent, runSwipeAnimation]);
+
+  const playSwipeEnter = useCallback((direction: HorizontalSwipeDirection, reducedMotion: boolean) => {
+    if (reducedMotion) {
+      runSwipeAnimation(
+        [{ opacity: 0 }, { opacity: 1 }],
+        { duration: SWIPE_REDUCED_FADE_DURATION_MS, easing: SWIPE_EASE_OUT }
+      );
+      return;
+    }
+
+    const width = swipeContentRef.current?.getBoundingClientRect().width || window.innerWidth;
+    // The next month comes in from the right, the previous one from the left.
+    const enterOffset = (direction === "next" ? 1 : -1) * width * SWIPE_ENTER_OFFSET_RATIO;
+    runSwipeAnimation(
+      [
+        { transform: swipeTranslate(enterOffset), opacity: 0 },
+        { transform: swipeTranslate(0), opacity: 1 },
+      ],
+      { duration: SWIPE_ENTER_DURATION_MS, easing: SWIPE_EASE_OUT }
+    );
+  }, [runSwipeAnimation]);
+
+  const commitSwipe = useCallback((
+    targetMonth: number,
+    direction: HorizontalSwipeDirection,
+    fromOffset: number,
+    reducedMotion: boolean
+  ) => {
+    if (!onMonthSelect) return;
+
+    const selectTargetMonth = () => {
+      pendingSwipeEnterRef.current = { month: targetMonth, direction };
+      onMonthSelect(targetMonth);
+
+      if (swipeEnterFallbackRef.current !== null) window.clearTimeout(swipeEnterFallbackRef.current);
+      swipeEnterFallbackRef.current = window.setTimeout(() => {
+        swipeEnterFallbackRef.current = null;
+        if (pendingSwipeEnterRef.current?.month !== targetMonth) return;
+        pendingSwipeEnterRef.current = null;
+        playSwipeEnter(direction, reducedMotion);
+      }, SWIPE_ENTER_FALLBACK_MS);
+    };
+
+    if (reducedMotion) {
+      selectTargetMonth();
+      return;
+    }
+
+    const width = swipeContentRef.current?.getBoundingClientRect().width || window.innerWidth;
+    const exitSign = direction === "next" ? -1 : 1;
+    const exitOffset = exitSign * Math.max(Math.abs(fromOffset), width * SWIPE_EXIT_OFFSET_RATIO);
+
+    runSwipeAnimation(
+      [
+        { transform: swipeTranslate(fromOffset), opacity: 1 },
+        { transform: swipeTranslate(exitOffset), opacity: 0 },
+      ],
+      { duration: SWIPE_EXIT_DURATION_MS, easing: SWIPE_EASE_IN },
+      { keepFinalFrame: true, onFinish: selectTargetMonth }
+    );
+  }, [onMonthSelect, playSwipeEnter, runSwipeAnimation]);
+
+  // The new month renders hidden behind the finished exit frame; start its entrance
+  // before paint so the old content never flashes back.
+  useLayoutEffect(() => {
+    const pending = pendingSwipeEnterRef.current;
+    if (!pending || pending.month !== monthNumber) return;
+
+    pendingSwipeEnterRef.current = null;
+    if (swipeEnterFallbackRef.current !== null) {
+      window.clearTimeout(swipeEnterFallbackRef.current);
+      swipeEnterFallbackRef.current = null;
+    }
+    playSwipeEnter(pending.direction, window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }, [monthNumber, playSwipeEnter]);
+
+  useEffect(() => {
+    return () => {
+      swipeAnimationRef.current?.cancel();
+      if (swipeEnterFallbackRef.current !== null) window.clearTimeout(swipeEnterFallbackRef.current);
+    };
+  }, []);
+
   const handleSwipePointerDown = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     if (!onMonthSelect || event.pointerType === "mouse") return;
     if (!window.matchMedia("(max-width: 767px)").matches) return;
     if (event.target instanceof Element && event.target.closest(interactiveSwipeIgnoreSelector)) return;
+    // Ignore new touches while the current month is still leaving.
+    if (pendingSwipeEnterRef.current) return;
 
-    swipeStartRef.current = {
+    stopSwipeAnimation();
+    resetSwipeContent();
+    swipeGestureRef.current = {
       pointerId: event.pointerId,
       x: event.clientX,
       y: event.clientY,
+      axis: null,
+      offset: 0,
+      lastX: event.clientX,
+      lastTime: event.timeStamp,
+      velocityX: 0,
+      reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     };
-  }, [onMonthSelect]);
+  }, [onMonthSelect, resetSwipeContent, stopSwipeAnimation]);
+
+  const handleSwipePointerMove = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    const gesture = swipeGestureRef.current;
+    if (!gesture || gesture.pointerId !== event.pointerId) return;
+
+    const deltaX = event.clientX - gesture.x;
+
+    if (gesture.axis === null) {
+      gesture.axis = getSwipeAxis(deltaX, event.clientY - gesture.y);
+      if (gesture.axis === "vertical") {
+        // Vertical scrolling stays with the browser.
+        swipeGestureRef.current = null;
+        return;
+      }
+      if (gesture.axis === null) return;
+    }
+
+    const elapsed = event.timeStamp - gesture.lastTime;
+    if (elapsed > 0) {
+      const sampleVelocity = (event.clientX - gesture.lastX) / elapsed;
+      gesture.velocityX = gesture.velocityX * 0.2 + sampleVelocity * 0.8;
+    }
+    gesture.lastX = event.clientX;
+    gesture.lastTime = event.timeStamp;
+
+    if (gesture.reducedMotion) return;
+
+    const content = swipeContentRef.current;
+    if (!content) return;
+    gesture.offset = getSwipeDragOffset(deltaX, {
+      canGoPrevious: Boolean(previousMonth),
+      canGoNext: Boolean(nextMonth),
+    });
+    content.style.willChange = "transform";
+    content.style.transform = swipeTranslate(gesture.offset);
+  }, [nextMonth, previousMonth]);
 
   const handleSwipePointerUp = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
-    const swipeStart = swipeStartRef.current;
-    swipeStartRef.current = null;
-    if (!swipeStart || swipeStart.pointerId !== event.pointerId || !onMonthSelect) return;
+    const gesture = swipeGestureRef.current;
+    if (!gesture || gesture.pointerId !== event.pointerId) return;
+    swipeGestureRef.current = null;
+    if (gesture.axis !== "horizontal") return;
 
-    const direction = getHorizontalSwipeDirection({
-      startX: swipeStart.x,
-      startY: swipeStart.y,
-      endX: event.clientX,
-      endY: event.clientY,
+    const direction = getSwipeReleaseDirection({
+      deltaX: event.clientX - gesture.x,
+      velocityX: gesture.velocityX,
     });
 
     if (direction === "next" && nextMonth) {
-      onMonthSelect(nextMonth.month);
+      commitSwipe(nextMonth.month, direction, gesture.offset, gesture.reducedMotion);
       return;
     }
 
     if (direction === "previous" && previousMonth) {
-      onMonthSelect(previousMonth.month);
+      commitSwipe(previousMonth.month, direction, gesture.offset, gesture.reducedMotion);
+      return;
     }
-  }, [nextMonth, onMonthSelect, previousMonth]);
+
+    settleSwipeContent(gesture.offset);
+  }, [commitSwipe, nextMonth, previousMonth, settleSwipeContent]);
+
+  const handleSwipePointerCancel = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    const gesture = swipeGestureRef.current;
+    if (!gesture || gesture.pointerId !== event.pointerId) return;
+    swipeGestureRef.current = null;
+    settleSwipeContent(gesture.offset);
+  }, [settleSwipeContent]);
 
   const recompute = useCallback((updated: MonthData[]) => {
     return computeMonthChain(updated, config.startingBalance, config.interestRate);
@@ -662,14 +887,7 @@ export function MonthOverview({
     </FixedPlanPanel>
   );
   return (
-    <div
-      className="md:touch-auto touch-pan-y"
-      onPointerDown={handleSwipePointerDown}
-      onPointerUp={handleSwipePointerUp}
-      onPointerCancel={() => {
-        swipeStartRef.current = null;
-      }}
-    >
+<div>
       <div className="mb-6 overflow-hidden rounded-lg border border-border/70 bg-background/90 shadow-sm">
         <div className="flex items-center gap-2 border-b border-border/70 px-3 py-3 sm:px-4">
           {previousMonth ? (
@@ -787,309 +1005,321 @@ export function MonthOverview({
         </div>
       </div>
 
-      <Card
-        className={cn(
-          "relative mb-6 overflow-hidden border-hero-border text-hero-foreground shadow-hero transition-colors duration-500",
-          isPastMonth
-            ? "surface-hero-past"
-            : isSelectedMonthCurrent
-              ? "surface-hero shadow-hero-current"
-              : "surface-hero-future"
-        )}
-      >
-        <CardContent className="px-6 py-3">
-          {!isSelectedMonthCurrent && (
-            <Link
-              href={currentMonthRoute}
-              onClick={canHandleCurrentMonthLocally ? interceptMonthNavigation(today.getMonth() + 1) : undefined}
-              aria-label={tOverview("backToCurrentMonth")}
-              className="absolute top-3 right-4 inline-flex items-center gap-1.5 rounded-full border border-hero-positive/30 bg-hero-positive/10 px-2.5 py-1.5 sm:py-1 text-xs font-medium capitalize text-hero-positive/80 transition-colors hover:border-hero-positive/50 hover:bg-hero-positive/20 hover:text-hero-positive"
-            >
-              <CurrentMonthArrowIcon className="size-3 shrink-0" />
-              <span className="hidden sm:inline leading-none">{formatMonthName(today.getMonth() + 1, locale)}</span>
-            </Link>
-          )}
-          <div className="flex flex-col items-center gap-8 text-center lg:flex-row lg:items-center lg:justify-between lg:text-left">
-            {/* Left: Identification */}
-            <div className="flex flex-col items-center gap-4 sm:gap-8 lg:flex-row">
-              <div>
-                <h2 className="text-3xl font-light tracking-[-0.04em] capitalize">
-                  {formatMonthName(month.month, locale)} {config.year}
-                </h2>
-                <div className="mt-1 flex flex-col items-center gap-1.5 sm:flex-row sm:justify-center lg:justify-start">
-                  <div className="inline-flex items-center gap-1.5 text-xs font-medium text-hero-muted-foreground">
-                    <span
-                      className={cn(
-                        "size-1.5 rounded-full",
-                        isSelectedMonthCurrent
-                          ? "bg-hero-positive"
-                          : isPastMonth
-                            ? "bg-hero-muted-foreground"
-                            : "bg-hero-accent"
-                      )}
-                    />
-                    {tOverview(
-                      isSelectedMonthCurrent ? "currentMonth" : isPastMonth ? "pastMonth" : isFutureMonth ? "futureMonth" : "activeMonth"
-                    )}
-                  </div>
-                  {shouldShowYearEndBalance && yearEndMonth ? (
-                    <div
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-hero-muted-foreground"
-                      aria-label={tOverview("yearEndBalanceAria", {
-                        amount: formatCurrency(yearEndMonth.endingBalance, locale),
-                      })}
-                    >
-                      <span aria-hidden="true" className="hidden text-hero-foreground/25 sm:inline">/</span>
-                      <span className="finance-number text-hero-foreground/70">
-                        {tOverview("yearEndBalanceInline", {
-                          amount: formatCurrency(yearEndMonth.endingBalance, locale),
-                        })}
-                      </span>
-                    </div>
-                  ) : null}
-                </div>
-                <div className="mt-2 flex flex-wrap items-center justify-center gap-2 lg:justify-start">
-                  <button
-                    type="button"
-                    aria-expanded={fixedValuesExpanded}
-                    aria-controls={usesFixedValuesSheet ? undefined : "month-fixed-editors"}
-                    aria-haspopup={usesFixedValuesSheet ? "dialog" : undefined}
-                    className="inline-flex items-center gap-1 rounded-md border border-hero-control/20 bg-hero-control/10 px-3 py-1.5 text-xs font-medium text-hero-foreground shadow-sm transition-colors hover:border-hero-control/30 hover:bg-hero-control/15"
-                    aria-label={tOverview(readOnly ? "viewMonthAria" : "editMonthAria", {
-                      month: formatMonthName(month.month, locale),
-                    })}
-                    onClick={toggleFixedValues}
-                  >
-                    {fixedValuesExpanded ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-                    <span aria-hidden="true" className="grid">
-                      <span className={cn("col-start-1 row-start-1", fixedValuesExpanded ? "visible" : "invisible")}>
-                        {tOverview("hideMonthEditor")}
-                      </span>
-                      <span className={cn("col-start-1 row-start-1", fixedValuesExpanded ? "invisible" : "visible")}>
-                        {tOverview("editMonth")}
-                      </span>
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-expanded={statsOpen}
-                    aria-haspopup="dialog"
-                    className="inline-flex items-center gap-1 rounded-md border border-hero-control/20 bg-hero-control/10 px-3 py-1.5 text-xs font-medium text-hero-foreground shadow-sm transition-colors hover:border-hero-control/30 hover:bg-hero-control/15"
-                    aria-label={tOverview("monthStatsAria", {
-                      month: formatMonthName(month.month, locale),
-                    })}
-                    title={tOverview("monthStats")}
-                    onClick={() => setStatsOpen(true)}
-                  >
-                    <ChartColumnBig className="size-3.5" aria-hidden="true" />
-                  </button>
-                  {!readOnly ? (
-                    <button
-                      type="button"
-                      className="inline-flex items-center gap-1 rounded-md border border-hero-control/20 bg-hero-control/10 px-3 py-1.5 text-xs font-medium text-hero-foreground shadow-sm transition-colors hover:border-hero-control/30 hover:bg-hero-control/15"
-                      aria-label={tOverview("exportMonthAria", {
-                        month: formatMonthName(month.month, locale),
-                      })}
-                      title={tOverview("exportMonth")}
-                      onClick={handleExportMonth}
-                    >
-                      <Download className="size-3.5" />
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-              
-              <div className="hidden h-12 w-px bg-hero-border lg:block" />
-
-              {/* Center: Primary KPIs */}
-              <div className="flex gap-8">
-                <div>
-                  <p className="text-xs font-medium text-hero-muted-foreground">{tOverview("netSavings")}</p>
-                  <p className={`text-3xl font-medium tracking-[-0.04em] finance-number ${savingsPositive ? "text-hero-positive" : "text-hero-negative"}`}>
-                    {savingsPositive ? "+" : ""}{formatCurrency(month.savings, locale)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs font-medium text-hero-muted-foreground">{tOverview("endingBalance")}</p>
-                  <p className="text-3xl font-light tracking-[-0.04em] finance-number text-hero-foreground">
-                    {formatCurrency(month.endingBalance, locale)}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Right: Secondary Stats */}
-            <div className="flex w-full justify-center gap-6 border-t border-hero-border pt-4 lg:w-auto lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
-              <div className="space-y-1 lg:text-right">
-                <p className="text-xs font-medium text-hero-muted-foreground">{tOverview("startingBalance")}</p>
-                <p className="text-base finance-number text-hero-foreground/85">{formatCurrency(month.startingBalance, locale)}</p>
-              </div>
-              <div className="space-y-1 lg:text-right">
-                <p className="text-xs font-medium text-hero-muted-foreground">{tOverview("totalIncome")}</p>
-                <p className="text-base finance-number text-hero-positive">{formatCurrency(month.totalIncome, locale)}</p>
-              </div>
-              <div className="space-y-1 lg:text-right">
-                <p className="text-xs font-medium text-hero-muted-foreground">{tOverview("totalExpenses")}</p>
-                <p className="text-base finance-number text-hero-negative">{formatCurrency(month.totalExpenses, locale)}</p>
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {fixedAlerts}
-
-      {renderFixedEditors && !usesFixedValuesSheet ? (
+      {/* Clip the sliding month at the screen edges on phones instead of widening the page. */}
+      <div className="max-md:-mx-4 max-md:overflow-x-clip max-md:px-4">
         <div
-          id="month-fixed-editors"
-          aria-hidden={!showFixedEditors}
-          className={cn(
-            "max-md:hidden overflow-hidden transition-[height,opacity,transform] duration-400 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[height,opacity,transform]",
-            fixedEditorsVisible
-              ? "opacity-100 translate-y-0"
-              : "opacity-0 -translate-y-1.5 pointer-events-none"
-          )}
-          style={{ height: fixedEditorsHeight === "auto" ? "auto" : `${fixedEditorsHeight}px` }}
-          onTransitionEnd={(event) => {
-            if (event.target !== event.currentTarget || event.propertyName !== "height") return;
-            if (showFixedEditors && fixedEditorsVisible) {
-              setFixedEditorsHeight("auto");
-              return;
-            }
-            setRenderFixedEditors(false);
-          }}
+          ref={swipeContentRef}
+          className="md:touch-auto touch-pan-y"
+          onPointerDown={handleSwipePointerDown}
+          onPointerMove={handleSwipePointerMove}
+          onPointerUp={handleSwipePointerUp}
+          onPointerCancel={handleSwipePointerCancel}
         >
-          <div ref={fixedEditorsInnerRef} className="overflow-hidden pb-6">
-            <div
-              className={cn(
-                "pt-1 pb-0.5 transition-[opacity,transform,filter] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]",
-                fixedEditorsVisible
-                  ? "opacity-100 translate-y-0 blur-0"
-                  : "opacity-0 translate-y-1.5 blur-[2px]"
+          <Card
+            className={cn(
+              "relative mb-6 overflow-hidden border-hero-border text-hero-foreground shadow-hero transition-colors duration-500",
+              isPastMonth
+                ? "surface-hero-past"
+                : isSelectedMonthCurrent
+                  ? "surface-hero shadow-hero-current"
+                  : "surface-hero-future"
+            )}
+          >
+            <CardContent className="px-6 py-3">
+              {!isSelectedMonthCurrent && (
+                <Link
+                  href={currentMonthRoute}
+                  onClick={canHandleCurrentMonthLocally ? interceptMonthNavigation(today.getMonth() + 1) : undefined}
+                  aria-label={tOverview("backToCurrentMonth")}
+                  className="absolute top-3 right-4 inline-flex items-center gap-1.5 rounded-full border border-hero-positive/30 bg-hero-positive/10 px-2.5 py-1.5 sm:py-1 text-xs font-medium capitalize text-hero-positive/80 transition-colors hover:border-hero-positive/50 hover:bg-hero-positive/20 hover:text-hero-positive"
+                >
+                  <CurrentMonthArrowIcon className="size-3 shrink-0" />
+                  <span className="hidden sm:inline leading-none">{formatMonthName(today.getMonth() + 1, locale)}</span>
+                </Link>
               )}
+              <div className="flex flex-col items-center gap-8 text-center lg:flex-row lg:items-center lg:justify-between lg:text-left">
+                {/* Left: Identification */}
+                <div className="flex flex-col items-center gap-4 sm:gap-8 lg:flex-row">
+                  <div>
+                    <h2 className="text-3xl font-light tracking-[-0.04em] capitalize">
+                      {formatMonthName(month.month, locale)} {config.year}
+                    </h2>
+                    <div className="mt-1 flex flex-col items-center gap-1.5 sm:flex-row sm:justify-center lg:justify-start">
+                      <div className="inline-flex items-center gap-1.5 text-xs font-medium text-hero-muted-foreground">
+                        <span
+                          className={cn(
+                            "size-1.5 rounded-full",
+                            isSelectedMonthCurrent
+                              ? "bg-hero-positive"
+                              : isPastMonth
+                                ? "bg-hero-muted-foreground"
+                                : "bg-hero-accent"
+                          )}
+                        />
+                        {tOverview(
+                          isSelectedMonthCurrent ? "currentMonth" : isPastMonth ? "pastMonth" : isFutureMonth ? "futureMonth" : "activeMonth"
+                        )}
+                      </div>
+                      {shouldShowYearEndBalance && yearEndMonth ? (
+                        <div
+                          className="inline-flex items-center gap-1.5 text-xs font-medium text-hero-muted-foreground"
+                          aria-label={tOverview("yearEndBalanceAria", {
+                            amount: formatCurrency(yearEndMonth.endingBalance, locale),
+                          })}
+                        >
+                          <span aria-hidden="true" className="hidden text-hero-foreground/25 sm:inline">/</span>
+                          <span className="finance-number text-hero-foreground/70">
+                            {tOverview("yearEndBalanceInline", {
+                              amount: formatCurrency(yearEndMonth.endingBalance, locale),
+                            })}
+                          </span>
+                        </div>
+                      ) : null}
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center justify-center gap-2 lg:justify-start">
+                      <button
+                        type="button"
+                        aria-expanded={fixedValuesExpanded}
+                        aria-controls={usesFixedValuesSheet ? undefined : "month-fixed-editors"}
+                        aria-haspopup={usesFixedValuesSheet ? "dialog" : undefined}
+                        className="inline-flex items-center gap-1 rounded-md border border-hero-control/20 bg-hero-control/10 px-3 py-1.5 text-xs font-medium text-hero-foreground shadow-sm transition-colors hover:border-hero-control/30 hover:bg-hero-control/15"
+                        aria-label={tOverview(readOnly ? "viewMonthAria" : "editMonthAria", {
+                          month: formatMonthName(month.month, locale),
+                        })}
+                        onClick={toggleFixedValues}
+                      >
+                        {fixedValuesExpanded ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                        <span aria-hidden="true" className="grid">
+                          <span className={cn("col-start-1 row-start-1", fixedValuesExpanded ? "visible" : "invisible")}>
+                            {tOverview("hideMonthEditor")}
+                          </span>
+                          <span className={cn("col-start-1 row-start-1", fixedValuesExpanded ? "invisible" : "visible")}>
+                            {tOverview("editMonth")}
+                          </span>
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-expanded={statsOpen}
+                        aria-haspopup="dialog"
+                        className="inline-flex items-center gap-1 rounded-md border border-hero-control/20 bg-hero-control/10 px-3 py-1.5 text-xs font-medium text-hero-foreground shadow-sm transition-colors hover:border-hero-control/30 hover:bg-hero-control/15"
+                        aria-label={tOverview("monthStatsAria", {
+                          month: formatMonthName(month.month, locale),
+                        })}
+                        title={tOverview("monthStats")}
+                        onClick={() => setStatsOpen(true)}
+                      >
+                        <ChartColumnBig className="size-3.5" aria-hidden="true" />
+                      </button>
+                      {!readOnly ? (
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 rounded-md border border-hero-control/20 bg-hero-control/10 px-3 py-1.5 text-xs font-medium text-hero-foreground shadow-sm transition-colors hover:border-hero-control/30 hover:bg-hero-control/15"
+                          aria-label={tOverview("exportMonthAria", {
+                            month: formatMonthName(month.month, locale),
+                          })}
+                          title={tOverview("exportMonth")}
+                          onClick={handleExportMonth}
+                        >
+                          <Download className="size-3.5" />
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                  
+                  <div className="hidden h-12 w-px bg-hero-border lg:block" />
+
+                  {/* Center: Primary KPIs */}
+                  <div className="flex gap-8">
+                    <div>
+                      <p className="text-xs font-medium text-hero-muted-foreground">{tOverview("netSavings")}</p>
+                      <p className={`text-3xl font-medium tracking-[-0.04em] finance-number ${savingsPositive ? "text-hero-positive" : "text-hero-negative"}`}>
+                        {savingsPositive ? "+" : ""}{formatCurrency(month.savings, locale)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs font-medium text-hero-muted-foreground">{tOverview("endingBalance")}</p>
+                      <p className="text-3xl font-light tracking-[-0.04em] finance-number text-hero-foreground">
+                        {formatCurrency(month.endingBalance, locale)}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right: Secondary Stats */}
+                <div className="flex w-full justify-center gap-6 border-t border-hero-border pt-4 lg:w-auto lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+                  <div className="space-y-1 lg:text-right">
+                    <p className="text-xs font-medium text-hero-muted-foreground">{tOverview("startingBalance")}</p>
+                    <p className="text-base finance-number text-hero-foreground/85">{formatCurrency(month.startingBalance, locale)}</p>
+                  </div>
+                  <div className="space-y-1 lg:text-right">
+                    <p className="text-xs font-medium text-hero-muted-foreground">{tOverview("totalIncome")}</p>
+                    <p className="text-base finance-number text-hero-positive">{formatCurrency(month.totalIncome, locale)}</p>
+                  </div>
+                  <div className="space-y-1 lg:text-right">
+                    <p className="text-xs font-medium text-hero-muted-foreground">{tOverview("totalExpenses")}</p>
+                    <p className="text-base finance-number text-hero-negative">{formatCurrency(month.totalExpenses, locale)}</p>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {fixedAlerts}
+
+          {renderFixedEditors && !usesFixedValuesSheet ? (
+            <div
+              id="month-fixed-editors"
+              aria-hidden={!showFixedEditors}
+              className={cn(
+                "max-md:hidden overflow-hidden transition-[height,opacity,transform] duration-400 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[height,opacity,transform]",
+                fixedEditorsVisible
+                  ? "opacity-100 translate-y-0"
+                  : "opacity-0 -translate-y-1.5 pointer-events-none"
+              )}
+              style={{ height: fixedEditorsHeight === "auto" ? "auto" : `${fixedEditorsHeight}px` }}
+              onTransitionEnd={(event) => {
+                if (event.target !== event.currentTarget || event.propertyName !== "height") return;
+                if (showFixedEditors && fixedEditorsVisible) {
+                  setFixedEditorsHeight("auto");
+                  return;
+                }
+                setRenderFixedEditors(false);
+              }}
             >
-              {fixedValueCards}
+              <div ref={fixedEditorsInnerRef} className="overflow-hidden pb-6">
+                <div
+                  className={cn(
+                    "pt-1 pb-0.5 transition-[opacity,transform,filter] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]",
+                    fixedEditorsVisible
+                      ? "opacity-100 translate-y-0 blur-0"
+                      : "opacity-0 translate-y-1.5 blur-[2px]"
+                  )}
+                >
+                  {fixedValueCards}
+                </div>
+              </div>
             </div>
+          ) : null}
+
+          {usesFixedValuesSheet ? (
+            <Sheet open={fixedSheetOpen} onOpenChange={setFixedSheetOpen}>
+              <SheetContent closeLabel={tOverview("fixedSheetClose")}>
+                <SheetHeader>
+                  <SheetTitle className="first-letter:uppercase">
+                    {tOverview("fixedSheetTitle", { month: formatMonthName(month.month, locale) })}
+                  </SheetTitle>
+                  <SheetDescription>{tOverview("fixedSheetDescription")}</SheetDescription>
+                </SheetHeader>
+                <SheetBody className="space-y-4">
+                  {fixedAlerts}
+                  {fixedValueCards}
+                </SheetBody>
+              </SheetContent>
+            </Sheet>
+          ) : null}
+
+          <MonthStatsModal
+            month={month}
+            year={config.year}
+            open={statsOpen}
+            onOpenChange={setStatsOpen}
+            useSheet={usesFixedValuesSheet}
+          />
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <AdditionalEntriesCard
+              tags={tags}
+              onCreateTag={handleCreateTag}
+              key={`additional-expenses-${month.id}`}
+              monthId={month.id}
+              type="expense"
+              entries={month.additionalExpenses}
+              onEntriesChange={(entries) => handleEntriesChange("expense", entries)}
+              groups={month.additionalExpenseGroups}
+              onGroupsChange={handleGroupsChange}
+              onEntryGroupChanged={handleEntryGroupChanged}
+              readOnly={readOnly}
+              temporalContext={temporalContext}
+              title={tOverview("additionalExpensesTitle")}
+              movingEntryId={movingEntry?.entryId ?? null}
+              movingGroupId={movingGroup?.groupId ?? null}
+              moveTargets={sortedMonths
+                .filter((item) => item.id !== month.id)
+                .map((item) => ({ id: item.id, month: item.month }))}
+              onEntryMoveToMonth={(entry, targetMonthId) => {
+                void handleAdditionalEntryMove(entry, "expense", month.id, targetMonthId);
+              }}
+              onGroupMoveToMonth={(group, targetMonthId) => {
+                void handleAdditionalGroupMove(group, month.id, targetMonthId);
+              }}
+              onEntryDragStart={(entry) => {
+                setDraggedGroup(null);
+                setDraggedEntry({
+                  entry,
+                  type: "expense",
+                  sourceMonthId: month.id,
+                  sourceMonthNumber: month.month,
+                });
+              }}
+              onGroupDragStart={(group) => {
+                setDraggedEntry(null);
+                setDraggedGroup({
+                  group,
+                  sourceMonthId: month.id,
+                  sourceMonthNumber: month.month,
+                });
+              }}
+              onEntryDragEnd={() => {
+                setDraggedEntry(null);
+                setDragOverMonthId(null);
+              }}
+              onGroupDragEnd={() => {
+                setDraggedGroup(null);
+                setDragOverMonthId(null);
+              }}
+              highlightId={highlightId}
+              openAddFormRef={openAddExpenseFormRef}
+              openAddGroupFormRef={openAddGroupFormRef}
+              toggleAllGroupsRef={toggleAllGroupsRef}
+            />
+
+            <AdditionalEntriesCard
+              tags={tags}
+              onCreateTag={handleCreateTag}
+              key={`additional-income-${month.id}`}
+              monthId={month.id}
+              type="income"
+              entries={month.additionalIncomes}
+              onEntriesChange={(entries) => handleEntriesChange("income", entries)}
+              readOnly={readOnly}
+              temporalContext={temporalContext}
+              title={tOverview("additionalIncomeTitle")}
+              movingEntryId={movingEntry?.entryId ?? null}
+              moveTargets={sortedMonths
+                .filter((item) => item.id !== month.id)
+                .map((item) => ({ id: item.id, month: item.month }))}
+              onEntryMoveToMonth={(entry, targetMonthId) => {
+                void handleAdditionalEntryMove(entry, "income", month.id, targetMonthId);
+              }}
+              onEntryDragStart={(entry) => {
+                setDraggedGroup(null);
+                setDraggedEntry({
+                  entry,
+                  type: "income",
+                  sourceMonthId: month.id,
+                  sourceMonthNumber: month.month,
+                });
+              }}
+              onEntryDragEnd={() => {
+                setDraggedEntry(null);
+                setDragOverMonthId(null);
+              }}
+              highlightId={highlightId}
+              openAddFormRef={openAddIncomeFormRef}
+            />
           </div>
         </div>
-      ) : null}
-
-      {usesFixedValuesSheet ? (
-        <Sheet open={fixedSheetOpen} onOpenChange={setFixedSheetOpen}>
-          <SheetContent closeLabel={tOverview("fixedSheetClose")}>
-            <SheetHeader>
-              <SheetTitle className="first-letter:uppercase">
-                {tOverview("fixedSheetTitle", { month: formatMonthName(month.month, locale) })}
-              </SheetTitle>
-              <SheetDescription>{tOverview("fixedSheetDescription")}</SheetDescription>
-            </SheetHeader>
-            <SheetBody className="space-y-4">
-              {fixedAlerts}
-              {fixedValueCards}
-            </SheetBody>
-          </SheetContent>
-        </Sheet>
-      ) : null}
-
-      <MonthStatsModal
-        month={month}
-        year={config.year}
-        open={statsOpen}
-        onOpenChange={setStatsOpen}
-        useSheet={usesFixedValuesSheet}
-      />
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <AdditionalEntriesCard
-          tags={tags}
-          onCreateTag={handleCreateTag}
-          key={`additional-expenses-${month.id}`}
-          monthId={month.id}
-          type="expense"
-          entries={month.additionalExpenses}
-          onEntriesChange={(entries) => handleEntriesChange("expense", entries)}
-          groups={month.additionalExpenseGroups}
-          onGroupsChange={handleGroupsChange}
-          onEntryGroupChanged={handleEntryGroupChanged}
-          readOnly={readOnly}
-          temporalContext={temporalContext}
-          title={tOverview("additionalExpensesTitle")}
-          movingEntryId={movingEntry?.entryId ?? null}
-          movingGroupId={movingGroup?.groupId ?? null}
-          moveTargets={sortedMonths
-            .filter((item) => item.id !== month.id)
-            .map((item) => ({ id: item.id, month: item.month }))}
-          onEntryMoveToMonth={(entry, targetMonthId) => {
-            void handleAdditionalEntryMove(entry, "expense", month.id, targetMonthId);
-          }}
-          onGroupMoveToMonth={(group, targetMonthId) => {
-            void handleAdditionalGroupMove(group, month.id, targetMonthId);
-          }}
-          onEntryDragStart={(entry) => {
-            setDraggedGroup(null);
-            setDraggedEntry({
-              entry,
-              type: "expense",
-              sourceMonthId: month.id,
-              sourceMonthNumber: month.month,
-            });
-          }}
-          onGroupDragStart={(group) => {
-            setDraggedEntry(null);
-            setDraggedGroup({
-              group,
-              sourceMonthId: month.id,
-              sourceMonthNumber: month.month,
-            });
-          }}
-          onEntryDragEnd={() => {
-            setDraggedEntry(null);
-            setDragOverMonthId(null);
-          }}
-          onGroupDragEnd={() => {
-            setDraggedGroup(null);
-            setDragOverMonthId(null);
-          }}
-          highlightId={highlightId}
-          openAddFormRef={openAddExpenseFormRef}
-          openAddGroupFormRef={openAddGroupFormRef}
-          toggleAllGroupsRef={toggleAllGroupsRef}
-        />
-
-        <AdditionalEntriesCard
-          tags={tags}
-          onCreateTag={handleCreateTag}
-          key={`additional-income-${month.id}`}
-          monthId={month.id}
-          type="income"
-          entries={month.additionalIncomes}
-          onEntriesChange={(entries) => handleEntriesChange("income", entries)}
-          readOnly={readOnly}
-          temporalContext={temporalContext}
-          title={tOverview("additionalIncomeTitle")}
-          movingEntryId={movingEntry?.entryId ?? null}
-          moveTargets={sortedMonths
-            .filter((item) => item.id !== month.id)
-            .map((item) => ({ id: item.id, month: item.month }))}
-          onEntryMoveToMonth={(entry, targetMonthId) => {
-            void handleAdditionalEntryMove(entry, "income", month.id, targetMonthId);
-          }}
-          onEntryDragStart={(entry) => {
-            setDraggedGroup(null);
-            setDraggedEntry({
-              entry,
-              type: "income",
-              sourceMonthId: month.id,
-              sourceMonthNumber: month.month,
-            });
-          }}
-          onEntryDragEnd={() => {
-            setDraggedEntry(null);
-            setDragOverMonthId(null);
-          }}
-          highlightId={highlightId}
-          openAddFormRef={openAddIncomeFormRef}
-        />
       </div>
     </div>
   );

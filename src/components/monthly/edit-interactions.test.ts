@@ -430,12 +430,29 @@ test("month tabs expose drop targets while an additional entry is being dragged"
 test("mobile month view supports horizontal swipe navigation through the local month selector", () => {
   const overviewSource = readFileSync(new URL("./month-overview.tsx", import.meta.url), "utf8");
 
-  assert.match(overviewSource, /getHorizontalSwipeDirection/);
+  assert.match(overviewSource, /getSwipeReleaseDirection/);
   assert.match(overviewSource, /window\.matchMedia\("\(max-width: 767px\)"\)\.matches/);
   assert.match(overviewSource, /onPointerDown=\{handleSwipePointerDown\}/);
+  assert.match(overviewSource, /onPointerMove=\{handleSwipePointerMove\}/);
   assert.match(overviewSource, /onPointerUp=\{handleSwipePointerUp\}/);
+  assert.match(overviewSource, /onPointerCancel=\{handleSwipePointerCancel\}/);
   assert.match(overviewSource, /direction === "next" && nextMonth/);
   assert.match(overviewSource, /direction === "previous" && previousMonth/);
+});
+
+test("mobile month swipe drags the month content and animates the month change", () => {
+  const overviewSource = readFileSync(new URL("./month-overview.tsx", import.meta.url), "utf8");
+
+  // The content follows the finger, then the old month leaves and the new one enters.
+  assert.match(overviewSource, /ref=\{swipeContentRef\}/);
+  assert.match(overviewSource, /getSwipeDragOffset\(deltaX/);
+  assert.match(overviewSource, /keepFinalFrame: true, onFinish: selectTargetMonth/);
+  assert.match(overviewSource, /pendingSwipeEnterRef\.current = \{ month: targetMonth, direction \}/);
+  assert.match(overviewSource, /playSwipeEnter\(pending\.direction/);
+  // Reduced motion keeps only an opacity fade.
+  assert.match(overviewSource, /prefers-reduced-motion: reduce/);
+  // The sliding content is clipped instead of widening the page on phones.
+  assert.match(overviewSource, /max-md:overflow-x-clip/);
 });
 
 test("additional entry rows keep drag and drop and expose month moves only inside edit mode", () => {
