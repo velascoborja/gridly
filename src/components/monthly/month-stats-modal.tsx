@@ -105,6 +105,7 @@ function MonthStatsContent({ month }: { month: MonthData }) {
   };
 
   const unavailable = t("rateUnavailable");
+  const hasIncomeOrExpenses = stats.totalIncome !== 0 || stats.totalExpenses !== 0;
 
   return (
     <div className="space-y-5">
@@ -152,61 +153,92 @@ function MonthStatsContent({ month }: { month: MonthData }) {
             </p>
           </div>
         </div>
-
-        {/* Fixed vs Variable split */}
-        <div className="mt-5 border-t border-border/60 pt-4">
-          <div className="flex items-baseline justify-between gap-2">
-            <p className="text-xs font-medium text-muted-foreground">{t("fixedVsVariable")}</p>
-            <span className="text-xs font-medium text-foreground finance-number">
-              {formatCurrency(stats.totalExpenses, locale)}
-            </span>
-          </div>
-
-          <div
-            aria-hidden="true"
-            className="mt-2.5 flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-muted"
-          >
-            {stats.fixedBarPercent > 0 ? (
-              <div
-                className="h-full bg-primary transition-[width] duration-200 motion-reduce:transition-none"
-                style={{ width: `${stats.fixedBarPercent}%` }}
-              />
-            ) : null}
-            {stats.variableBarPercent > 0 ? (
-              <div
-                className="h-full bg-chart-4 transition-[width] duration-200 motion-reduce:transition-none"
-                style={{ width: `${stats.variableBarPercent}%` }}
-              />
-            ) : null}
-          </div>
-
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs">
-            <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-primary" />
-              <span className="text-muted-foreground">{t("fixedLabel")}</span>
-              <span className="font-medium text-foreground finance-number">
-                {formatSharePercent(stats.fixedShare, unavailable)}
-              </span>
-              <span className="text-muted-foreground finance-number">
-                ({formatCurrency(stats.fixedExpensesTotal, locale)})
-              </span>
-            </span>
-
-            <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-chart-4" />
-              <span className="text-muted-foreground">{t("variableLabel")}</span>
-              <span className="font-medium text-foreground finance-number">
-                {formatSharePercent(stats.variableShare, unavailable)}
-              </span>
-              <span className="text-muted-foreground finance-number">
-                ({formatCurrency(stats.variableExpensesTotal, locale)})
-              </span>
-            </span>
-          </div>
-        </div>
       </section>
 
-      {/* Section 2: Expense breakdown */}
+      {/* Section 2: Income vs. expenses */}
+      <section className="border-t border-border/60 pt-5" aria-label={t("incomeVsExpensesHeading")}>
+        <div className="flex items-baseline justify-between gap-2">
+          <p className="text-sm font-medium text-foreground">{t("incomeVsExpensesHeading")}</p>
+          <span
+            className={cn(
+              "text-sm font-medium finance-number",
+              getRateColorClassName(stats.savings),
+            )}
+          >
+            {formatSignedCurrency(stats.savings, locale)}
+          </span>
+        </div>
+
+        {!hasIncomeOrExpenses ? (
+          <p className="mt-3 text-sm text-muted-foreground">{t("emptyIncomeVsExpenses")}</p>
+        ) : (
+          <>
+            <div className="mt-3 space-y-3">
+              <div>
+                <div className="flex items-center justify-between gap-2 text-sm">
+                  <span className="inline-flex min-w-0 items-center gap-2">
+                    <span
+                      aria-hidden="true"
+                      className="size-2 shrink-0 rounded-full bg-financial-positive"
+                    />
+                    <span className="truncate font-medium text-foreground">{t("incomeLabel")}</span>
+                  </span>
+                  <span className="shrink-0 font-medium text-foreground finance-number">
+                    {formatCurrency(stats.totalIncome, locale)}
+                  </span>
+                </div>
+                <div
+                  aria-hidden="true"
+                  className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted"
+                >
+                  <div
+                    className="h-full rounded-full bg-financial-positive transition-[width] duration-200 motion-reduce:transition-none"
+                    style={{ width: `${stats.incomeBarPercent}%` }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between gap-2 text-sm">
+                  <span className="inline-flex min-w-0 items-center gap-2">
+                    <span
+                      aria-hidden="true"
+                      className="size-2 shrink-0 rounded-full bg-financial-negative"
+                    />
+                    <span className="truncate font-medium text-foreground">{t("expensesLabel")}</span>
+                  </span>
+                  <span className="shrink-0 font-medium text-foreground finance-number">
+                    {formatCurrency(stats.totalExpenses, locale)}
+                  </span>
+                </div>
+                <div
+                  aria-hidden="true"
+                  className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted"
+                >
+                  <div
+                    className="h-full rounded-full bg-financial-negative transition-[width] duration-200 motion-reduce:transition-none"
+                    style={{ width: `${stats.expensesBarPercent}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <p className="mt-3 text-xs text-muted-foreground finance-number">
+              {stats.expenseToIncomeRatio === null
+                ? t("noIncomeContext")
+                : stats.expenseToIncomeRatio > 1
+                  ? t("expensesExceedIncome", {
+                      percent: formatSavingsRate(stats.expenseToIncomeRatio, locale),
+                    })
+                  : t("expensesShareOfIncome", {
+                      percent: formatSavingsRate(stats.expenseToIncomeRatio, locale),
+                    })}
+            </p>
+          </>
+        )}
+      </section>
+
+      {/* Section 3: Expense breakdown */}
       <section className="border-t border-border/60 pt-5" aria-label={t("breakdownHeading")}>
         <div className="flex items-baseline justify-between gap-2">
           <p className="text-sm font-medium text-foreground">{t("breakdownHeading")}</p>
@@ -216,7 +248,7 @@ function MonthStatsContent({ month }: { month: MonthData }) {
         </div>
 
         {stats.expenseBreakdown.length === 0 ? (
-          <p className="mt-4 text-sm text-muted-foreground">{t("emptyExpenses")}</p>
+          <p className="mt-3 text-sm text-muted-foreground">{t("emptyExpenses")}</p>
         ) : (
           <>
             {stats.stackedSegments.length > 0 ? (
@@ -342,6 +374,53 @@ function MonthStatsContent({ month }: { month: MonthData }) {
                   </div>
                 );
               })}
+            </div>
+
+            {/* Fixed vs Variable split */}
+            <div className="mt-4 border-t border-border/60 pt-4">
+              <p className="text-xs font-medium text-muted-foreground">{t("fixedVsVariable")}</p>
+
+              <div
+                aria-hidden="true"
+                className="mt-2.5 flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-muted"
+              >
+                {stats.fixedBarPercent > 0 ? (
+                  <div
+                    className="h-full bg-primary transition-[width] duration-200 motion-reduce:transition-none"
+                    style={{ width: `${stats.fixedBarPercent}%` }}
+                  />
+                ) : null}
+                {stats.variableBarPercent > 0 ? (
+                  <div
+                    className="h-full bg-chart-4 transition-[width] duration-200 motion-reduce:transition-none"
+                    style={{ width: `${stats.variableBarPercent}%` }}
+                  />
+                ) : null}
+              </div>
+
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs">
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-primary" />
+                  <span className="text-muted-foreground">{t("fixedLabel")}</span>
+                  <span className="font-medium text-foreground finance-number">
+                    {formatSharePercent(stats.fixedShare, unavailable)}
+                  </span>
+                  <span className="text-muted-foreground finance-number">
+                    ({formatCurrency(stats.fixedExpensesTotal, locale)})
+                  </span>
+                </span>
+
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-chart-4" />
+                  <span className="text-muted-foreground">{t("variableLabel")}</span>
+                  <span className="font-medium text-foreground finance-number">
+                    {formatSharePercent(stats.variableShare, unavailable)}
+                  </span>
+                  <span className="text-muted-foreground finance-number">
+                    ({formatCurrency(stats.variableExpensesTotal, locale)})
+                  </span>
+                </span>
+              </div>
             </div>
           </>
         )}

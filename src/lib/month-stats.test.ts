@@ -127,6 +127,9 @@ test("computeMonthStats calculates rates, fixed/variable split, and sorted 5-cat
   assert.equal(stats.totalExpenses, 1900);
   assert.equal(stats.savings, 1100);
   assert.ok(Math.abs((stats.savingsRate ?? 0) - 1100 / 3000) < 1e-9);
+  assert.ok(Math.abs((stats.expenseToIncomeRatio ?? 0) - 1900 / 3000) < 1e-9);
+  assert.equal(stats.incomeBarPercent, 100);
+  assert.ok(Math.abs(stats.expensesBarPercent - (1900 / 3000) * 100) < 1e-9);
   assert.equal(stats.totalInvestment, 300);
   assert.ok(Math.abs((stats.investmentRate ?? 0) - 300 / 3000) < 1e-9);
 
@@ -235,6 +238,9 @@ test("computeMonthStats returns null rates when totalIncome is zero or negative"
   const stats = computeMonthStats(month);
   assert.equal(stats.savingsRate, null);
   assert.equal(stats.investmentRate, null);
+  assert.equal(stats.expenseToIncomeRatio, null);
+  assert.equal(stats.incomeBarPercent, 0);
+  assert.equal(stats.expensesBarPercent, 100);
 });
 
 test("computeMonthStats handles an empty month with zero income and zero expenses", () => {
@@ -255,6 +261,9 @@ test("computeMonthStats handles an empty month with zero income and zero expense
   const stats = computeMonthStats(month);
   assert.equal(stats.savingsRate, null);
   assert.equal(stats.investmentRate, null);
+  assert.equal(stats.expenseToIncomeRatio, null);
+  assert.equal(stats.incomeBarPercent, 0);
+  assert.equal(stats.expensesBarPercent, 0);
   assert.equal(stats.fixedShare, null);
   assert.equal(stats.variableShare, null);
   assert.equal(stats.fixedBarPercent, 0);
@@ -300,4 +309,46 @@ test("computeMonthStats keeps personal row when budget is fully offset by surplu
   assert.equal(stats.personalBudget, 300);
   assert.equal(stats.personalRemaining, 300);
   assert.equal(stats.personalNet, 0);
+});
+
+test("computeMonthStats scales income and expenses bars when expenses exceed income", () => {
+  const month = makeMonth({
+    payslip: 1500,
+    additionalIncomes: [],
+    homeExpense: 1200,
+    personalExpense: 500,
+    personalRemaining: 0,
+    investment: 300,
+    recurringExpenses: [],
+    additionalExpenses: [],
+    additionalExpenseGroups: [],
+  });
+
+  const stats = computeMonthStats(month);
+  assert.equal(stats.totalIncome, 1500);
+  assert.equal(stats.totalExpenses, 2000);
+  assert.equal(stats.savings, -500);
+  assert.ok(Math.abs((stats.expenseToIncomeRatio ?? 0) - 2000 / 1500) < 1e-9);
+  assert.equal(stats.incomeBarPercent, 75);
+  assert.equal(stats.expensesBarPercent, 100);
+});
+
+test("computeMonthStats clamps negative legacy totalExpenses bar width to zero", () => {
+  const month = makeMonth({
+    payslip: 2000,
+    additionalIncomes: [],
+    homeExpense: 0,
+    personalExpense: 100,
+    personalRemaining: 250, // legacy out-of-range -> totalExpenses = -150
+    investment: 0,
+    recurringExpenses: [],
+    additionalExpenses: [],
+    additionalExpenseGroups: [],
+  });
+
+  const stats = computeMonthStats(month);
+  assert.equal(stats.totalExpenses, -150);
+  assert.equal(stats.incomeBarPercent, 100);
+  assert.equal(stats.expensesBarPercent, 0);
+  assert.ok(Math.abs((stats.expenseToIncomeRatio ?? 0) - -150 / 2000) < 1e-9);
 });

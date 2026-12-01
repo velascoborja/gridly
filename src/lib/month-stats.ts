@@ -30,6 +30,9 @@ export interface MonthStats {
   totalExpenses: number;
   savings: number;
   savingsRate: number | null;
+  expenseToIncomeRatio: number | null;
+  incomeBarPercent: number;
+  expensesBarPercent: number;
   totalInvestment: number;
   programmedInvestment: number;
   additionalInvestment: number;
@@ -80,6 +83,14 @@ export function computeMonthStats(month: MonthData): MonthStats {
 
   const savingsRate = calculateSavingsRate(month.savings, month.totalIncome);
   const investmentRate = calculateInvestmentRate(totalInvestment, month.totalIncome);
+  const expenseToIncomeRatio =
+    month.totalIncome > 0 ? month.totalExpenses / month.totalIncome : null;
+
+  const positiveIncome = Math.max(0, month.totalIncome);
+  const positiveExpenses = Math.max(0, month.totalExpenses);
+  const comparisonMax = Math.max(positiveIncome, positiveExpenses);
+  const incomeBarPercent = comparisonMax > 0 ? (positiveIncome / comparisonMax) * 100 : 0;
+  const expensesBarPercent = comparisonMax > 0 ? (positiveExpenses / comparisonMax) * 100 : 0;
 
   const fixedShare = month.totalExpenses > 0 ? fixedExpensesTotal / month.totalExpenses : null;
   const variableShare = month.totalExpenses > 0 ? variableExpensesTotal / month.totalExpenses : null;
@@ -199,6 +210,9 @@ export function computeMonthStats(month: MonthData): MonthStats {
     totalExpenses: month.totalExpenses,
     savings: month.savings,
     savingsRate,
+    expenseToIncomeRatio,
+    incomeBarPercent,
+    expensesBarPercent,
     totalInvestment,
     programmedInvestment: month.investment,
     additionalInvestment,
