@@ -40,7 +40,9 @@ test("API routes expose annual template and monthly recurring expense mutations"
 
   assert.match(annualRoute, /export async function GET/);
   assert.match(annualRoute, /export async function PUT/);
-  assert.match(annualRoute, /delete\(monthlyRecurringExpenses\)/);
+  assert.match(annualRoute, /replaceYearRecurringExpenses\(/);
+  const yearMutations = readFileSync(new URL("./server/mutations/years.ts", import.meta.url), "utf8");
+  assert.match(yearMutations, /delete\(monthlyRecurringExpenses\)/);
   assert.match(monthlyEntryRoute, /export async function PATCH/);
   assert.match(monthlyEntryRoute, /export async function DELETE/);
 });

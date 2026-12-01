@@ -75,7 +75,10 @@ function yearData() {
       estimatedExtraPayment: 0, monthlyInvestment: 100, monthlyHomeExpense: 500, monthlyPersonalBudget: 300,
       interestRate: 0,
     },
-    recurringExpenses: [],
+    recurringExpenses: [
+      { id: 5, yearId: 1, label: "Gimnasio", amount: 40, sortOrder: 0, tagId: 2 },
+      { id: 6, yearId: 1, label: "Seguro", amount: 19.999, sortOrder: 1, tagId: null },
+    ],
     months,
   } as never;
 }
@@ -120,6 +123,13 @@ test("summarizeYear reports annual totals consistent with the month chain", () =
   assert.equal(summary.totals.savedAmount, round(feb.endingBalance - 1000));
   assert.equal(summary.totals.investedAmount, 250, "fixed investment plus investment-flagged entries");
   assert.equal(summary.totals.savingsRate, Number((summary.totals.savedAmount / summary.totals.totalIncome).toFixed(4)));
+});
+
+test("summarizeYear lists the recurring templates with the tag of their monthly copies", () => {
+  assert.deepEqual(summarizeYear(yearData()).recurringTemplates, [
+    { id: 5, label: "Gimnasio", amount: 40, tag: "Ocio" },
+    { id: 6, label: "Seguro", amount: 20, tag: null },
+  ]);
 });
 
 test("describeMonth exposes balances, fixed figures and entries", () => {

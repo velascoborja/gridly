@@ -13,6 +13,7 @@ const mutationModulePaths = [
   'src/lib/server/mutations/entries.ts',
   'src/lib/server/mutations/months.ts',
   'src/lib/server/mutations/recurring.ts',
+  'src/lib/server/mutations/years.ts',
 ];
 
 function collectCalls(node) {
@@ -40,7 +41,9 @@ const mutationNames = new Set();
 for (const path of mutationModulePaths) {
   const ast = await parse(path);
   for (const fn of ast.statements.filter(ts.isFunctionDeclaration)) {
-    if (fn.name && fn.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) {
+    // Pure validators exported next to the mutations don't touch the database.
+    if (fn.name && fn.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)
+      && fn.parameters.at(-1)?.name.getText(ast) === 'db') {
       mutationNames.add(fn.name.text);
     }
   }
@@ -93,7 +96,7 @@ test('callers run shared financial mutations inside a transaction on its client'
       delegated++;
     }
   }
-  assert.ok(delegated >= 6 + 5, `expected route and MCP delegations, found ${delegated}`);
+  assert.ok(delegated >= 8 + 7, `expected route and MCP delegations, found ${delegated}`);
 });
 
 test('integration harness loads the real route graph and generates its current schema', async () => {

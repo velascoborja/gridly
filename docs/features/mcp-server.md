@@ -58,7 +58,7 @@ Defined in `src/lib/server/mcp-server.ts` and available to every token. All of t
 | Tool | Input | Returns |
 |---|---|---|
 | `list_years` | — | Gridly years and historical (summary-only) years |
-| `get_year_summary` | `year` | Year configuration, annual totals (income, expenses, saved amount, savings rate, investment, interests, start/final balance) and a per-month overview |
+| `get_year_summary` | `year` | Year configuration, recurring expense templates (`recurringTemplates`: id, label, amount, tag), annual totals (income, expenses, saved amount, savings rate, investment, interests, start/final balance) and a per-month overview |
 | `get_month` | `year`, `month` | Balances, payslips, interests, fixed expenses, total investment and every entry |
 | `list_entries` | `year`, optional `month`, `type`, `tag`, `search` | Matching entries plus income/expense totals |
 | `list_tags` | — | The user's tags |
@@ -70,7 +70,7 @@ Notes:
 - `tag` matches the exact tag name, ignoring case and accents. `search` matches text in the entry label or group name, also ignoring case and accents.
 - Amounts are euros rounded to 2 decimals. Rates are fractions (`0.25` = 25%).
 - A missing year or month returns a tool error (`isError: true`) with a hint to call `list_years`. Out-of-range arguments are rejected by the Zod input schemas.
-- The server sends `instructions` describing these units and the domain rules (month chain, June/December extra pay). With a write token the instructions also say that the write tools change real records and ask the client to confirm deletions and bulk changes.
+- The server sends `instructions` describing these units and the domain rules (month chain, June/December extra pay). With a write token the instructions also say that the write tools change real records and ask the client to confirm deletions and bulk changes, point to `update_year_config` and `update_recurring_templates` for changes across months, and ask to confirm their month range first.
 
 ## Write tools
 
@@ -85,6 +85,8 @@ They don't write to the database themselves. Each tool resolves the MCP argument
 | `delete_entry` | `entryId` | `deleteAdditionalEntry` | destructive |
 | `update_month` | `year`, `month`, optional `payslip`, `additionalPayslip`, `interests`, `homeExpense`, `personalExpense`, `personalRemaining`, `investment` | `updateMonthFields` | destructive, idempotent |
 | `update_recurring_expense` | `entryId`, optional `label`, `amount`, `tag` | `updateMonthlyRecurringExpense` | destructive, idempotent |
+| `update_year_config` | `year`, `applyFromMonth`, optional `estimatedSalary`, `hasExtraPayments`, `estimatedExtraPayment`, `monthlyHomeExpense`, `monthlyPersonalBudget`, `monthlyInvestment`, `interestRate`, `startingBalance` | `updateYearConfig` | destructive, idempotent |
+| `update_recurring_templates` | `year`, `applyFromMonth`, optional `add` (`label`, `amount`), `update` (`id`, `label?`, `amount?`), `remove` (ids) | `replaceYearRecurringExpenses` | destructive |
 | `create_tag` | `name`, `color` (a `TAG_COLOR_KEYS` key) | `createTag` | additive |
 
 Notes:
@@ -92,10 +94,12 @@ Notes:
 - Entry ids come from `list_entries` or `get_month`. Entries with `kind: "additional"` use `update_entry` / `delete_entry`; `kind: "recurring"` use `update_recurring_expense`.
 - `tag` and `group` are matched by name, ignoring case and accents (`findByName`). An unknown or ambiguous name is a tool error. An entry in a group takes the group's tag, so `add_entry` rejects `tag` together with `group`. `create_tag` rejects a name that already exists.
 - Amounts are rounded to 2 decimals. Entry amounts must be positive (the type decides the sign); month fields and recurring amounts can be zero.
-- Values set with `update_month` mark the field as a manual override, like an edit in the app. A tag change on a recurring expense created from the annual template applies to the template and every month (`tagAppliedToWholeSeries: true` in the result).
+- Values set with `update_month` mark the field as a manual override, like an edit in the app. For a change that affects several months, `update_year_config` is the better fit. A tag change on a recurring expense created from the annual template applies to the template and every month (`tagAppliedToWholeSeries: true` in the result).
 - Completed entries and entries in a completed group are locked. `update_entry` with only `isCompleted: false` reopens one.
-- Mutation error codes are turned into readable messages by `describeMutationError`.
-- Out of scope on purpose, because one call could overwrite or delete a lot: creating, configuring, prefilling or deleting years, annual recurring templates, groups, historical imports, and deleting tags.
+- `update_year_config` is the MCP counterpart of the annual settings dialog: it saves the year configuration and reapplies its baseline to every month from `applyFromMonth` through December, clearing those months' manual overrides (see [Year Settings](year-settings.md#annual-summary--updates)). Earlier months, additional entries, recurring expenses and `personalRemaining` are kept. `applyFromMonth` is required, unlike the HTTP route where it defaults to January, so the client has to choose the range. A personal budget lower than a month's recorded `personalRemaining` is rejected and the error lists the affected months. `startingBalance` is accepted only on the earliest Gridly year. It returns the reloaded configuration and the balances of the affected months.
+- `update_recurring_templates` takes incremental operations instead of the authoritative list the HTTP route expects: inside the transaction it reads the current templates, applies `remove`, `update` and `add` (new ones go last), rejects unknown ids, and passes the full list to `replaceYearRecurringExpenses`. Templates the call doesn't mention are kept. The monthly copies from `applyFromMonth` through December are recreated, so per-month edits to recurring expenses in that range are lost. Template ids come from `get_year_summary`.
+- Mutation error codes are turned into readable messages by `describeMutationError`; when a failure carries `months` (personal budget conflicts), they are appended to the message.
+- Out of scope on purpose, because one call could overwrite or delete a lot: creating, prefilling or deleting years, groups, historical imports, and deleting tags.
 - The stateless transport doesn't deduplicate retries: if a client retries `add_entry` after a network error, the entry can be added twice. The returned balances let the client check.
 - There is no separate audit log; `last_used_at` shows which token was used last.
 
@@ -115,7 +119,7 @@ Clients that only support OAuth for remote connectors can't use personal tokens;
 
 ## Shared mutations
 
-`src/lib/server/mutations/` holds the write logic for monthly fields (`months.ts`), additional entries (`entries.ts`), monthly recurring expenses (`recurring.ts`) and tag creation (`tags.ts`). Each financial mutation takes the caller's `FinancialTransaction` as its last argument and returns a `MutationResult` (`result.ts`): `{ ok: true, value }`, or `{ ok: false, status, error, details? }` returned before any write. HTTP routes map it to a `Response` with `mutationResponse` / `failureResponse`; MCP tools map it to a tool result. `tests/financial-write-boundaries.test.mjs` checks that every caller runs these functions inside `withFinancialTransaction` and passes its client.
+`src/lib/server/mutations/` holds the write logic for monthly fields (`months.ts`), additional entries (`entries.ts`), monthly recurring expenses (`recurring.ts`), the year configuration and recurring templates (`years.ts`: `updateYearConfig`, `replaceYearRecurringExpenses` and the pure validator `parseRecurringTemplateInputs`) and tag creation (`tags.ts`). Each financial mutation takes the caller's `FinancialTransaction` as its last argument and returns a `MutationResult` (`result.ts`): `{ ok: true, value }`, or `{ ok: false, status, error, details? }` returned before any write. HTTP routes map it to a `Response` with `mutationResponse` / `failureResponse`; MCP tools map it to a tool result. `tests/financial-write-boundaries.test.mjs` checks that every caller runs these functions inside `withFinancialTransaction` and passes its client.
 
 ## Deploying
 
@@ -123,7 +127,7 @@ Apply `drizzle/0008_mcp_token_scope.sql` (or `npx drizzle-kit push`) before depl
 
 ## Testing
 
-- `tests/mcp-write-tools.test.mjs` runs the real MCP server through the SDK's in-memory client against a stubbed Neon connection: tool lists per scope, annotations, a full `add_entry`, `delete_entry`, completion locks and rejected inputs without writes.
+- `tests/mcp-write-tools.test.mjs` runs the real MCP server through the SDK's in-memory client against a stubbed Neon connection: tool lists per scope, annotations, a full `add_entry`, `delete_entry`, `update_year_config` and `update_recurring_templates`, completion locks, personal budget conflicts and rejected inputs without writes.
 - `src/app/api/mcp/route.test.ts` and `src/app/api/user/mcp-tokens/route.test.ts` check authentication, scope handling and that write tools go through the shared mutations.
 
 ## Future phases

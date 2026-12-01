@@ -16,7 +16,8 @@ after(harness.cleanup);
 const { schema, server: mcp } = harness.modules;
 
 const READ_TOOLS = ['get_evolution', 'get_month', 'get_year_summary', 'list_entries', 'list_tags', 'list_years'];
-const WRITE_TOOLS = ['add_entry', 'create_tag', 'delete_entry', 'update_entry', 'update_month', 'update_recurring_expense'];
+const WRITE_TOOLS = ['add_entry', 'create_tag', 'delete_entry', 'update_entry', 'update_month', 'update_recurring_expense',
+  'update_recurring_templates', 'update_year_config'];
 
 async function connect(t, scope) {
   const server = mcp.createGridlyMcpServer('user-1', scope);
@@ -27,7 +28,7 @@ async function connect(t, scope) {
   return client;
 }
 
-function connection(t, { months = true, entry = null } = {}) {
+function connection(t, { months = true, entry = null, personalRemaining = '0', templates = [] } = {}) {
   const previous = process.env.DATABASE_URL;
   process.env.DATABASE_URL = 'postgresql://unused:unused@localhost/unused';
   t.after(() => {
@@ -50,6 +51,18 @@ function connection(t, { months = true, entry = null } = {}) {
       const sql = typeof query === 'string' ? query : query.text;
       events.push(sql);
       if (sql.includes('for update')) return { rows: [['user-1']] };
+      if (sql.startsWith('select "month", "personal_remaining"')) return { rows: [[1, personalRemaining]] };
+      if (sql.startsWith('select "id", "label", "amount" from "year_recurring_expenses"')) {
+        return { rows: templates.map((template) => [template.id, template.label, template.amount]) };
+      }
+      if (sql.startsWith('insert into "year_recurring_expenses"')) {
+        return { rows: [row(schema.yearRecurringExpenses, { id: 99, yearId: 7, label: 'Gimnasio', amount: '40.00',
+          sortOrder: templates.length, tagId: null })] };
+      }
+      if (sql.startsWith('update "year_recurring_expenses"') || sql.startsWith('select "id", "year_id"')
+        && sql.includes('from "year_recurring_expenses"')) {
+        return { rows: templates.map((template) => row(schema.yearRecurringExpenses, template)) };
+      }
       if (sql.startsWith('insert into "additional_entries"')) {
         const [, columns, values] = sql.match(/\((.*?)\) values \((.*?)\) returning/);
         stored = { id: 42 };
@@ -100,6 +113,10 @@ test('write tokens also get the write tools with honest annotations', async (t) 
   assert.equal(byName.delete_entry.destructiveHint, true);
   assert.equal(byName.update_entry.destructiveHint, true);
   assert.equal(byName.add_entry.destructiveHint, false);
+  assert.equal(byName.update_year_config.destructiveHint, true);
+  assert.equal(byName.update_year_config.idempotentHint, true);
+  assert.equal(byName.update_recurring_templates.destructiveHint, true);
+  assert.equal(byName.update_recurring_templates.idempotentHint, false);
   assert.doesNotMatch(client.getInstructions(), /Every tool is read-only/);
   assert.match(client.getInstructions(), /change the user's real financial records/);
 });
@@ -191,4 +208,71 @@ test('update tools refuse empty changes and amounts outside the schema', async (
   const month = await client.callTool({ name: 'update_month', arguments: { year: 2026, month: 1 } });
   assert.equal(month.isError, true);
   assert.match(month.content[0].text, /Nothing to update/);
+});
+
+test('update_year_config rewrites the year and its months from applyFromMonth in one transaction', async (t) => {
+  const { events } = connection(t);
+  const client = await connect(t, 'write');
+  const result = await client.callTool({ name: 'update_year_config', arguments: {
+    year: 2026, applyFromMonth: 3, monthlyPersonalBudget: 400.456,
+  } });
+  assert.equal(result.isError, undefined, result.content[0].text);
+  const body = payload(result);
+  assert.equal(body.applyFromMonth, 3);
+  assert.equal(body.config.monthlyPersonalBudget, 0, 'config is reloaded from the year row');
+  assert.equal(typeof body.yearFinalBalance, 'number');
+  const yearUpdate = events.findIndex((sql) => sql.startsWith('update "years"'));
+  const monthsUpdate = events.findIndex((sql) => sql.startsWith('update "months"') && sql.includes('"month" >='));
+  assert.ok(yearUpdate >= 0 && monthsUpdate > yearUpdate, 'the year and then its months are updated');
+  assert.ok(events.findIndex((sql) => sql.includes('for update')) < yearUpdate, 'writes take the user lock');
+});
+
+test('update_year_config refuses empty changes and budget conflicts without writing', async (t) => {
+  const { events } = connection(t, { personalRemaining: '50' });
+  const client = await connect(t, 'write');
+  const empty = await client.callTool({ name: 'update_year_config', arguments: { year: 2026, applyFromMonth: 1 } });
+  assert.equal(empty.isError, true);
+  assert.match(empty.content[0].text, /Nothing to update/);
+
+  const conflict = await client.callTool({ name: 'update_year_config', arguments: {
+    year: 2026, applyFromMonth: 1, monthlyPersonalBudget: 10,
+  } });
+  assert.equal(conflict.isError, true);
+  assert.match(conflict.content[0].text, /personal budget[\s\S]*Affected months: 1\./);
+  assert.equal(events.some((sql) => sql.startsWith('update ')), false);
+
+  const missingMonth = await client.callTool({ name: 'update_year_config', arguments: { year: 2026, monthlyInvestment: 1 } });
+  assert.equal(missingMonth.isError, true, 'applyFromMonth is required');
+});
+
+test('update_recurring_templates rejects unknown template ids without writing', async (t) => {
+  const { events } = connection(t, { templates: [
+    { id: 3, yearId: 7, label: 'Netflix', amount: '12.99', sortOrder: 0, tagId: null },
+  ] });
+  const client = await connect(t, 'write');
+  const result = await client.callTool({ name: 'update_recurring_templates', arguments: {
+    year: 2026, applyFromMonth: 1, remove: [4],
+  } });
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /No recurring template with id 4/);
+  assert.equal(events.some((sql) => /^(update|insert|delete) /.test(sql)), false);
+
+  const empty = await client.callTool({ name: 'update_recurring_templates', arguments: { year: 2026, applyFromMonth: 1 } });
+  assert.equal(empty.isError, true);
+  assert.match(empty.content[0].text, /Nothing to update/);
+});
+
+test('update_recurring_templates keeps unmentioned templates and recreates the monthly copies', async (t) => {
+  const { events } = connection(t, { templates: [
+    { id: 3, yearId: 7, label: 'Netflix', amount: '12.99', sortOrder: 0, tagId: null },
+  ] });
+  const client = await connect(t, 'write');
+  const result = await client.callTool({ name: 'update_recurring_templates', arguments: {
+    year: 2026, applyFromMonth: 2, add: [{ label: 'Gimnasio', amount: 40 }],
+  } });
+  assert.equal(result.isError, undefined, result.content[0].text);
+  assert.equal(payload(result).applyFromMonth, 2);
+  assert.ok(events.some((sql) => sql.startsWith('update "year_recurring_expenses"')), 'the existing template is kept');
+  assert.ok(events.some((sql) => sql.startsWith('insert into "year_recurring_expenses"')));
+  assert.equal(events.some((sql) => sql.startsWith('delete from "year_recurring_expenses"')), false);
 });

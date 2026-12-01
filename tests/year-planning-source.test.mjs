@@ -18,7 +18,7 @@ test("year creation source enforces allowed creation targets and derived carry-o
 });
 
 test("year update source accepts starting balance edits only for the earliest year and propagates changes", async () => {
-  const source = await readSource("src/app/api/years/[year]/route.ts");
+  const source = await readSource("src/lib/server/mutations/years.ts");
 
   assert.match(source, /body\.startingBalance/, "year update route should accept startingBalance for editable first years");
   assert.match(source, /earliestYear !== yearNum/, "year update route should reject startingBalance edits outside the earliest year");

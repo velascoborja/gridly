@@ -1,16 +1,18 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb } from "@/db";
 import { withFinancialTransaction, type DatabaseExecutor } from "@/db/financial-transaction";
-import { additionalEntryGroups, tags } from "@/db/schema";
+import { additionalEntryGroups, tags, yearRecurringExpenses } from "@/db/schema";
 import { round2 } from "@/lib/calculations";
 import {
   describeBalancesAfterWrite,
   describeMonthTotals,
   describeMutationError,
+  describeRecurringTemplates,
   findByName,
   monthEntries,
+  summarizeYear,
 } from "@/lib/mcp-tool-data";
 import { TAG_COLOR_KEYS } from "@/lib/tags";
 import type { YearData } from "@/lib/types";
@@ -24,7 +26,8 @@ import { updateMonthFields } from "./mutations/months";
 import { updateMonthlyRecurringExpense } from "./mutations/recurring";
 import { fail, succeed, type MutationResult } from "./mutations/result";
 import { createTag } from "./mutations/tags";
-import { getOwnedEntry, getOwnedMonth, getOwnedMonthByNumber, getOwnedRecurringExpense } from "./ownership";
+import { replaceYearRecurringExpenses, updateYearConfig, type RecurringTemplateInput } from "./mutations/years";
+import { getOwnedEntry, getOwnedMonth, getOwnedMonthByNumber, getOwnedRecurringExpense, getOwnedYear } from "./ownership";
 import { getYearNumberForYearId } from "./year-carry-over";
 import { getYearData } from "./year-data";
 
@@ -45,6 +48,20 @@ const entryAmountSchema = z
   .describe("Amount in euros, positive. The entry type decides whether it adds or subtracts.");
 const monthAmountSchema = z.number().min(0).max(MAX_AMOUNT);
 const tagNameSchema = z.string().trim().min(1).max(100);
+const applyFromMonthSchema = monthSchema.describe(
+  "First month (1-12) the change is applied to; that month and every later one through December are overwritten, earlier months keep their values",
+);
+
+const YEAR_CONFIG_DESCRIPTIONS = {
+  estimatedSalary: "Expected monthly net salary; becomes each month's payslip",
+  estimatedExtraPayment: "Amount of each extra pay (June and December) when hasExtraPayments is true",
+  monthlyHomeExpense: "Fixed monthly home expense",
+  monthlyPersonalBudget: "Monthly personal spending budget",
+  monthlyInvestment: "Fixed monthly investment",
+} as const;
+
+type YearConfigAmountField = keyof typeof YEAR_CONFIG_DESCRIPTIONS;
+const YEAR_CONFIG_AMOUNT_FIELDS = Object.keys(YEAR_CONFIG_DESCRIPTIONS) as YearConfigAmountField[];
 
 const MONTH_FIELD_DESCRIPTIONS = {
   payslip: "Net salary received this month",
@@ -69,8 +86,18 @@ function definedFields(values: Record<string, unknown>): Record<string, unknown>
 }
 
 function toToolResult<T>(result: MutationResult<T>) {
-  if (!result.ok) return toolError(describeMutationError(result.error));
+  if (!result.ok) {
+    const conflictMonths = result.details?.months;
+    const suffix = Array.isArray(conflictMonths) && conflictMonths.length > 0
+      ? ` Affected months: ${conflictMonths.join(", ")}.`
+      : "";
+    return toolError(describeMutationError(result.error) + suffix);
+  }
   return json(result.value);
+}
+
+function monthsFrom(applyFromMonth: number) {
+  return Array.from({ length: 13 - applyFromMonth }, (_, index) => applyFromMonth + index);
 }
 
 async function resolveTagId(
@@ -393,6 +420,144 @@ export function registerGridlyWriteTools(server: McpServer, userId: string) {
         return toolError(`A tag named "${duplicate.name}" already exists (id ${duplicate.id}).`);
       }
       return toToolResult(await createTag(userId, { name, color }));
+    }
+  );
+  server.registerTool(
+    "update_year_config",
+    {
+      title: "Update year configuration",
+      description:
+        "Change a year's configuration (salary, extra pay, home expense, personal budget, investment, interest rate) and apply it to every month from applyFromMonth through December, as the annual settings dialog in the app does. Use it instead of update_month for changes that affect several months. It overwrites payslip, extra pay, home expense, personal budget and investment in those months, clears their manual overrides and lets interests follow the annual rate again; additional entries, recurring expenses and the unspent personal budget are kept. Earlier months don't change. Returns the new configuration and the balances of the affected months.",
+      inputSchema: {
+        year: yearSchema,
+        applyFromMonth: applyFromMonthSchema,
+        ...Object.fromEntries(
+          YEAR_CONFIG_AMOUNT_FIELDS.map((field) => [field, monthAmountSchema.optional().describe(YEAR_CONFIG_DESCRIPTIONS[field])])
+        ) as Record<YearConfigAmountField, z.ZodOptional<typeof monthAmountSchema>>,
+        hasExtraPayments: z.boolean().optional().describe("Whether June and December include an extra pay"),
+        interestRate: z.number().min(0).max(1).optional().describe("Annual interest rate as a fraction: 0.02 means 2%"),
+        startingBalance: z
+          .number()
+          .min(-MAX_AMOUNT)
+          .max(MAX_AMOUNT)
+          .optional()
+          .describe("Only for the earliest Gridly year; later years take it from the previous year's final balance"),
+      },
+      annotations: OVERWRITE,
+    },
+    async ({ year, applyFromMonth, hasExtraPayments, interestRate, startingBalance, ...amounts }) => {
+      const values = definedFields({
+        ...Object.fromEntries(YEAR_CONFIG_AMOUNT_FIELDS.map((field) => {
+          const value = (amounts as Partial<Record<YearConfigAmountField, number>>)[field];
+          return [field, value === undefined ? undefined : round2(value)];
+        })),
+        hasExtraPayments,
+        interestRate,
+        startingBalance: startingBalance === undefined ? undefined : round2(startingBalance),
+      });
+      if (Object.keys(values).length === 0) {
+        return toolError(
+          `Nothing to update: send at least one of ${[...YEAR_CONFIG_AMOUNT_FIELDS, "hasExtraPayments", "interestRate", "startingBalance"].join(", ")}.`,
+        );
+      }
+      const result = await withFinancialTransaction(userId, async (db) => {
+        const updated = await updateYearConfig(userId, year, { ...values, applyFromMonth }, db);
+        if (!updated.ok) {
+          return updated.status === 404
+            ? fail(404, `No Gridly year ${year}. Use list_years to see the available years.`)
+            : updated;
+        }
+
+        const yearData = await getYearData(userId, year, db);
+        if (!yearData) return fail(404, `No Gridly year ${year}.`);
+        return succeed({
+          year,
+          applyFromMonth,
+          config: summarizeYear(yearData).config,
+          ...describeBalancesAfterWrite(yearData, monthsFrom(applyFromMonth)),
+        });
+      });
+      return toToolResult(result);
+    }
+  );
+
+  server.registerTool(
+    "update_recurring_templates",
+    {
+      title: "Update recurring templates",
+      description:
+        "Add, change or remove the year's recurring expense templates (the fixed expenses copied into every month, listed as recurringTemplates by get_year_summary), then recreate the monthly copies from applyFromMonth through December. Templates you don't mention are kept. Monthly copies in that range are replaced, so per-month edits to recurring expenses there are lost; earlier months don't change. Returns the resulting templates and the balances of the affected months.",
+      inputSchema: {
+        year: yearSchema,
+        applyFromMonth: applyFromMonthSchema,
+        add: z
+          .array(z.object({ label: labelSchema, amount: monthAmountSchema.describe("Monthly amount in euros, zero or positive") }))
+          .max(50)
+          .optional()
+          .describe("New templates, added after the existing ones"),
+        update: z
+          .array(z.object({
+            id: entryIdSchema.describe("Template id from get_year_summary recurringTemplates"),
+            label: labelSchema.optional(),
+            amount: monthAmountSchema.optional(),
+          }))
+          .max(50)
+          .optional(),
+        remove: z.array(entryIdSchema).max(50).optional().describe("Ids of templates to delete"),
+      },
+      annotations: REMOVE,
+    },
+    async ({ year, applyFromMonth, add = [], update = [], remove = [] }) => {
+      if (add.length + update.length + remove.length === 0) {
+        return toolError("Nothing to update: send add, update or remove.");
+      }
+      const result = await withFinancialTransaction(userId, async (db) => {
+        const yearRow = await getOwnedYear(userId, year, db);
+        if (!yearRow) return fail(404, `No Gridly year ${year}. Use list_years to see the available years.`);
+
+        const current = await db
+          .select({ id: yearRecurringExpenses.id, label: yearRecurringExpenses.label, amount: yearRecurringExpenses.amount })
+          .from(yearRecurringExpenses)
+          .where(eq(yearRecurringExpenses.yearId, yearRow.id))
+          .orderBy(asc(yearRecurringExpenses.sortOrder), asc(yearRecurringExpenses.id));
+        const currentIds = new Set(current.map((template) => template.id));
+        const unknownIds = [...update.map((change) => change.id), ...remove].filter((id) => !currentIds.has(id));
+        if (unknownIds.length > 0) {
+          return fail(404, `No recurring template with id ${unknownIds.join(", ")} in ${year}. Use get_year_summary to see recurringTemplates.`);
+        }
+        const removed = new Set(remove);
+        const changes = new Map(update.map((change) => [change.id, change]));
+        if (update.some((change) => removed.has(change.id))) {
+          return fail(400, "A template can't be updated and removed in the same call.");
+        }
+
+        const templates: RecurringTemplateInput[] = [
+          ...current
+            .filter((template) => !removed.has(template.id))
+            .map((template) => {
+              const change = changes.get(template.id);
+              return {
+                id: template.id,
+                label: change?.label ?? template.label,
+                amount: change?.amount === undefined ? Number(template.amount) : round2(change.amount),
+              };
+            }),
+          ...add.map((template) => ({ id: null, label: template.label, amount: round2(template.amount) })),
+        ];
+
+        const replaced = await replaceYearRecurringExpenses(userId, year, templates, applyFromMonth, db);
+        if (!replaced.ok) return replaced;
+
+        const yearData = await getYearData(userId, year, db);
+        if (!yearData) return fail(404, `No Gridly year ${year}.`);
+        return succeed({
+          year,
+          applyFromMonth,
+          recurringTemplates: describeRecurringTemplates(yearData),
+          ...describeBalancesAfterWrite(yearData, monthsFrom(applyFromMonth)),
+        });
+      });
+      return toToolResult(result);
     }
   );
 }

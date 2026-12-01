@@ -24,10 +24,13 @@ test("annual config edits reapply setup defaults across monthly rows", () => {
 
 test("annual setup dialog exposes one apply-from month selector for setup and recurring overwrites", () => {
   const formSource = readFileSync(new URL("./year-config-form.tsx", import.meta.url), "utf8");
-  const yearRouteSource = readFileSync(new URL("../../app/api/years/[year]/route.ts", import.meta.url), "utf8");
-  const recurringRouteSource = readFileSync(
-    new URL("../../app/api/years/[year]/recurring-expenses/route.ts", import.meta.url),
-    "utf8"
+  const yearMutationsSource = readFileSync(new URL("../../lib/server/mutations/years.ts", import.meta.url), "utf8");
+  const yearRouteSource = yearMutationsSource.slice(
+    yearMutationsSource.indexOf("export async function updateYearConfig"),
+    yearMutationsSource.indexOf("export interface RecurringTemplateInput"),
+  );
+  const recurringRouteSource = yearMutationsSource.slice(
+    yearMutationsSource.indexOf("export async function replaceYearRecurringExpenses"),
   );
 
   assert.match(formSource, /const \[applyFromMonth, setApplyFromMonth\] = useState\(1\)/);
@@ -37,9 +40,9 @@ test("annual setup dialog exposes one apply-from month selector for setup and re
   assert.match(formSource, /body: JSON\.stringify\(\{ recurringExpenses: recurringDraft, applyFromMonth \}\)/);
   assert.match(formSource, /onConfigApplied\?: \(config: YearConfig, applyFromMonth: number\) => void/);
   assert.match(yearRouteSource, /const applyFromMonth = parseApplyFromMonth\(body\.applyFromMonth\)/);
-  assert.match(recurringRouteSource, /const applyFromMonth = parseApplyFromMonth\(body\.applyFromMonth\)/);
-  assert.match(yearRouteSource, /if \(applyFromMonth === null\)[\s\S]*status: 400/);
-  assert.match(recurringRouteSource, /if \(applyFromMonth === null\)[\s\S]*status: 400/);
+  assert.match(recurringRouteSource, /const applyFromMonth = parseApplyFromMonth\(rawApplyFromMonth\)/);
+  assert.match(yearRouteSource, /if \(applyFromMonth === null\)[\s\S]*fail\(400, APPLY_FROM_MONTH_ERROR\)/);
+  assert.match(recurringRouteSource, /if \(applyFromMonth === null\)[\s\S]*fail\(400, APPLY_FROM_MONTH_ERROR\)/);
   assert.ok(
     yearRouteSource.indexOf("if (applyFromMonth === null)") < yearRouteSource.indexOf("db.update(years)"),
     "invalid year config scopes should return before updating the year",
@@ -53,9 +56,10 @@ test("annual setup dialog exposes one apply-from month selector for setup and re
 });
 
 test("annual config saves serialize the year and month updates in one transaction", () => {
-  const source = readFileSync(new URL("../../app/api/years/[year]/route.ts", import.meta.url), "utf8");
+  const routeSource = readFileSync(new URL("../../app/api/years/[year]/route.ts", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../../lib/server/mutations/years.ts", import.meta.url), "utf8");
 
-  assert.match(source, /await withFinancialTransaction\(user\.id, async \(db\) =>/, "the year and month writes should share one database transaction");
+  assert.match(routeSource, /await withFinancialTransaction\(user\.id, \(db\) =>\s*updateYearConfig\(user\.id, yearNum, body, db\)/, "the year and month writes should share one database transaction");
   assert.match(source, /db\.update\(years\)[\s\S]*applyYearConfigToStoredMonths\(yearRow\.id, applyFromMonth, db\)/);
   assert.match(source, /\.from\(years\)/, "month baselines should be read from the locked year row");
   assert.match(source, /homeExpense: years\.monthlyHomeExpense/);

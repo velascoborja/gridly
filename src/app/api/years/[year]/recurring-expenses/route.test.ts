@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const source = readFileSync(new URL("./route.ts", import.meta.url), "utf8");
+const routeSource = readFileSync(new URL("./route.ts", import.meta.url), "utf8");
+// The PUT route delegates the template rewrite to the shared mutation, also used by the MCP server.
+const source = readFileSync(new URL("../../../../../lib/server/mutations/years.ts", import.meta.url), "utf8");
 
 test("PUT validates stable template identities", () => {
   assert.match(source, /RECURRING_EXPENSE_IDENTITY_ERROR/);
@@ -22,8 +24,9 @@ test("PUT copies the template tagId into the monthly copies", () => {
 
 test("PUT rejects invalid amounts before starting a financial transaction", () => {
   assert.ok(
-    source.indexOf("hasInvalidRecurringExpenseAmounts(body.recurringExpenses)") <
-      source.indexOf("const result = await withFinancialTransaction"),
+    routeSource.indexOf("parseRecurringTemplateInputs(body.recurringExpenses)") <
+      routeSource.indexOf("const result = await withFinancialTransaction"),
   );
+  assert.match(source, /hasInvalidRecurringExpenseAmounts\(raw\)/);
   assert.match(source, /RECURRING_EXPENSE_AMOUNT_ERROR/);
 });

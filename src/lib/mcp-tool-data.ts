@@ -9,7 +9,8 @@ import {
   GROUPED_ENTRY_TYPE_ERROR,
 } from "./additional-entry-grouping.ts";
 import { PERSONAL_REMAINING_OUT_OF_RANGE } from "./personal-remaining.ts";
-import { RECURRING_EXPENSE_AMOUNT_ERROR } from "./recurring-expenses.ts";
+import { RECURRING_EXPENSE_AMOUNT_ERROR, RECURRING_EXPENSE_IDENTITY_ERROR } from "./recurring-expenses.ts";
+import { APPLY_FROM_MONTH_ERROR } from "./apply-from-month.ts";
 
 export type McpEntryKind = "additional" | "recurring";
 
@@ -175,15 +176,30 @@ const MUTATION_ERROR_HINTS: Record<string, string> = {
   [GROUPED_ENTRY_RECURRING_ERROR]: "Entries inside a group can't be recurring.",
   [GROUPED_ENTRY_MONTH_ERROR]: "An entry inside a group can't move to another month. Remove it from the group first in the app.",
   [PERSONAL_REMAINING_OUT_OF_RANGE]:
-    "personalRemaining must be between 0 and the month's personalExpense budget.",
+    "personalRemaining must be between 0 and the month's personalExpense budget. A new monthly personal budget can't be lower than the unspent personal budget already recorded in a month.",
   [RECURRING_EXPENSE_AMOUNT_ERROR]: "Recurring expense amounts must be zero or positive.",
   [ENTRY_AMOUNT_ERROR]: "amount must be a number below 10,000,000,000.",
+  [RECURRING_EXPENSE_IDENTITY_ERROR]: "One of the recurring template ids doesn't belong to this year. Use get_year_summary to see recurringTemplates.",
+  [APPLY_FROM_MONTH_ERROR]: "applyFromMonth must be a month number from 1 to 12.",
+  "Starting balance can only be edited on the earliest year":
+    "startingBalance can only be changed on the earliest Gridly year; later years take it from the previous year's final balance.",
   "Target month must be in the same year": "Entries can only move to another month of the same year.",
 };
 
 /** A readable explanation of a shared mutation error for an MCP client. */
 export function describeMutationError(error: string): string {
   return MUTATION_ERROR_HINTS[error] ?? error;
+}
+
+/** The year's recurring expense templates with the tag their monthly copies carry. */
+export function describeRecurringTemplates(yearData: YearData) {
+  const copies = yearData.months.flatMap((month) => month.recurringExpenses);
+  return yearData.recurringExpenses.map((template) => ({
+    id: template.id,
+    label: template.label,
+    amount: round2(template.amount),
+    tag: copies.find((copy) => copy.yearRecurringExpenseId === template.id)?.tag?.name ?? null,
+  }));
 }
 
 export function summarizeYear(yearData: YearData) {
@@ -208,6 +224,7 @@ export function summarizeYear(yearData: YearData) {
       monthlyPersonalBudget: round2(config.monthlyPersonalBudget),
       annualInterestRate: config.interestRate,
     },
+    recurringTemplates: describeRecurringTemplates(yearData),
     totals: {
       startingBalance: round2(config.startingBalance),
       finalBalance: round2(finalBalance),

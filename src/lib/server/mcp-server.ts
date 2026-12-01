@@ -32,9 +32,11 @@ const READ_ONLY_INSTRUCTIONS = [
 
 const READ_WRITE_INSTRUCTIONS = [
   "Gridly is a personal finance tracker. Every tool is scoped to the account that owns the access token.",
-  "The write tools (add_entry, update_entry, delete_entry, update_month, update_recurring_expense, create_tag) change the user's real financial records:",
+  "The write tools (add_entry, update_entry, delete_entry, update_month, update_recurring_expense, update_year_config, update_recurring_templates, create_tag) change the user's real financial records:",
   "make only the changes the user asked for, and confirm before deleting or changing several records.",
   "Find entry ids with list_entries or get_month first; recurring expenses (kind \"recurring\") are edited with update_recurring_expense.",
+  "For changes to the whole year or to every month from a given month on (salary, personal budget, home expense, investment, extra pay, interest rate), use update_year_config instead of update_month month by month; for the fixed expenses copied into every month, use update_recurring_templates.",
+  "Both overwrite the months from applyFromMonth through December, including manual edits there, so confirm the month range with the user first.",
   "Every write recalculates the month chain and later years, and returns the resulting balances.",
   ...DOMAIN_INSTRUCTIONS,
 ].join(" ");
@@ -46,7 +48,7 @@ const notFound = toolError;
 /** Read tools are always available; write tools only for tokens with the "write" scope. */
 export function createGridlyMcpServer(userId: string, scope: McpTokenScope = "read") {
   const server = new McpServer(
-    { name: "gridly", version: "1.1.0" },
+    { name: "gridly", version: "1.2.0" },
     { instructions: scope === "write" ? READ_WRITE_INSTRUCTIONS : READ_ONLY_INSTRUCTIONS }
   );
 

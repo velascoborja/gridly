@@ -100,7 +100,7 @@ Once a year is created, its configuration can be modified within the **Annual Su
 - **Scroll Chrome:** The annual setup dialog header is sticky with a translucent blurred card background so metadata and actions remain visible while the form body scrolls underneath.
 - **Apply Scope:** The dialog includes an "Apply changes from" selector, defaulting to January. Monthly setup value saves and recurring expense reapplications only overwrite months from the selected month through December. `startingBalance` remains a year-level chain anchor.
 - **Apply Scope Validation:** The update APIs accept `applyFromMonth` as an integer from 1 through 12. Omitting it preserves the legacy January default; explicitly invalid values return HTTP `400` before any monthly data is changed.
-- **Persistence:** Changes are sent via `PATCH /api/years/[year]`.
+- **Persistence:** Changes are sent via `PATCH /api/years/[year]`. The route delegates to `updateYearConfig` in `src/lib/server/mutations/years.ts`, which the MCP `update_year_config` tool also uses (see [MCP Server](mcp-server.md#write-tools)).
 - **Confirmation:** Before saving any setup value, the form shows a warning that the change will overwrite monthly fixed values from the selected month onward.
 - **Cache Refresh:** After a successful save, the client calls `router.refresh()` so route cache restores after visiting setup or another route include the updated annual balance.
 - **Side Effects:** Saving a monthly setup value reapplies the annual baseline to the selected apply-from range. The client uses `applyYearConfigToMonth(month, config, applyFromMonth)` for immediate recalculation, and `PATCH /api/years/[year]` persists the same overwrite rules for months in that range:
@@ -117,7 +117,7 @@ The year-row update, month baseline rewrite, and downstream carry-over run in on
 
 Annual Summary also includes the recurring expense template editor.
 
-- **Endpoint:** `PUT /api/years/[year]/recurring-expenses`.
+- **Endpoint:** `PUT /api/years/[year]/recurring-expenses`. The route validates the list with `parseRecurringTemplateInputs` before opening the transaction and delegates the rewrite to `replaceYearRecurringExpenses` in `src/lib/server/mutations/years.ts`, shared with the MCP `update_recurring_templates` tool.
 - **Identity:** Existing drafts include their template `id`; new drafts use `id: null`. Updates preserve the identity and tag of retained templates even when their label changes. Invalid or stale identities are rejected before any write.
 - **Side Effect:** The template list is authoritative. Saving it updates retained templates, adds or removes the remaining templates, then deletes monthly recurring expense rows from the selected apply-from month through December and recreates them from the resulting list. Manual monthly recurring expense edits are overridden only in that range; earlier copies remain linked to retained series.
 - **Confirmation:** The UI shows a localized confirmation dialog before applying this overwrite.
