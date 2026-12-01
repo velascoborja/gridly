@@ -79,3 +79,19 @@ Legacy out-of-range values produce a warning above the fixed editors, even when 
 ## Additional Investments
 
 Ungrouped additional expenses can be marked as investments when creating or editing them. Desktop forms expose a toggle icon; mobile forms expose the action in the Actions menu. Saved rows display a localized investment badge at both sizes. The flag changes investment analytics without adding a second cash expense. Completed rows must be reopened to change it. Saving shows pending/disabled controls and keeps the draft with a localized error on failure.
+
+## Monthly Stats
+
+Every monthly view (past, current, and future months, in both editable and read-only demo views) exposes a stats icon button in the month header beside the fixed-values toggle. It opens `MonthStatsModal` (`src/components/monthly/month-stats-modal.tsx`) as a centered `Dialog` on desktop (`>= 768px`) and a bottom `Sheet` on mobile (`< 768px`, reusing the `useUsesFixedValuesSheet` breakpoint).
+
+All metrics are derived client-side from the mounted `MonthData` via `computeMonthStats` (`src/lib/month-stats.ts`), without extra API requests or Recharts:
+
+- **Monthly ratios:**
+  - **Savings rate:** `calculateSavingsRate(savings, totalIncome)` (`—` when `totalIncome <= 0`), matching Annual Summary and Evolution.
+  - **Investment rate:** `calculateInvestmentRate(totalMonthlyInvestment(month), totalIncome)` (`—` when `totalIncome <= 0`), combining programmed monthly investment and ungrouped additional expenses marked `isInvestment`.
+  - **Fixed vs. variable split:** compares the fixed plan (`homeExpense + (personalExpense - personalRemaining) + investment + recurringExpenses`) against all additional expenses (`additionalExpenses + additionalExpenseGroups`) in a two-segment CSS bar.
+- **Expense breakdown:** ranks up to five categories (`home`, `personal`, `investment`, `recurring`, `additional`) by descending amount, with a stacked composition bar and per-row proportional bars using the semantic `chart-1`…`chart-5` tokens.
+  - To avoid double-counting `isInvestment` entries, the `investment` row totals `totalMonthlyInvestment(month)` (expanding to list programmed + additional investments when additional investments exist) while the `additional` row excludes `isInvestment` entries, so the five rows always sum to `totalExpenses`.
+  - `personal` displays net personal spending (`personalExpense - personalRemaining`) and includes a budget/surplus detail line whenever `personalRemaining !== 0`. It stays visible when a budget is fully offset to zero by its surplus.
+  - Multi-item categories (`recurring`, `additional`, and `investment` when additional investments exist) expand inline to list individual items (and groups with entry counts) sorted by descending amount.
+  - Legacy negative personal net values are retained in the list with bar widths clamped to `0–100%` and excluded from positive-only stacked segments.

@@ -3,7 +3,7 @@
 import { isPersonalRemainingValid, PERSONAL_REMAINING_OUT_OF_RANGE } from "@/lib/personal-remaining";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Download, Eye, EyeOff } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChartColumnBig, ChevronLeft, ChevronRight, Download, Eye, EyeOff } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/routing";
 import { buttonVariants } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { AdditionalEntriesCard } from "./additional-entries-card";
 import { FixedExpensesCard } from "./fixed-expenses-card";
 import { IncomeCard } from "./income-card";
 import { FixedPlanPanel } from "./fixed-plan-panel";
+import { MonthStatsModal } from "./month-stats-modal";
 import { sortAdditionalEntriesDesc } from "@/lib/additional-entries";
 import { applyRecurringSeriesTag, sortRecurringExpensesAsc } from "@/lib/recurring-expenses";
 import { cn, formatCurrency, formatMonthName } from "@/lib/utils";
@@ -156,6 +157,7 @@ export function MonthOverview({
   const [fixedEditorsVisible, setFixedEditorsVisible] = useState(false);
   const [fixedEditorsHeight, setFixedEditorsHeight] = useState<number | "auto">(0);
   const [fixedSheetOpen, setFixedSheetOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
   const usesFixedValuesSheet = useUsesFixedValuesSheet();
   const fixedValuesExpanded = usesFixedValuesSheet ? fixedSheetOpen : showFixedEditors;
   const [draggedEntry, setDraggedEntry] = useState<DraggedAdditionalEntry | null>(null);
@@ -868,6 +870,19 @@ export function MonthOverview({
                       </span>
                     </span>
                   </button>
+                  <button
+                    type="button"
+                    aria-expanded={statsOpen}
+                    aria-haspopup="dialog"
+                    className="inline-flex items-center gap-1 rounded-md border border-hero-control/20 bg-hero-control/10 px-3 py-1.5 text-xs font-medium text-hero-foreground shadow-sm transition-colors hover:border-hero-control/30 hover:bg-hero-control/15"
+                    aria-label={tOverview("monthStatsAria", {
+                      month: formatMonthName(month.month, locale),
+                    })}
+                    title={tOverview("monthStats")}
+                    onClick={() => setStatsOpen(true)}
+                  >
+                    <ChartColumnBig className="size-3.5" aria-hidden="true" />
+                  </button>
                   {!readOnly ? (
                     <button
                       type="button"
@@ -975,6 +990,14 @@ export function MonthOverview({
           </SheetContent>
         </Sheet>
       ) : null}
+
+      <MonthStatsModal
+        month={month}
+        year={config.year}
+        open={statsOpen}
+        onOpenChange={setStatsOpen}
+        useSheet={usesFixedValuesSheet}
+      />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <AdditionalEntriesCard

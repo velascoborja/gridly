@@ -38,3 +38,12 @@ test("month overview opens fixed values in a bottom sheet on mobile", () => {
   assert.match(source, /\[role='dialog'\]/);
   assert.match(source, /fixedSheetTitle/);
 });
+
+test("month overview exposes monthly stats modal in both editable and read-only views", () => {
+  const source = readFileSync(new URL("./month-overview.tsx", import.meta.url), "utf8");
+
+  assert.match(source, /MonthStatsModal/);
+  assert.match(source, /monthStatsAria/);
+  assert.match(source, /onClick=\{\(\) => setStatsOpen\(true\)\}/);
+  assert.match(source, /<MonthStatsModal[\s\S]*useSheet=\{usesFixedValuesSheet\}/);
+});

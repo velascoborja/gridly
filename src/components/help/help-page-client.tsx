@@ -30,6 +30,7 @@ export function HelpPageClient() {
       { title: t("tagsTitle"), summary: t("tagsSummary"), detail: t("tagsDetail") },
       { title: t("navTitle"), summary: t("navSummary"), detail: t("navDetail") },
       { title: t("chainTitle"), summary: t("chainSummary"), detail: t("chainDetail") },
+      { title: t("monthStatsTitle"), summary: t("monthStatsSummary"), detail: t("monthStatsDetail") },
     ],
     year: [
       { title: t("annualSummaryTitle"), summary: t("annualSummarySummary"), detail: t("annualSummaryDetail") },
