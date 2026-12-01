@@ -2,7 +2,8 @@ import { db } from "@/db";
 import { tags } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getSessionUser } from "@/lib/server/session";
-import { TAG_COLOR_KEYS } from "@/lib/tags";
+import { createTag } from "@/lib/server/mutations/tags";
+import { mutationResponse } from "@/lib/server/mutations/result";
 
 export async function GET() {
   const user = await getSessionUser();
@@ -25,19 +26,5 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json();
-  const { name, color } = body;
-
-  if (!name || typeof name !== "string" || !name.trim()) {
-    return Response.json({ error: "name is required" }, { status: 400 });
-  }
-  if (!color || !TAG_COLOR_KEYS.includes(color)) {
-    return Response.json({ error: "color must be a valid palette key" }, { status: 400 });
-  }
-
-  const [tag] = await db
-    .insert(tags)
-    .values({ userId: user.id, name: name.trim(), color })
-    .returning();
-
-  return Response.json({ id: tag.id, name: tag.name, color: tag.color }, { status: 201 });
+  return mutationResponse(await createTag(user.id, body), 201);
 }

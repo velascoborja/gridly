@@ -203,6 +203,8 @@ export const mcpTokens = pgTable("mcp_tokens", {
   name: text("name").notNull(),
   tokenHash: text("token_hash").notNull().unique(),
   tokenPrefix: text("token_prefix").notNull(),
+  // "read" or "write". Write tools are only registered for "write" tokens.
+  scope: text("scope").notNull().default("read"),
   createdAt: timestamp("created_at").defaultNow(),
   lastUsedAt: timestamp("last_used_at"),
 });

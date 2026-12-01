@@ -2,10 +2,18 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const source = readFileSync(new URL("./route.ts", import.meta.url), "utf8");
-const deleteStart = source.indexOf("export async function DELETE");
+const route = readFileSync(new URL("./route.ts", import.meta.url), "utf8");
+const mutationsSource = readFileSync(new URL("../../../../../../lib/server/mutations/entries.ts", import.meta.url), "utf8");
+const source = mutationsSource.slice(mutationsSource.indexOf("export async function updateAdditionalEntry"));
+const deleteStart = source.indexOf("export async function deleteAdditionalEntry");
 const patchSource = source.slice(0, deleteStart);
 const deleteSource = source.slice(deleteStart);
+
+test("entry routes delegate to the shared mutations inside a transaction", () => {
+  assert.match(route, /withFinancialTransaction\(user\.id, \(db\) =>\s*updateAdditionalEntry\(/);
+  assert.match(route, /withFinancialTransaction\(user\.id, \(db\) =>\s*deleteAdditionalEntry\(/);
+  assert.match(route, /status: 204/);
+});
 
 test("entry PATCH supports moving an entry to another owned month in the same year", () => {
   assert.match(source, /body\.monthId !== undefined/);
@@ -17,7 +25,7 @@ test("entry PATCH supports moving an entry to another owned month in the same ye
 test("entry PATCH keeps existing label and amount edits while validating the source entry", () => {
   assert.match(source, /if \(body\.label !== undefined\)/);
   assert.match(source, /updates\.label = body\.label/);
-  assert.match(source, /if \(body\.amount !== undefined\) updates\.amount = String\(body\.amount\)/);
+  assert.match(source, /if \(body\.amount !== undefined\) \{[\s\S]*?isValidEntryAmount\(body\.amount\)[\s\S]*?updates\.amount = String\(body\.amount\)/);
   assert.match(source, /entry\.monthId !== month\.id/);
 });
 
@@ -32,7 +40,7 @@ test("entry mutations enforce completion locks from the entry and its group", ()
   assert.match(source, /isCompletionOnlyRequest\(body, entry\.isCompleted\)/);
   assert.match(source, /sourceGroup\?\.isCompleted/);
   assert.match(source, /group\.isCompleted/);
-  assert.match(source, /status: 409/);
+  assert.match(source, /fail\(409, COMPLETED_LOCK_ERROR\)/);
 });
 
 test("entry PATCH persists completion state", () => {
@@ -53,7 +61,7 @@ test("entries PATCH route applies destination group tagId when moving entry into
 
 test("entries PATCH route only accepts a tag owned by the authenticated user", () => {
   assert.match(source, /eq\(tags\.id, newTagId\)/);
-  assert.match(source, /eq\(tags\.userId, user\.id\)/);
+  assert.match(source, /eq\(tags\.userId, userId\)/);
   assert.match(source, /ownedTag\.length === 0/);
 });
 

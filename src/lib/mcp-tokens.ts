@@ -34,6 +34,20 @@ export function extractMcpToken(headers: Pick<Headers, "get">): string | null {
   return apiKey && isWellFormedMcpToken(apiKey) ? apiKey : null;
 }
 
+export const MCP_TOKEN_SCOPES = ["read", "write"] as const;
+export type McpTokenScope = (typeof MCP_TOKEN_SCOPES)[number];
+
+/** A missing scope means read-only; anything other than "read" or "write" is invalid. */
+export function parseMcpTokenScope(value: unknown): McpTokenScope | null {
+  if (value === undefined) return "read";
+  return value === "read" || value === "write" ? value : null;
+}
+
+/** Stored values other than "write" never grant write access. */
+export function toMcpTokenScope(value: string | null | undefined): McpTokenScope {
+  return value === "write" ? "write" : "read";
+}
+
 export function normalizeMcpTokenName(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const name = value.trim();

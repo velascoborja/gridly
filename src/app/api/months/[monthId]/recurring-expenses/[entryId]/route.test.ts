@@ -2,17 +2,23 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const source = readFileSync(new URL("./route.ts", import.meta.url), "utf8");
-const deleteStart = source.indexOf("export async function DELETE");
+const route = readFileSync(new URL("./route.ts", import.meta.url), "utf8");
+const source = readFileSync(new URL("../../../../../../lib/server/mutations/recurring.ts", import.meta.url), "utf8");
+const deleteStart = source.indexOf("export async function deleteMonthlyRecurringExpense");
 const patchSource = source.slice(0, deleteStart);
 const deleteSource = source.slice(deleteStart);
 
-test("recurring expense PATCH rejects invalid amounts before opening a transaction", () => {
+test("recurring expense routes delegate to the shared mutations inside a transaction", () => {
+  assert.match(route, /withFinancialTransaction\(user\.id, \(db\) =>\s*updateMonthlyRecurringExpense\(/);
+  assert.match(route, /withFinancialTransaction\(user\.id, \(db\) =>\s*deleteMonthlyRecurringExpense\(/);
+});
+
+test("recurring expense PATCH rejects invalid amounts before reading or writing", () => {
   assert.match(patchSource, /isValidRecurringExpenseAmount\(body\.amount\)/);
   assert.match(patchSource, /RECURRING_EXPENSE_AMOUNT_ERROR/);
   assert.ok(
     patchSource.indexOf("isValidRecurringExpenseAmount(body.amount)") <
-      patchSource.indexOf("const result = await withFinancialTransaction"),
+      patchSource.indexOf("await getOwnedMonth("),
   );
 });
 
@@ -21,7 +27,7 @@ test("PATCH reads tagId from the body", () => {
 });
 
 test("PATCH validates tag ownership for a numeric tagId", () => {
-  assert.match(source, /eq\(tags\.userId, user\.id\)/);
+  assert.match(source, /eq\(tags\.userId, userId\)/);
 });
 
 test("PATCH propagates the tag to the template row", () => {

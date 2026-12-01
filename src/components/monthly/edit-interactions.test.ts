@@ -288,7 +288,7 @@ test("extra payslip fixed row follows the year extra payments setting", () => {
 
 test("bonus is not exposed as a monthly fixed income field", () => {
   const incomeSource = readFileSync(new URL("./income-card.tsx", import.meta.url), "utf8");
-  const routeSource = readFileSync(new URL("../../app/api/months/[monthId]/route.ts", import.meta.url), "utf8");
+  const routeSource = readFileSync(new URL("../../lib/server/mutations/months.ts", import.meta.url), "utf8");
 
   assert.doesNotMatch(incomeSource, /month\.month === 7/);
   assert.doesNotMatch(incomeSource, /t\("bonus"\)/);
@@ -311,7 +311,7 @@ test("annual-backed monthly reset buttons depend on manual override flags", () =
   const incomeSource = readFileSync(new URL("./income-card.tsx", import.meta.url), "utf8");
   const expensesSource = readFileSync(new URL("./fixed-expenses-card.tsx", import.meta.url), "utf8");
   const overviewSource = readFileSync(new URL("./month-overview.tsx", import.meta.url), "utf8");
-  const routeSource = readFileSync(new URL("../../app/api/months/[monthId]/route.ts", import.meta.url), "utf8");
+  const routeSource = readFileSync(new URL("../../lib/server/mutations/months.ts", import.meta.url), "utf8");
   const schemaSource = readFileSync(new URL("../../db/schema.ts", import.meta.url), "utf8");
 
   assert.match(incomeSource, /showReset=\{month\.payslipManualOverride\}/);
@@ -365,7 +365,7 @@ test("personal surplus can be reset to zero from the fixed income row", () => {
 
 test("interest reset clears the manual override instead of saving another manual value", () => {
   const overviewSource = readFileSync(new URL("./month-overview.tsx", import.meta.url), "utf8");
-  const routeSource = readFileSync(new URL("../../app/api/months/[monthId]/route.ts", import.meta.url), "utf8");
+  const routeSource = readFileSync(new URL("../../lib/server/mutations/months.ts", import.meta.url), "utf8");
 
   assert.match(overviewSource, /type FixedUpdateOptions = Partial<Pick<[\s\S]*"interestsManualOverride"/);
   assert.match(overviewSource, /\.\.\.\(options\?\.interestsManualOverride !== undefined[\s\S]*interestsManualOverride: options\.interestsManualOverride/);

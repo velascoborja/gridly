@@ -8,6 +8,8 @@ import {
   mcpTokenDisplayPrefix,
   normalizeMcpTokenName,
   parseBearerToken,
+  parseMcpTokenScope,
+  toMcpTokenScope,
 } from "./mcp-tokens.ts";
 import { generateMcpToken, hashMcpToken } from "./server/mcp-token-crypto.ts";
 
@@ -68,4 +70,20 @@ test("extractMcpToken accepts a bearer token or a raw x-api-key token", () => {
   assert.equal(extractMcpToken(new Headers({ "x-api-key": `Bearer ${token}` })), null);
   assert.equal(extractMcpToken(new Headers({ "x-api-key": "not-a-token" })), null);
   assert.equal(extractMcpToken(new Headers()), null);
+});
+
+test("parseMcpTokenScope defaults to read and rejects unknown scopes", () => {
+  assert.equal(parseMcpTokenScope(undefined), "read");
+  assert.equal(parseMcpTokenScope("read"), "read");
+  assert.equal(parseMcpTokenScope("write"), "write");
+  for (const value of ["admin", "WRITE", null, true, 1, ""]) {
+    assert.equal(parseMcpTokenScope(value), null);
+  }
+});
+
+test("toMcpTokenScope grants write access only for the exact stored value", () => {
+  assert.equal(toMcpTokenScope("write"), "write");
+  for (const value of ["read", "Write", "", null, undefined]) {
+    assert.equal(toMcpTokenScope(value), "read");
+  }
 });

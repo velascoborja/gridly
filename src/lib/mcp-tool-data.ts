@@ -1,6 +1,15 @@
 import type { EvolutionYearMetric } from "./evolution";
 import type { AdditionalEntry, MonthData, YearData } from "./types";
 import { round2, totalMonthlyInvestment } from "./calculations.ts";
+import { ENTRY_AMOUNT_ERROR } from "./additional-entries.ts";
+import { COMPLETED_LOCK_ERROR } from "./additional-entry-completion.ts";
+import {
+  GROUPED_ENTRY_MONTH_ERROR,
+  GROUPED_ENTRY_RECURRING_ERROR,
+  GROUPED_ENTRY_TYPE_ERROR,
+} from "./additional-entry-grouping.ts";
+import { PERSONAL_REMAINING_OUT_OF_RANGE } from "./personal-remaining.ts";
+import { RECURRING_EXPENSE_AMOUNT_ERROR } from "./recurring-expenses.ts";
 
 export type McpEntryKind = "additional" | "recurring";
 
@@ -74,8 +83,17 @@ export function monthEntries(year: number, month: MonthData): McpEntry[] {
   ];
 }
 
-function normalize(value: string) {
+/** Case- and accent-insensitive form used to match tag, group and entry names. */
+export function normalizeMcpText(value: string) {
   return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("es-ES").trim();
+}
+
+const normalize = normalizeMcpText;
+
+/** Items whose name matches `name`, ignoring case and accents. */
+export function findByName<T>(items: T[], name: string, getName: (item: T) => string): T[] {
+  const target = normalizeMcpText(name);
+  return items.filter((item) => normalizeMcpText(getName(item)) === target);
 }
 
 export function filterYearEntries(yearData: YearData, filter: McpEntryFilter = {}): McpEntry[] {
@@ -101,7 +119,8 @@ export function sumEntries(entries: McpEntry[]) {
   return { income: round2(income), expense: round2(expense), count: entries.length };
 }
 
-export function describeMonth(year: number, month: MonthData) {
+/** A month's balances and fixed amounts, without its entries. */
+export function describeMonthTotals(year: number, month: MonthData) {
   return {
     year,
     month: month.month,
@@ -122,8 +141,49 @@ export function describeMonth(year: number, month: MonthData) {
       investment: round2(month.investment),
     },
     totalInvestment: round2(totalMonthlyInvestment(month)),
-    entries: monthEntries(year, month),
   };
+}
+
+export function describeMonth(year: number, month: MonthData) {
+  return { ...describeMonthTotals(year, month), entries: monthEntries(year, month) };
+}
+
+/** Balances of one month after a write, plus the year's resulting final balance. */
+export function describeBalancesAfterWrite(yearData: YearData, monthNumbers: number[]) {
+  const lastMonth = yearData.months.at(-1);
+  return {
+    months: yearData.months
+      .filter((month) => monthNumbers.includes(month.month))
+      .map((month) => ({
+        year: yearData.config.year,
+        month: month.month,
+        startingBalance: round2(month.startingBalance),
+        totalIncome: round2(month.totalIncome),
+        totalExpenses: round2(month.totalExpenses),
+        savings: round2(month.savings),
+        endingBalance: round2(month.endingBalance),
+      })),
+    yearFinalBalance: round2(lastMonth ? lastMonth.endingBalance : yearData.config.startingBalance),
+  };
+}
+
+const MUTATION_ERROR_HINTS: Record<string, string> = {
+  [COMPLETED_LOCK_ERROR]:
+    "The entry or its group is marked as completed and can't be changed. Reopen it first with update_entry and only isCompleted: false.",
+  investment_requires_ungrouped_expense: "Only expenses that are not in a group can be marked as investments.",
+  [GROUPED_ENTRY_TYPE_ERROR]: "Only expenses can belong to a group.",
+  [GROUPED_ENTRY_RECURRING_ERROR]: "Entries inside a group can't be recurring.",
+  [GROUPED_ENTRY_MONTH_ERROR]: "An entry inside a group can't move to another month. Remove it from the group first in the app.",
+  [PERSONAL_REMAINING_OUT_OF_RANGE]:
+    "personalRemaining must be between 0 and the month's personalExpense budget.",
+  [RECURRING_EXPENSE_AMOUNT_ERROR]: "Recurring expense amounts must be zero or positive.",
+  [ENTRY_AMOUNT_ERROR]: "amount must be a number below 10,000,000,000.",
+  "Target month must be in the same year": "Entries can only move to another month of the same year.",
+};
+
+/** A readable explanation of a shared mutation error for an MCP client. */
+export function describeMutationError(error: string): string {
+  return MUTATION_ERROR_HINTS[error] ?? error;
 }
 
 export function summarizeYear(yearData: YearData) {

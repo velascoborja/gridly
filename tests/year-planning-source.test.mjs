@@ -26,9 +26,10 @@ test("year update source accepts starting balance edits only for the earliest ye
 });
 
 test("month and additional entry mutations propagate future year balances", async () => {
-  const monthSource = await readSource("src/app/api/months/[monthId]/route.ts");
-  const createEntrySource = await readSource("src/app/api/months/[monthId]/entries/route.ts");
-  const entrySource = await readSource("src/app/api/months/[monthId]/entries/[entryId]/route.ts");
+  const monthSource = await readSource("src/lib/server/mutations/months.ts");
+  const entriesSource = await readSource("src/lib/server/mutations/entries.ts");
+  const createEntrySource = entriesSource.slice(0, entriesSource.indexOf("export async function updateAdditionalEntry"));
+  const entrySource = entriesSource.slice(entriesSource.indexOf("export async function updateAdditionalEntry"));
   const prefillSource = await readSource("src/app/api/years/[year]/prefill/route.ts");
 
   assert.match(monthSource, /propagateYearCarryOver/, "month updates should propagate downstream years");
