@@ -15,7 +15,7 @@ The page uses four tabs:
 | **Meses** | Fixed income & expenses, extra payments, interest, recurring expenses, additional entries, expense groups, tags, month navigation, balance chain, monthly stats |
 | **Año** | Annual summary table, charts, additional entries averages, Excel export |
 | **Evolución** | KPI panel, trend charts, historical imports, category analysis, future years toggle, estimated returns |
-| **Ajustes** | Year configuration, recurring template, tag management, language, keyboard shortcuts, account deletion |
+| **Ajustes** | Year configuration, recurring template, tag management, language, keyboard shortcuts, AI assistant, account deletion |
 
 Each tab renders a vertical list of `HelpFeatureRow` components. Each row shows a feature name and one-sentence summary, with an expand/collapse chevron button that reveals a 2–4 sentence detail paragraph.
 

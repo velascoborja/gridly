@@ -8,11 +8,12 @@ Shortcuts are suppressed when focus is inside any input, textarea, or select ele
 
 | Shortcut | Action |
 |---|---|
+| `Cmd+J` | Open / toggle AI assistant |
 | `Cmd+1` | Navigate to Meses (month view) |
 | `Cmd+2` | Navigate to Años (annual summary) |
 | `Cmd+3` | Navigate to Evolución |
 
-Tab shortcuts (`Cmd+1/2/3`) respect disabled state: if a historical year is selected, `Cmd+1` and `Cmd+2` are no-ops.
+`Cmd+J` works on every authenticated page whenever the AI assistant is enabled (`AI_GATEWAY_API_KEY` or Vercel OIDC configured). Tab shortcuts (`Cmd+1/2/3`) respect disabled state: if a historical year is selected, `Cmd+1` and `Cmd+2` are no-ops.
 
 ## In-year navigation (Meses, Años, and Ajustes)
 
@@ -53,8 +54,9 @@ The Settings page (`/settings`) displays a read-only reference card listing all 
 
 ## Implementation
 
-Shortcuts are split across two components:
+Shortcuts are split across three components:
 
+- **`src/components/assistant/assistant-provider.tsx`** — global `Cmd+J` / `Ctrl+J` toggle for the AI assistant across all authenticated pages. Suppressed while focus is in an input, textarea, select, or contenteditable element, and inactive when the assistant is disabled.
 - **`src/components/layout/nav-selectors.tsx`** — `Cmd+1/2/3` tab navigation. Lives here so it works on every page, including `/evolution` which has no year-page client.
 - **`src/components/year/year-page-client.tsx`** — all remaining shortcuts. Uses `useRef` callbacks registered by child components (`MonthOverview`, `AdditionalEntriesCard`) to trigger imperative actions like opening forms or toggling panels.
 - **`src/components/search/month-navigation-palette.tsx`** — localized month command palette. It reuses `handleMonthSelect`, so opening a result changes mounted state and calls `window.history.pushState()` without refetching `YearData`.

@@ -6,7 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { getGridlyYears, getNextCreatableYearFromOptions } from "@/lib/server/year-navigation";
 import type { YearOption } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { Plus } from "lucide-react";
+import { BotMessageSquare, Plus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   Select,
@@ -35,6 +35,8 @@ interface Props {
   hideEvolution?: boolean;
   onMonthViewSelect?: () => void;
   onSummaryViewSelect?: () => void;
+  onAssistantOpen?: () => void;
+  assistantOpen?: boolean;
 }
 
 export function NavSelectors({
@@ -49,6 +51,8 @@ export function NavSelectors({
   hideEvolution = false,
   onMonthViewSelect,
   onSummaryViewSelect,
+  onAssistantOpen,
+  assistantOpen = false,
 }: Props) {
   const router = useRouter();
   const pathname = usePathname();
@@ -175,46 +179,64 @@ export function NavSelectors({
           </div>
         )}
 
-        <div className="min-w-0 rounded-lg border border-border/70 bg-muted/40 p-1 shadow-sm">
-          <div className="flex flex-wrap justify-center gap-1">
-            {mainTabs.map((tab) => {
-              const active = activeMainView === tab.key;
-              if (tab.disabled) {
+        <div className="flex max-w-full items-center justify-center gap-2">
+          <div className="min-w-0 rounded-lg border border-border/70 bg-muted/40 p-1 shadow-sm">
+            <div className="flex flex-wrap justify-center gap-1">
+              {mainTabs.map((tab) => {
+                const active = activeMainView === tab.key;
+                if (tab.disabled) {
+                  return (
+                    <span
+                      key={tab.key}
+                      aria-disabled="true"
+                      title={tab.disabledTitle}
+                      className="inline-flex cursor-not-allowed items-center rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground/50 sm:px-4 sm:py-2"
+                    >
+                      {tab.label}
+                    </span>
+                  );
+                }
                 return (
-                  <span
+                  <Link
                     key={tab.key}
-                    aria-disabled="true"
-                    title={tab.disabledTitle}
-                    className="inline-flex cursor-not-allowed items-center rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground/50 sm:px-4 sm:py-2"
+                    href={tab.href}
+                    onNavigate={(event) => {
+                      if (tab.key === "evolution") return;
+                      const handler = tab.key === "overview" ? onMonthViewSelect : tab.key === "summary" ? onSummaryViewSelect : undefined;
+                      if (!handler) return;
+
+                      event.preventDefault();
+                      handler();
+                    }}
+                    aria-current={active ? "page" : undefined}
+                    className={`inline-flex items-center rounded-md px-3 py-1.5 text-sm font-medium transition-all sm:px-4 sm:py-2 ${
+                      active
+                        ? "bg-primary text-primary-foreground shadow-sm"
+                        : "text-muted-foreground hover:bg-background/70 hover:text-foreground"
+                    }`}
                   >
                     {tab.label}
-                  </span>
+                  </Link>
                 );
-              }
-              return (
-                <Link
-                  key={tab.key}
-                  href={tab.href}
-                  onNavigate={(event) => {
-                    if (tab.key === "evolution") return;
-                    const handler = tab.key === "overview" ? onMonthViewSelect : tab.key === "summary" ? onSummaryViewSelect : undefined;
-                    if (!handler) return;
-
-                    event.preventDefault();
-                    handler();
-                  }}
-                  aria-current={active ? "page" : undefined}
-                  className={`inline-flex items-center rounded-md px-3 py-1.5 text-sm font-medium transition-all sm:px-4 sm:py-2 ${
-                    active
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : "text-muted-foreground hover:bg-background/70 hover:text-foreground"
-                  }`}
-                >
-                  {tab.label}
-                </Link>
-              );
-            })}
+              })}
+            </div>
           </div>
+
+          {onAssistantOpen && (
+            <button
+              type="button"
+              onClick={onAssistantOpen}
+              aria-label={t("assistant")}
+              aria-expanded={assistantOpen}
+              className={cn(
+                "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-primary/30 bg-primary/[0.08] px-2.5 text-sm font-medium text-primary shadow-sm transition-all hover:border-primary/40 hover:bg-primary/[0.14] focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-11 sm:px-4",
+                assistantOpen && "ring-2 ring-primary/20"
+              )}
+            >
+              <BotMessageSquare className="size-4 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">{t("assistant")}</span>
+            </button>
+          )}
         </div>
       </div>
     </div>

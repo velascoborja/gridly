@@ -1,0 +1,92 @@
+# Feature: AI Assistant
+
+Gridly includes a built-in AI assistant that lets authenticated users ask questions about their finances and propose changes from any screen (`Cmd+J` / `Ctrl+J` or the top bar). It runs on Vercel AI SDK + Vercel AI Gateway, connects in-process to Gridly's MCP server for the signed-in user, enforces a monthly per-user spend cap in EUR, and requires explicit user confirmation with a balance impact preview before any write executes.
+
+## Configuration & environment variables
+
+The assistant is enabled whenever `AI_GATEWAY_API_KEY` or Vercel OIDC (`VERCEL_OIDC_TOKEN`) is present (`isAiAssistantEnabled` in `src/lib/server/ai-usage.ts`). When unset, the entry point button, `Cmd+J` shortcut, and Settings usage card stay hidden, and chat endpoints return `503`.
+
+| Variable | Default | Notes |
+|---|---|---|
+| `AI_GATEWAY_API_KEY` | — | Vercel AI Gateway API key (optional on Vercel when OIDC is enabled) |
+| `AI_CHAT_MODEL` | `openai/gpt-6-luna` | Gateway `provider/model` slug |
+| `AI_CHAT_REASONING_EFFORT` | `xhigh` | Portable reasoning effort (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`) |
+| `AI_CHAT_MAX_OUTPUT_TOKENS` | `16384` | Max output tokens per step (includes reasoning tokens; keep `>= 16384` for `high`/`xhigh` reasoning) |
+| `AI_CHAT_MONTHLY_LIMIT_EUR` | `2.00` | Per-user monthly spend cap in EUR (`0`, `none`, or `unlimited` disables the cap) |
+| `AI_CHAT_USD_TO_EUR` | `0.92` | USD → EUR conversion rate applied to AI Gateway step cost metadata |
+
+Parsing and snapshot math live in `src/lib/ai-usage.ts`; server env readers and DB queries live in `src/lib/server/ai-usage.ts`.
+
+## Architecture & in-memory MCP bridge
+
+Instead of duplicating read/write logic or requiring personal access tokens, `createGridlyChatMcpBridge(userId)` (`src/lib/server/ai-mcp-bridge.ts`) instantiates Gridly's own `createGridlyMcpServer(userId, "write")` and connects `@ai-sdk/mcp`'s `createMCPClient` to it over the MCP SDK's `InMemoryTransport.createLinkedPair()`. Every tool call runs in-process, scoped to the authenticated session user, and goes through the exact same loaders and transactional mutations documented in [MCP Server](mcp-server.md).
+
+### Fail-safe approval gating
+
+- Only MCP tools explicitly declaring `annotations.readOnlyHint === true` (`list_years`, `get_year_summary`, `get_month`, `list_entries`, `list_tags`, `get_evolution`) execute autonomously.
+- Every other MCP tool (`add_entry`, `update_entry`, `delete_entry`, `update_month`, `update_recurring_expense`, `update_year_config`, `update_recurring_templates`, `create_tag`) is automatically wrapped with `needsApproval: true`. Adding a new write tool to the MCP server therefore defaults to requiring confirmation.
+- One UI-only tool, `show_metrics`, is registered alongside the MCP tools to render 2–3 compact side-by-side financial figures when helpful.
+- The bridge is always closed in `onEnd`, `onAbort`, `onError`, and error catch blocks.
+
+## API routes
+
+All endpoints require an authenticated session (`getSessionUser()`) and return `Cache-Control: no-store`.
+
+| Method | Route | Role |
+|---|---|---|
+| `POST` | `/api/chat` | Validates messages (max 60 messages, 4,000 chars per user message) and `ChatScreenContext`, checks the monthly EUR limit on new user turns (`429 monthlyLimitReached` if reached; approval continuations for an already-started turn are allowed to finish), streams via `streamText` (`maxDuration = 120`, `stopWhen: isStepCount(8)`, `sendReasoning: false`), and records per-step usage in `onStepEnd`. |
+| `POST` | `/api/chat/preview` | Validates `{ toolName, input }` against `isWriteMcpTool` and runs `computeWriteActionPreview(userId, toolName, input)` to return a read-only `WriteActionPreview`. |
+| `GET` | `/api/chat/usage` | Returns the user's current `AiUsageSnapshot` (enabled state, model, month key, EUR used, limit, remaining, percentage, request/token counts, and next UTC month reset timestamp). |
+
+## Write preview engine
+
+`computeWriteActionPreview` (`src/lib/server/ai-write-preview.ts`) simulates every write tool against the user's current year data without modifying the database:
+
+- Reuses the same domain validators (`isPersonalRemainingValid`, `personalRemainingConflicts`, `COMPLETED_LOCK_ERROR`, `validateGroupedEntryState`, `INVESTMENT_REQUIRES_UNGROUPED_EXPENSE`, `STARTING_BALANCE_EARLIEST_YEAR_ERROR`, `findByName`) and calculation chain (`applyYearConfigToMonth`, `computeMonthChain`).
+- Returns structured field diffs (`fieldsChanged`), recurring template deltas (`templateChanges`), warnings (`overwritesManualMonthEdits`, `recreatesMonthlyRecurringCopies`), validation errors (which disable the Confirm button), and before/after impact on monthly savings or year-end balance.
+- `WriteConfirmationCard` (`src/components/assistant/write-confirmation-card.tsx`) fetches `/api/chat/preview` when a write tool enters `approval-requested`, displays the summary and impact, and submits the approval or cancellation via `addToolApprovalResponse`.
+
+## Monthly usage tracking
+
+Usage is accumulated per user and UTC calendar month (`YYYY-MM`) in Postgres.
+
+### `ai_monthly_usage` table (`src/db/schema.ts`, `drizzle/0009_ai_monthly_usage.sql`)
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | serial PK | |
+| `user_id` | text FK → `users.id` | `onDelete: cascade` |
+| `month_key` | text NOT NULL | UTC month key (`YYYY-MM`), unique with `user_id` |
+| `cost_usd` | numeric(12, 6) NOT NULL | Defaults to `'0'`; incremented atomically per step |
+| `input_tokens` | integer NOT NULL | Defaults to `0` |
+| `output_tokens` | integer NOT NULL | Defaults to `0` |
+| `request_count` | integer NOT NULL | Defaults to `0`; incremented once per new user turn |
+| `updated_at` | timestamp NOT NULL | `defaultNow()` |
+
+Step costs prefer AI Gateway `providerMetadata.gateway.cost` (then `marketCost`), falling back to conservative token-based rates only if cost metadata is absent (`extractStepCostUsd` in `src/lib/ai-usage.ts`).
+
+### Settings usage card
+
+`AiAssistantUsageCard` (`src/components/settings/ai-assistant-usage-card.tsx`) renders on `/settings` directly above `McpTokensCard`. It fetches `GET /api/chat/usage`, hides itself when `usage.enabled === false`, and displays the OS-aware shortcut (`⌘J` / `Ctrl+J`), current EUR spend vs. monthly limit with a progress bar (`bg-primary`, `bg-warning` at >=80%, `bg-destructive` at >=100%), monthly request count, and localized reset date.
+
+## UI & client architecture
+
+- **`AssistantProvider` (`src/components/assistant/assistant-provider.tsx`)** — holds conversation state (`useChat` with `DefaultChatTransport` and `lastAssistantMessageIsCompleteWithApprovalResponses`), screen context registration (`registerPage`), global `Cmd+J` / `Ctrl+J` shortcut, post-write data refresh (`extractAffectedYearsFromWrite` → page `onDataMutated` or `router.refresh()`), user-switch reset, and safe internal navigation (`resolveSafeGridlyHref` in `src/lib/ai-chat.ts`).
+- **`AssistantSurface` (`src/components/assistant/assistant-surface.tsx`)** — lazy-loaded (`next/dynamic`, `ssr: false`); renders a centered `Dialog` on desktop (`min-width: 768px`) and a bottom `Sheet` on mobile.
+- **`AssistantEmptyState` (`src/components/assistant/assistant-empty-state.tsx`)** — context-aware starter prompts tailored to the active year/month.
+- **`AssistantMessages` (`src/components/assistant/assistant-messages.tsx`)** — streams Markdown responses (`AssistantMarkdown`), collapsible read-tool source disclosures, `show_metrics` strips, and `WriteConfirmationCard`s.
+- **`AssistantComposer` (`src/components/assistant/assistant-composer.tsx`)** — auto-resizing textarea, stop/send controls, monthly limit banner, and live usage counter.
+- **System prompt (`src/lib/server/ai-system-prompt.ts`)** — injects locale, today's date, active view/year/month, known years, Gridly domain rules, internal route format, and write-confirmation instructions.
+
+## i18n
+
+Strings live under `Assistant`, `Settings.aiAssistant`, `Nav.assistant`, `KeyboardShortcuts.openAssistant`, and `Help.aiAssistant*` in `messages/es.json` and `messages/en.json`.
+
+## Deploying
+
+Apply `drizzle/0009_ai_monthly_usage.sql` (or `npx drizzle-kit push`) before deploying code that queries `ai_monthly_usage`, and configure `AI_GATEWAY_API_KEY` (or Vercel OIDC) plus any desired `AI_CHAT_*` overrides.
+
+## Testing
+
+- Unit tests cover usage parsing/cost extraction (`src/lib/ai-usage.ts`), link sanitization/tool output parsing/affected-year extraction (`src/lib/ai-chat.ts`), and pure write-preview simulations (`src/lib/server/ai-write-preview.ts`).
+- Source and UI tests cover keyboard shortcut registration (`src/components/settings/shortcuts-card.test.ts`), Help page coverage (`src/components/help/help-page-client.test.ts`), and design token rules (`tests/design-tokens-source.test.mjs`).

@@ -5,10 +5,12 @@ import dynamic from "next/dynamic";
 import { useLocale } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/layout/app-shell";
+import { useAssistant } from "@/components/assistant/assistant-provider";
 import { MonthNavigationPalette } from "@/components/search/month-navigation-palette";
 import { SearchPalette } from "@/components/search/search-palette";
 import { YearViewLoading } from "@/components/year/year-view-loading";
 import { getPathname, usePathname } from "@/i18n/routing";
+import type { ResolvedGridlyLink } from "@/lib/ai-chat";
 import type { YearData } from "@/lib/types";
 import type { AnnualKpiComparisonData } from "@/lib/annual-comparisons";
 import type { SearchEntry } from "@/lib/search-index";
@@ -107,6 +109,7 @@ export function YearPageClient({
 }: Props) {
   const pathname = usePathname();
   const locale = useLocale();
+  const assistant = useAssistant();
   const initialState = getInitialStateFromPathname(pathname, yearData.config.year, initialMonth, initialView);
   const [currentYearData, setCurrentYearData] = useState<YearData>(() => getLatestLocalYearData(yearData));
   const [selectedMonth, setSelectedMonth] = useState(() => initialState.month);
@@ -209,6 +212,7 @@ export function YearPageClient({
 
       if (e.key.toLowerCase() === "k") {
         e.preventDefault();
+        assistant?.closeAssistant();
         if (e.shiftKey) {
           setSearchOpen(false);
           setMonthNavigationOpen((prev) => !prev);
@@ -274,7 +278,7 @@ export function YearPageClient({
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedMonth, selectedView, currentYearData, handleMonthSelect]);
+  }, [selectedMonth, selectedView, currentYearData, handleMonthSelect, assistant]);
 
   const handleSettingsSelect = useCallback(() => {
     if (selectedView === "settings") return;
@@ -282,6 +286,64 @@ export function YearPageClient({
     setSelectedView("settings");
     window.history.pushState(null, "", buildSettingsHref(routePrefix));
   }, [routePrefix, selectedView]);
+
+  const handleAssistantDataMutated = useCallback(
+    ({ years: mutatedYears }: { years: number[]; tagCreated: boolean }) => {
+      const currentYear = currentYearData.config.year;
+      // Reload current year if it or any earlier year (which carries over) changed.
+      const affectsCurrentYear =
+        mutatedYears.length === 0 || mutatedYears.some((year) => year <= currentYear);
+      if (!affectsCurrentYear) return;
+
+      void (async () => {
+        try {
+          const response = await fetch(`/api/years/${currentYear}`, { cache: "no-store" });
+          if (!response.ok) return;
+          const freshYearData = (await response.json()) as YearData;
+          handleYearDataChange(freshYearData);
+        } catch (error) {
+          console.error("Failed to refresh year data after assistant change:", error);
+        }
+      })();
+    },
+    [currentYearData.config.year, handleYearDataChange]
+  );
+
+  const handleAssistantNavigateInYear = useCallback(
+    (link: ResolvedGridlyLink): boolean => {
+      const { parsed } = link;
+      if (parsed.view === "settings") {
+        handleSettingsSelect();
+        return true;
+      }
+      if (parsed.year !== currentYearData.config.year) return false;
+      if (parsed.view === "overview" && parsed.month !== null) {
+        handleMonthSelect(parsed.month);
+        return true;
+      }
+      if (parsed.view === "summary") {
+        handleSummarySelect();
+        return true;
+      }
+      if (parsed.view === "movements") {
+        handleMovementsSelect();
+        return true;
+      }
+      return false;
+    },
+    [
+      currentYearData.config.year,
+      handleMonthSelect,
+      handleMovementsSelect,
+      handleSettingsSelect,
+      handleSummarySelect,
+    ]
+  );
+
+  const handleAssistantOpening = useCallback(() => {
+    setSearchOpen(false);
+    setMonthNavigationOpen(false);
+  }, []);
 
   const handleSearchSelect = useCallback(
     (entry: SearchEntry) => {
@@ -312,9 +374,13 @@ export function YearPageClient({
       onSummaryViewSelect={handleSummarySelect}
       onSettingsSelect={handleSettingsSelect}
       onSearchOpen={() => {
+        assistant?.closeAssistant();
         setMonthNavigationOpen(false);
         setSearchOpen(true);
       }}
+      onDataMutated={handleAssistantDataMutated}
+      onNavigateInYear={handleAssistantNavigateInYear}
+      onAssistantOpening={handleAssistantOpening}
     >
       {selectedView === "settings" ? (
         <div className="mx-auto max-w-4xl py-6">

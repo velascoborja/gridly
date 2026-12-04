@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { NavSelectors } from "./nav-selectors";
@@ -7,6 +8,8 @@ import { UserMenu } from "@/components/auth/user-menu";
 import { BaseAppShell } from "./base-app-shell";
 import { MobileYearMenu } from "./mobile-year-menu";
 import { Button } from "@/components/ui/button";
+import { useAssistant } from "@/components/assistant/assistant-provider";
+import type { ResolvedGridlyLink } from "@/lib/ai-chat";
 import type { YearOption } from "@/lib/types";
 
 interface Props {
@@ -24,6 +27,9 @@ interface Props {
   onSummaryViewSelect?: () => void;
   onSettingsSelect?: () => void;
   onSearchOpen?: () => void;
+  onDataMutated?: (info: { years: number[]; tagCreated: boolean }) => void;
+  onNavigateInYear?: (link: ResolvedGridlyLink) => boolean;
+  onAssistantOpening?: () => void;
   children: React.ReactNode;
 }
 
@@ -37,9 +43,44 @@ export function AppShell({
   onSummaryViewSelect,
   onSettingsSelect,
   onSearchOpen,
+  onDataMutated,
+  onNavigateInYear,
+  onAssistantOpening,
   children,
 }: Props) {
   const t = useTranslations("Search");
+  const assistant = useAssistant();
+  const availableYearsKey = years
+    .map((entry) => (typeof entry === "number" ? entry : entry.year))
+    .join(",");
+
+  useEffect(() => {
+    if (!assistant) return;
+    const availableYears = availableYearsKey
+      ? availableYearsKey.split(",").map((val) => Number.parseInt(val, 10)).filter(Number.isFinite)
+      : [];
+    return assistant.registerPage({
+      userId: user.id,
+      currentYear,
+      currentMonth,
+      view,
+      availableYears,
+      onDataMutated,
+      onNavigateInYear,
+      onAssistantOpening,
+    });
+  }, [
+    assistant,
+    user.id,
+    currentYear,
+    currentMonth,
+    view,
+    availableYearsKey,
+    onDataMutated,
+    onNavigateInYear,
+    onAssistantOpening,
+  ]);
+
   return (
     <BaseAppShell
       headerRightContent={
@@ -79,6 +120,8 @@ export function AppShell({
               years={years}
               onMonthViewSelect={onMonthViewSelect}
               onSummaryViewSelect={onSummaryViewSelect}
+              onAssistantOpen={assistant?.enabled ? assistant.openAssistant : undefined}
+              assistantOpen={assistant?.open ?? false}
             />
           </div>
         </>

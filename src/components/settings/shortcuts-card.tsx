@@ -31,6 +31,7 @@ export function ShortcutsCard() {
       label: t("groupGlobal"),
       shortcuts: [
         { keys: [mod, "K"], action: t("openSearch") },
+        { keys: [mod, "J"], action: t("openAssistant") },
         { keys: [mod, "1"], action: t("viewMonths") },
         { keys: [mod, "2"], action: t("viewYears") },
         { keys: [mod, "3"], action: t("viewEvolution") },

@@ -76,3 +76,4 @@ Personal finance tracker for income, expenses, savings, and balances across mont
 - [Keyboard Shortcuts](docs/features/keyboard-shortcuts.md): shortcut reference and implementation.
 - [Help Page](docs/features/help.md): in-app feature reference.
 - [MCP Server](docs/features/mcp-server.md): `/api/mcp` endpoint, read/write-scoped personal access tokens, read and write tools.
+- [AI Assistant](docs/features/ai-assistant.md): in-app chat over Vercel AI Gateway, in-memory MCP bridge, write preview/confirmation, monthly EUR spend cap.

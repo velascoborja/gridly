@@ -35,11 +35,22 @@ test("additional investments default to false in the schema and additive migrati
 });
 
 test("MCP tokens store a unique hash per token and cascade with the user", () => {
-  const block = source.slice(source.indexOf("export const mcpTokens ="));
+  const block = source.slice(source.indexOf("export const mcpTokens ="), source.indexOf("export const aiMonthlyUsage ="));
   const migration = readFileSync(new URL("../../drizzle/0007_mcp_tokens.sql", import.meta.url), "utf8");
   assert.match(block, /tokenHash: text\("token_hash"\)\.notNull\(\)\.unique\(\)/);
   assert.match(block, /references\(\(\) => users\.id, \{ onDelete: "cascade" \}\)/);
   assert.doesNotMatch(block, /text\("token"\)/);
   assert.match(migration, /CONSTRAINT "mcp_tokens_token_hash_unique" UNIQUE\("token_hash"\)/);
+  assert.match(migration, /ON DELETE cascade/);
+});
+
+test("AI monthly usage stores aggregate per-user monthly counters with cascade delete", () => {
+  const block = source.slice(source.indexOf("export const aiMonthlyUsage ="));
+  const migration = readFileSync(new URL("../../drizzle/0009_ai_monthly_usage.sql", import.meta.url), "utf8");
+  assert.match(block, /monthKey: text\("month_key"\)\.notNull\(\)/);
+  assert.match(block, /costUsd: numeric\("cost_usd", \{ precision: 12, scale: 6 \}\)\.notNull\(\)\.default\("0"\)/);
+  assert.match(block, /unique\(\)\.on\(t\.userId, t\.monthKey\)/);
+  assert.match(block, /references\(\(\) => users\.id, \{ onDelete: "cascade" \}\)/);
+  assert.match(migration, /CONSTRAINT "ai_monthly_usage_user_id_month_key_unique" UNIQUE\("user_id", "month_key"\)/);
   assert.match(migration, /ON DELETE cascade/);
 });
