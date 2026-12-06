@@ -925,6 +925,8 @@ export function MonthOverview({
   const isFutureMonth =
     config.year > today.getFullYear() || (config.year === today.getFullYear() && month.month > today.getMonth() + 1);
   const temporalContext = isPastMonth ? "past" : isFutureMonth ? "future" : "current";
+  // Reconciling compares real accounts with the month being closed: only the current calendar month.
+  const canReconcile = !readOnly && isSelectedMonthCurrent;
   const CurrentMonthArrowIcon = isPastMonth ? ArrowRight : ArrowLeft;
   const fixedAlerts = (
     <>
@@ -1187,7 +1189,7 @@ export function MonthOverview({
                       >
                         <ChartColumnBig className="size-3.5" aria-hidden="true" />
                       </button>
-                      {!readOnly ? (
+                      {canReconcile ? (
                         <button
                           type="button"
                           aria-expanded={reconciliationOpen}
@@ -1318,7 +1320,7 @@ export function MonthOverview({
             useSheet={usesFixedValuesSheet}
           />
 
-          {!readOnly ? (
+          {canReconcile ? (
             <MonthReconciliationModal
               month={month}
               year={config.year}

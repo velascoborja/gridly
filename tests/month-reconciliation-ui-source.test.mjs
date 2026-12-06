@@ -13,11 +13,12 @@ function flattenKeys(value, prefix = "") {
       : [`${prefix}${key}`]);
 }
 
-test("the month header opens the reconciliation only for editable months", async () => {
+test("the month header opens the reconciliation only for the current month in editable views", async () => {
   const source = await readSource("src/components/monthly/month-overview.tsx");
   assert.match(source, /<Calculator className="size-3\.5" aria-hidden="true" \/>/);
-  assert.match(source, /\{!readOnly \? \(\s*<button[\s\S]*?onClick=\{openReconciliation\}/);
-  assert.match(source, /\{!readOnly \? \(\s*<MonthReconciliationModal/);
+  assert.match(source, /const canReconcile = !readOnly && isSelectedMonthCurrent;/);
+  assert.match(source, /\{canReconcile \? \(\s*<button[\s\S]*?onClick=\{openReconciliation\}/);
+  assert.match(source, /\{canReconcile \? \(\s*<MonthReconciliationModal/);
 });
 
 test("reconciliation drafts stay in memory and are discarded after applying", async () => {

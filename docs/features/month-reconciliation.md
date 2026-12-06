@@ -4,7 +4,7 @@ The month reconciliation ("Cuadre del mes") checks whether the money the user re
 
 ## Entry Point
 
-Editable month headers show a calculator icon button next to the stats button (`aria-label` "Cuadrar {month} con tus cuentas"). It is hidden in read-only views such as the public demo. The popup (`src/components/monthly/month-reconciliation-modal.tsx`) follows `MonthStatsModal`: a centered `Dialog` on desktop (`>= 768px`) with the result and actions pinned below the scrolling form, and a bottom `Sheet` on mobile with everything in one scrolling body.
+The current calendar month's header shows a calculator icon button next to the stats button (`aria-label` "Cuadrar {month} con tus cuentas"). Past and future months do not show it, nor do read-only views such as the public demo. The popup (`src/components/monthly/month-reconciliation-modal.tsx`) follows `MonthStatsModal`: a centered `Dialog` on desktop (`>= 768px`) with the result and actions pinned below the scrolling form, and a bottom `Sheet` on mobile with everything in one scrolling body.
 
 ## Draft
 
