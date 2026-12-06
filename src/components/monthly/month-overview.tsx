@@ -670,6 +670,9 @@ export function MonthOverview({
             ? { additionalPayslip: payload.additionalPayslip, additionalPayslipManualOverride: true }
             : {}),
           ...(payload.interests !== undefined ? { interests: payload.interests, interestsManualOverride: true } : {}),
+          ...(payload.homeExpense !== undefined
+            ? { homeExpense: payload.homeExpense, homeExpenseManualOverride: true }
+            : {}),
           ...(adjustment?.type === "income"
             ? { additionalIncomes: sortAdditionalEntriesDesc([...m.additionalIncomes, adjustment]) }
             : {}),

@@ -179,11 +179,11 @@ function LineList({
 interface InAccountToggleProps {
   checked: boolean;
   onChange: (checked: boolean) => void;
+  label: string;
   ariaLabel: string;
 }
 
-function InAccountToggle({ checked, onChange, ariaLabel }: InAccountToggleProps) {
-  const t = useTranslations("Monthly.reconciliation");
+function InAccountToggle({ checked, onChange, label, ariaLabel }: InAccountToggleProps) {
   return (
     <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
       <input
@@ -193,7 +193,7 @@ function InAccountToggle({ checked, onChange, ariaLabel }: InAccountToggleProps)
         onChange={(event) => onChange(event.target.checked)}
         className="size-4 rounded border-border accent-primary"
       />
-      <span>{t("inAccount")}</span>
+      <span>{label}</span>
     </label>
   );
 }
@@ -227,7 +227,7 @@ function ReconciliationForm({ month, draft, onDraftChange }: Omit<Reconciliation
   const showExtraPay = hasExtraPayField(month);
   const update = (patch: Partial<ReconciliationDraft>) => onDraftChange({ ...draft, ...patch });
 
-  const renderIncomeField = (field: ReconciliationField) => {
+  const renderForecastField = (field: ReconciliationField) => {
     const inputId = `${fieldId}-${field}`;
     const hintId = `${inputId}-hint`;
     const errorId = `${inputId}-error`;
@@ -299,23 +299,41 @@ function ReconciliationForm({ month, draft, onDraftChange }: Omit<Reconciliation
         />
       </section>
 
+      <section aria-labelledby={`${fieldId}-pending`} className="border-t border-border/60 pt-5">
+        <h3 id={`${fieldId}-pending`} className="text-sm font-medium text-foreground">
+          {t("pendingHeading")}
+        </h3>
+        <p className="mt-0.5 text-xs text-muted-foreground">{t("pendingDescription")}</p>
+        <div className="mt-3 space-y-3">
+          {renderForecastField("homeExpense")}
+          <InAccountToggle
+            checked={draft.homeExpensePaid}
+            label={t("alreadyPaid")}
+            ariaLabel={t("homeExpensePaidAria")}
+            onChange={(homeExpensePaid) => update({ homeExpensePaid })}
+          />
+        </div>
+      </section>
+
       <section aria-labelledby={`${fieldId}-income`} className="border-t border-border/60 pt-5">
         <h3 id={`${fieldId}-income`} className="text-sm font-medium text-foreground">
           {t("incomeHeading")}
         </h3>
         <div className="mt-3 space-y-3">
-          {renderIncomeField("payslip")}
-          {showExtraPay ? renderIncomeField("additionalPayslip") : null}
+          {renderForecastField("payslip")}
+          {showExtraPay ? renderForecastField("additionalPayslip") : null}
           <InAccountToggle
             checked={draft.payslipInAccount}
+            label={t("inAccount")}
             ariaLabel={t("payslipInAccountAria")}
             onChange={(payslipInAccount) => update({ payslipInAccount })}
           />
         </div>
         <div className="mt-4 space-y-3 border-t border-border/60 pt-4">
-          {renderIncomeField("interests")}
+          {renderForecastField("interests")}
           <InAccountToggle
             checked={draft.interestsInAccount}
+            label={t("inAccount")}
             ariaLabel={t("interestsInAccountAria")}
             onChange={(interestsInAccount) => update({ interestsInAccount })}
           />

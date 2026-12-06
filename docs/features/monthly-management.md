@@ -85,7 +85,7 @@ Ungrouped additional expenses can be marked as investments when creating or edit
 
 ## Month Reconciliation
 
-The current calendar month's header (editable views only) also exposes a calculator button that opens the month reconciliation popup: account balances, credit-card debts, and the month's salary, extra pay and interest prefilled from the forecast, compared live with the month's ending balance. Applying writes the confirmed values as manual overrides and can record the remaining difference as a completed adjustment entry. See [Month Reconciliation](month-reconciliation.md).
+The current calendar month's header (editable views only) also exposes a calculator button that opens the month reconciliation popup: account balances, credit-card debts, the pending next-month home expense, and the month's salary, extra pay and interest prefilled from the forecast, compared live with the month's ending balance. Applying writes the confirmed values as manual overrides and can record the remaining difference as a completed adjustment entry. See [Month Reconciliation](month-reconciliation.md).
 
 ## Monthly Stats
 

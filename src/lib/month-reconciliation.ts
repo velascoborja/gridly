@@ -3,8 +3,9 @@ import type { MonthData } from "./types";
 
 /**
  * Month reconciliation ("Cuadre del mes"): compares what the user really holds
- * (account balances minus pending credit-card debt, plus income not yet received)
- * with the month's ending balance in Gridly. The draft lives only in memory.
+ * (account balances minus pending credit-card debt and the next-month home transfer
+ * still in the account, plus income not yet received) with the month's ending balance
+ * in Gridly. The draft lives only in memory.
  */
 
 export interface ReconciliationLine {
@@ -19,16 +20,20 @@ export interface ReconciliationDraft {
   payslip: string;
   additionalPayslip: string;
   interests: string;
+  /** "Casa (mes siguiente)": recorded this month, leaves the account next month. */
+  homeExpense: string;
   /** Salary and extra pay are already included in the account balances. */
   payslipInAccount: boolean;
   /** Interest is already included in the account balances. */
   interestsInAccount: boolean;
+  /** The home expense has already left the account. */
+  homeExpensePaid: boolean;
   registerAdjustment: boolean;
 }
 
 export type ReconciliationMonth = Pick<
   MonthData,
-  "month" | "payslip" | "additionalPayslip" | "interests" | "endingBalance"
+  "month" | "payslip" | "additionalPayslip" | "interests" | "homeExpense" | "endingBalance"
 >;
 
 export interface ReconciliationValues {
@@ -37,8 +42,10 @@ export interface ReconciliationValues {
   payslip: number;
   additionalPayslip: number;
   interests: number;
+  homeExpense: number;
   payslipInAccount: boolean;
   interestsInAccount: boolean;
+  homeExpensePaid: boolean;
 }
 
 export interface ReconciliationResult {
@@ -46,11 +53,13 @@ export interface ReconciliationResult {
   cardsTotal: number;
   /** Income still to be received, added on top of the account balances. */
   pendingIncome: number;
+  /** Expenses Gridly already counts that have not left the account yet. */
+  pendingExpenses: number;
   realBalance: number;
   gridlyBalance: number;
   /** realBalance − gridlyBalance. Positive: more money than Gridly records. */
   difference: number;
-  /** Account balance Gridly expects given the cards and pending income entered. */
+  /** Account balance Gridly expects given the cards and pending items entered. */
   expectedAccounts: number;
   /** Change to Gridly's ending balance once the confirmed values are applied. */
   gridlyAdjustment: number;
@@ -58,7 +67,10 @@ export interface ReconciliationResult {
   differenceAfterApply: number;
 }
 
-export type ReconciliationField = "payslip" | "additionalPayslip" | "interests";
+export type ReconciliationIncomeField = "payslip" | "additionalPayslip" | "interests";
+export type ReconciliationField = ReconciliationIncomeField | "homeExpense";
+
+export const RECONCILIATION_EXPENSE_FIELDS: readonly ReconciliationField[] = ["homeExpense"];
 
 export interface ReconciliationFieldChange {
   field: ReconciliationField;
@@ -75,6 +87,7 @@ export interface ReconciliationApplyPayload {
   payslip?: number;
   additionalPayslip?: number;
   interests?: number;
+  homeExpense?: number;
   adjustment?: ReconciliationAdjustment & { label: string };
 }
 
@@ -127,7 +140,10 @@ export function createReconciliationLine(): ReconciliationLine {
   return { id: `line-${lineSequence}`, label: "", amount: "" };
 }
 
-/** Starts a draft from the month's forecast: salary already in the account, interest still pending. */
+/**
+ * Starts a draft from the month's forecast: salary already in the account, interest
+ * still pending and the next-month home transfer not yet out of the account.
+ */
 export function createReconciliationDraft(month: ReconciliationMonth, locale: string): ReconciliationDraft {
   return {
     accounts: [createReconciliationLine()],
@@ -135,8 +151,10 @@ export function createReconciliationDraft(month: ReconciliationMonth, locale: st
     payslip: formatAmountInput(month.payslip, locale),
     additionalPayslip: formatAmountInput(month.additionalPayslip, locale),
     interests: formatAmountInput(month.interests, locale),
+    homeExpense: formatAmountInput(month.homeExpense, locale),
     payslipInAccount: true,
     interestsInAccount: false,
+    homeExpensePaid: false,
     registerAdjustment: false,
   };
 }
@@ -149,7 +167,7 @@ function parseOptionalAmount(text: string): { value: number } | { error: Reconci
 
 /**
  * Parses the draft's text inputs. Empty account and card rows count as 0; an empty
- * confirmed income falls back to the month's forecast so it changes nothing.
+ * confirmed value falls back to the month's forecast so it changes nothing.
  */
 export function parseReconciliationDraft(
   draft: ReconciliationDraft,
@@ -184,8 +202,10 @@ export function parseReconciliationDraft(
       payslip: parseConfirmed("payslip"),
       additionalPayslip: hasExtraPayField(month) ? parseConfirmed("additionalPayslip") : roundCents(month.additionalPayslip),
       interests: parseConfirmed("interests"),
+      homeExpense: parseConfirmed("homeExpense"),
       payslipInAccount: draft.payslipInAccount,
       interestsInAccount: draft.interestsInAccount,
+      homeExpensePaid: draft.homeExpensePaid,
     },
     errors,
   };
@@ -205,11 +225,12 @@ export function computeReconciliation(
     (values.payslipInAccount ? 0 : values.payslip + values.additionalPayslip)
     + (values.interestsInAccount ? 0 : values.interests)
   );
-  const realBalance = roundCents(accountsTotal - cardsTotal + pendingIncome);
+  const pendingExpenses = roundCents(values.homeExpensePaid ? 0 : values.homeExpense);
+  const realBalance = roundCents(accountsTotal - cardsTotal - pendingExpenses + pendingIncome);
   const gridlyBalance = roundCents(month.endingBalance);
   const difference = roundCents(realBalance - gridlyBalance);
   const gridlyAdjustment = roundCents(
-    getReconciliationChanges(month, values).reduce((total, change) => total + change.to - change.from, 0)
+    getReconciliationChanges(month, values).reduce((total, change) => total + balanceEffect(change), 0)
   );
   const gridlyBalanceAfterApply = roundCents(gridlyBalance + gridlyAdjustment);
 
@@ -217,14 +238,21 @@ export function computeReconciliation(
     accountsTotal,
     cardsTotal,
     pendingIncome,
+    pendingExpenses,
     realBalance,
     gridlyBalance,
     difference,
-    expectedAccounts: roundCents(gridlyBalance + cardsTotal - pendingIncome),
+    expectedAccounts: roundCents(gridlyBalance + cardsTotal + pendingExpenses - pendingIncome),
     gridlyAdjustment,
     gridlyBalanceAfterApply,
     differenceAfterApply: roundCents(realBalance - gridlyBalanceAfterApply),
   };
+}
+
+/** How a confirmed change moves Gridly's ending balance: income raises it, expenses lower it. */
+export function balanceEffect(change: ReconciliationFieldChange): number {
+  const delta = change.to - change.from;
+  return RECONCILIATION_EXPENSE_FIELDS.includes(change.field) ? -delta : delta;
 }
 
 /** Confirmed values that differ from what the month currently records. */
@@ -232,7 +260,7 @@ export function getReconciliationChanges(
   month: ReconciliationMonth,
   values: Pick<ReconciliationValues, ReconciliationField>,
 ): ReconciliationFieldChange[] {
-  const fields: ReconciliationField[] = ["payslip", "additionalPayslip", "interests"];
+  const fields: ReconciliationField[] = ["payslip", "additionalPayslip", "interests", "homeExpense"];
   return fields.flatMap((field) => {
     const from = roundCents(month[field]);
     const to = roundCents(values[field]);

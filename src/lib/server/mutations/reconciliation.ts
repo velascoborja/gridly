@@ -6,7 +6,7 @@ import { createAdditionalEntry, type AdditionalEntryRow } from "./entries";
 import { updateMonthFields, type MonthRow } from "./months";
 import { fail, succeed, type MutationResult } from "./result";
 
-export const RECONCILIATION_FIELDS = ["payslip", "additionalPayslip", "interests"] as const;
+export const RECONCILIATION_FIELDS = ["payslip", "additionalPayslip", "interests", "homeExpense"] as const;
 
 export interface MonthReconciliationApplyResult {
   month: MonthRow | null;
@@ -18,8 +18,8 @@ function isValidReconciledAmount(value: unknown): value is number {
 }
 
 /**
- * Applies a month reconciliation draft: confirmed salary, extra pay and interest
- * become manual month values, and the remaining difference can be recorded as a
+ * Applies a month reconciliation draft: confirmed salary, extra pay, interest and
+ * next-month home expense become manual month values, and the remaining difference can be recorded as a
  * completed adjustment entry. Both writes commit together on the caller's transaction.
  */
 export async function applyMonthReconciliation(

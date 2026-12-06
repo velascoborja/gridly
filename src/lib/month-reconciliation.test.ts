@@ -20,23 +20,27 @@ const november: ReconciliationMonth = {
   payslip: 2100,
   additionalPayslip: 0,
   interests: 6.12,
+  homeExpense: 800,
   endingBalance: 4870,
 };
 
+// Most cases isolate income and cards: the home transfer is marked as already paid.
 function draftWith(overrides: Partial<ReconciliationDraft>, month = november): ReconciliationDraft {
-  return { ...createReconciliationDraft(month, "es"), ...overrides };
+  return { ...createReconciliationDraft(month, "es"), homeExpensePaid: true, ...overrides };
 }
 
 function line(amount: string, label = "") {
   return { id: `test-${label}-${amount}`, label, amount };
 }
 
-test("the draft starts from the month's forecast with salary in the account and interest pending", () => {
+test("the draft starts from the month's forecast with salary in the account and interest and home pending", () => {
   const draft = createReconciliationDraft(november, "es");
   assert.equal(draft.payslip, "2100");
   assert.equal(draft.interests, "6,12");
+  assert.equal(draft.homeExpense, "800");
   assert.equal(draft.payslipInAccount, true);
   assert.equal(draft.interestsInAccount, false);
+  assert.equal(draft.homeExpensePaid, false);
   assert.equal(draft.registerAdjustment, false);
   assert.equal(draft.accounts.length, 1);
   assert.equal(draft.cards.length, 1);
@@ -68,6 +72,39 @@ test("real balance subtracts card debt and adds only income that is not yet in t
   assert.equal(roundCents(result.accountsTotal - result.expectedAccounts), result.difference);
 });
 
+test("the next-month home transfer still in the account is subtracted until it is paid", () => {
+  const pending = draftWith({
+    accounts: [line("6150")],
+    cards: [line("505,30")],
+    homeExpensePaid: false,
+  });
+  const result = computeReconciliation(november, parseReconciliationDraft(pending, november).values);
+  assert.equal(result.pendingExpenses, 800);
+  assert.equal(result.realBalance, 4850.82);
+  assert.equal(result.difference, -19.18);
+  assert.equal(result.expectedAccounts, 6169.18);
+
+  const paid = draftWith({ accounts: [line("5350")], cards: [line("505,30")], homeExpensePaid: true });
+  const paidResult = computeReconciliation(november, parseReconciliationDraft(paid, november).values);
+  assert.equal(paidResult.pendingExpenses, 0);
+  assert.equal(paidResult.realBalance, 4850.82);
+});
+
+test("a confirmed home expense lowers Gridly's balance when applied", () => {
+  const draft = draftWith({ accounts: [line("6150")], cards: [line("505,30")], homeExpense: "820", homeExpensePaid: false });
+  const { values } = parseReconciliationDraft(draft, november);
+  const result = computeReconciliation(november, values);
+  assert.equal(result.realBalance, 4830.82);
+  assert.equal(result.gridlyAdjustment, -20);
+  assert.equal(result.gridlyBalanceAfterApply, 4850);
+  assert.equal(result.differenceAfterApply, -19.18);
+  assert.deepEqual(getReconciliationChanges(november, values), [{ field: "homeExpense", from: 800, to: 820 }]);
+  assert.deepEqual(
+    buildReconciliationApplyPayload(november, values, { registerAdjustment: false, adjustmentLabel: "Ajuste" }),
+    { homeExpense: 820 },
+  );
+});
+
 test("pending salary is added when the switch says it has not arrived yet", () => {
   const draft = draftWith({
     accounts: [line("3250")],
@@ -81,7 +118,7 @@ test("pending salary is added when the switch says it has not arrived yet", () =
 });
 
 test("extra pay counts with salary in June and December", () => {
-  const june: ReconciliationMonth = { month: 6, payslip: 2100, additionalPayslip: 2100, interests: 0, endingBalance: 9000 };
+  const june: ReconciliationMonth = { month: 6, payslip: 2100, additionalPayslip: 2100, interests: 0, homeExpense: 0, endingBalance: 9000 };
   assert.equal(hasExtraPayField(june), true);
   assert.equal(hasExtraPayField(november), false);
 
