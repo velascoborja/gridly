@@ -31,6 +31,7 @@ export function HelpPageClient() {
       { title: t("navTitle"), summary: t("navSummary"), detail: t("navDetail") },
       { title: t("chainTitle"), summary: t("chainSummary"), detail: t("chainDetail") },
       { title: t("monthStatsTitle"), summary: t("monthStatsSummary"), detail: t("monthStatsDetail") },
+      { title: t("reconciliationTitle"), summary: t("reconciliationSummary"), detail: t("reconciliationDetail") },
     ],
     year: [
       { title: t("annualSummaryTitle"), summary: t("annualSummarySummary"), detail: t("annualSummaryDetail") },

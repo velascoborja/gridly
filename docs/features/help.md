@@ -12,7 +12,7 @@ The page uses four tabs:
 
 | Tab | Content |
 |---|---|
-| **Meses** | Fixed income & expenses, extra payments, interest, recurring expenses, additional entries, expense groups, tags, month navigation, balance chain, monthly stats |
+| **Meses** | Fixed income & expenses, extra payments, interest, recurring expenses, additional entries, expense groups, tags, month navigation, balance chain, monthly stats, month reconciliation |
 | **Año** | Annual summary table, charts, additional entries averages, Excel export |
 | **Evolución** | KPI panel, trend charts, historical imports, category analysis, future years toggle, estimated returns |
 | **Ajustes** | Year configuration, recurring template, tag management, language, keyboard shortcuts, AI assistant, account deletion |

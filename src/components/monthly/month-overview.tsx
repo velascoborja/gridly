@@ -3,7 +3,7 @@
 import { isPersonalRemainingValid, PERSONAL_REMAINING_OUT_OF_RANGE } from "@/lib/personal-remaining";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowLeft, ArrowRight, ChartColumnBig, ChevronLeft, ChevronRight, Download, Eye, EyeOff } from "lucide-react";
+import { ArrowLeft, ArrowRight, Calculator, ChartColumnBig, ChevronLeft, ChevronRight, Download, Eye, EyeOff } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/routing";
 import { buttonVariants } from "@/components/ui/button";
@@ -14,10 +14,12 @@ import { FixedExpensesCard } from "./fixed-expenses-card";
 import { IncomeCard } from "./income-card";
 import { FixedPlanPanel } from "./fixed-plan-panel";
 import { MonthStatsModal } from "./month-stats-modal";
+import { MonthReconciliationModal } from "./month-reconciliation-modal";
 import { sortAdditionalEntriesDesc } from "@/lib/additional-entries";
 import { applyRecurringSeriesTag, sortRecurringExpensesAsc } from "@/lib/recurring-expenses";
 import { cn, formatCurrency, formatMonthName } from "@/lib/utils";
 import { computeMonthChain } from "@/lib/calculations";
+import { createReconciliationDraft, type ReconciliationApplyPayload, type ReconciliationDraft } from "@/lib/month-reconciliation";
 import { getSwipeAxis, getSwipeDragOffset, getSwipeReleaseDirection, type HorizontalSwipeDirection, type SwipeAxis } from "@/lib/mobile-swipe";
 import type { MonthData, YearData, AdditionalEntry, AdditionalEntryGroup, RecurringExpense, Tag, YearRecurringExpense } from "@/lib/types";
 
@@ -148,6 +150,7 @@ export function MonthOverview({
   const tCommon = useTranslations("Common");
   const [fixedError, setFixedError] = useState<{ monthId: number; message: string } | null>(null);
   const tOverview = useTranslations("Monthly.overview");
+  const tReconciliation = useTranslations("Monthly.reconciliation");
   const locale = useLocale();
   const [tags, setTags] = useState<Tag[]>([]);
 
@@ -184,6 +187,9 @@ export function MonthOverview({
   const [fixedEditorsHeight, setFixedEditorsHeight] = useState<number | "auto">(0);
   const [fixedSheetOpen, setFixedSheetOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
+  const [reconciliationOpen, setReconciliationOpen] = useState(false);
+  // Reconciliation drafts are one-off: kept per month while the page is mounted, never persisted.
+  const [reconciliationDrafts, setReconciliationDrafts] = useState<Record<number, ReconciliationDraft>>({});
   const usesFixedValuesSheet = useUsesFixedValuesSheet();
   const fixedValuesExpanded = usesFixedValuesSheet ? fixedSheetOpen : showFixedEditors;
   const [draggedEntry, setDraggedEntry] = useState<DraggedAdditionalEntry | null>(null);
@@ -266,6 +272,11 @@ export function MonthOverview({
       inline: "center",
       behavior: "smooth",
     });
+  }, [monthNumber]);
+
+  // A reconciliation belongs to one month: switching months closes it (its draft is kept).
+  useEffect(() => {
+    setReconciliationOpen(false);
   }, [monthNumber]);
 
   useEffect(() => {
@@ -610,6 +621,71 @@ export function MonthOverview({
       )
     );
   }, [commitMonthsChange, month, locale, tCommon]);
+
+  const openReconciliation = useCallback(() => {
+    if (!month) return;
+    setReconciliationDrafts((drafts) => (
+      drafts[month.id] ? drafts : { ...drafts, [month.id]: createReconciliationDraft(month, locale) }
+    ));
+    setReconciliationOpen(true);
+  }, [locale, month]);
+
+  const handleReconciliationDraftChange = useCallback((draft: ReconciliationDraft) => {
+    if (!month) return;
+    setReconciliationDrafts((drafts) => ({ ...drafts, [month.id]: draft }));
+  }, [month]);
+
+  const handleReconciliationReset = useCallback(() => {
+    if (!month) return;
+    setReconciliationDrafts((drafts) => ({ ...drafts, [month.id]: createReconciliationDraft(month, locale) }));
+  }, [locale, month]);
+
+  const handleReconciliationApply = useCallback(async (payload: ReconciliationApplyPayload) => {
+    if (!month) return;
+    const res = await fetch(`/api/months/${month.id}/reconciliation`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error("Failed to apply reconciliation");
+    const result = await res.json();
+    const rawAdjustment = result.adjustment;
+    const adjustment: AdditionalEntry | null = rawAdjustment
+      ? {
+          ...rawAdjustment,
+          amount: parseFloat(rawAdjustment.amount),
+          isCompleted: rawAdjustment.isCompleted ?? true,
+          tagId: rawAdjustment.tagId ?? null,
+          tag: null,
+        }
+      : null;
+
+    commitMonthsChange((prev) =>
+      prev.map((m) => {
+        if (m.id !== month.id) return m;
+        return {
+          ...m,
+          ...(payload.payslip !== undefined ? { payslip: payload.payslip, payslipManualOverride: true } : {}),
+          ...(payload.additionalPayslip !== undefined
+            ? { additionalPayslip: payload.additionalPayslip, additionalPayslipManualOverride: true }
+            : {}),
+          ...(payload.interests !== undefined ? { interests: payload.interests, interestsManualOverride: true } : {}),
+          ...(adjustment?.type === "income"
+            ? { additionalIncomes: sortAdditionalEntriesDesc([...m.additionalIncomes, adjustment]) }
+            : {}),
+          ...(adjustment?.type === "expense"
+            ? { additionalExpenses: sortAdditionalEntriesDesc([...m.additionalExpenses, adjustment]) }
+            : {}),
+        };
+      })
+    );
+    setReconciliationDrafts((drafts) => {
+      const next = { ...drafts };
+      delete next[month.id];
+      return next;
+    });
+    setReconciliationOpen(false);
+  }, [commitMonthsChange, month]);
 
   const handleEntriesChange = useCallback((type: "income" | "expense", entries: AdditionalEntry[]) => {
     commitMonthsChange((prev) =>
@@ -1114,6 +1190,21 @@ export function MonthOverview({
                       {!readOnly ? (
                         <button
                           type="button"
+                          aria-expanded={reconciliationOpen}
+                          aria-haspopup="dialog"
+                          className="inline-flex items-center gap-1 rounded-md border border-hero-control/20 bg-hero-control/10 px-3 py-1.5 text-xs font-medium text-hero-foreground shadow-sm transition-colors hover:border-hero-control/30 hover:bg-hero-control/15"
+                          aria-label={tReconciliation("openAria", {
+                            month: formatMonthName(month.month, locale),
+                          })}
+                          title={tReconciliation("open")}
+                          onClick={openReconciliation}
+                        >
+                          <Calculator className="size-3.5" aria-hidden="true" />
+                        </button>
+                      ) : null}
+                      {!readOnly ? (
+                        <button
+                          type="button"
                           className="inline-flex items-center gap-1 rounded-md border border-hero-control/20 bg-hero-control/10 px-3 py-1.5 text-xs font-medium text-hero-foreground shadow-sm transition-colors hover:border-hero-control/30 hover:bg-hero-control/15"
                           aria-label={tOverview("exportMonthAria", {
                             month: formatMonthName(month.month, locale),
@@ -1226,6 +1317,20 @@ export function MonthOverview({
             onOpenChange={setStatsOpen}
             useSheet={usesFixedValuesSheet}
           />
+
+          {!readOnly ? (
+            <MonthReconciliationModal
+              month={month}
+              year={config.year}
+              open={reconciliationOpen}
+              onOpenChange={setReconciliationOpen}
+              useSheet={usesFixedValuesSheet}
+              draft={reconciliationDrafts[month.id]}
+              onDraftChange={handleReconciliationDraftChange}
+              onResetDraft={handleReconciliationReset}
+              onApply={handleReconciliationApply}
+            />
+          ) : null}
 
           <div className="grid gap-4 lg:grid-cols-2">
             <AdditionalEntriesCard

@@ -56,6 +56,7 @@ Personal finance tracker for income, expenses, savings, and balances across mont
 
 - [Year Settings & Setup](docs/features/year-settings.md): year creation, config fields, prefill.
 - [Monthly Management](docs/features/monthly-management.md): income, fixed expenses, interest.
+- [Month Reconciliation](docs/features/month-reconciliation.md): in-memory end-of-month check of real accounts against Gridly, optional apply.
 - [Year Movements](docs/features/year-movements.md): per-month additional expense/income breakdowns.
 - [Annual Summary](docs/features/annual-summary.md): KPIs, expected entries, charts, multi-year comparison.
 - [Recurring Expenses](docs/features/recurring-expenses.md): annual templates and monthly copies.

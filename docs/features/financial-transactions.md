@@ -21,6 +21,7 @@ The helper explicitly owns and releases its client, including failures during co
 - Prefill: deletion of existing months and their dependent records, recreation, recurring copies, and downstream balances.
 - Annual recurring replacement: templates, selected monthly copies, and downstream balances. Earlier monthly values remain unchanged; their old template references become null as before.
 - Monthly fixed fields, additional entries, group movement/deletion, and monthly recurring changes, including associated group-child and series-tag writes.
+- Month reconciliation apply: confirmed salary/extra pay/interest and the optional completed adjustment entry commit together (`applyMonthReconciliation` composes the shared month and entry mutations on one transaction).
 - MCP write tools (`add_entry`, `update_entry`, `delete_entry`, `update_month`, `update_recurring_expense`). They run the same shared mutations as the HTTP routes.
 
 Monthly fixed fields, additional entries and monthly recurring expenses are implemented once in `src/lib/server/mutations/`. These functions take the transaction client as their last argument and return a typed result instead of a `Response`; both the HTTP routes and the MCP tools open the transaction and call them inside it.

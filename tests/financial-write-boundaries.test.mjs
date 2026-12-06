@@ -12,6 +12,7 @@ const helperNames = new Set(['getOwnedYear', 'getOwnedMonth', 'getOwnedEntry', '
 const mutationModulePaths = [
   'src/lib/server/mutations/entries.ts',
   'src/lib/server/mutations/months.ts',
+  'src/lib/server/mutations/reconciliation.ts',
   'src/lib/server/mutations/recurring.ts',
   'src/lib/server/mutations/years.ts',
 ];

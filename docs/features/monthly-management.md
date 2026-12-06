@@ -83,6 +83,10 @@ Legacy out-of-range values produce a warning above the fixed editors, even when 
 
 Ungrouped additional expenses can be marked as investments when creating or editing them. Desktop forms expose a toggle icon; mobile forms expose the action in the Actions menu. Saved rows display a localized investment badge at both sizes. The flag changes investment analytics without adding a second cash expense. Completed rows must be reopened to change it. Saving shows pending/disabled controls and keeps the draft with a localized error on failure.
 
+## Month Reconciliation
+
+Editable month headers also expose a calculator button that opens the month reconciliation popup: account balances, credit-card debts, and the month's salary, extra pay and interest prefilled from the forecast, compared live with the month's ending balance. Applying writes the confirmed values as manual overrides and can record the remaining difference as a completed adjustment entry. See [Month Reconciliation](month-reconciliation.md).
+
 ## Monthly Stats
 
 Every monthly view (past, current, and future months, in both editable and read-only demo views) exposes a stats icon button in the month header beside the fixed-values toggle. It opens `MonthStatsModal` (`src/components/monthly/month-stats-modal.tsx`) as a centered `Dialog` on desktop (`>= 768px`) and a bottom `Sheet` on mobile (`< 768px`, reusing the `useUsesFixedValuesSheet` breakpoint).

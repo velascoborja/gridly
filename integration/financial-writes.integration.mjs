@@ -127,6 +127,7 @@ test('financial operations are atomic on isolated Neon', { timeout: 180000 }, as
     await rollbackCase('template rebuild rolls back all selected copies', /^insert into "monthly_recurring_expenses"/, () => call('templates', 'PUT', { year: 2030 }, { recurringExpenses: [{ id: templateId, label: 'Subscription', amount: 20 }], applyFromMonth: 6 }));
     await rollbackCase('group move restores parent and child month IDs', /^update "additional_entry_groups"/, () => call('group', 'PATCH', { monthId: january.id, groupId: group.id }, { monthId: february.id }));
     await rollbackCase('failure midway through carry-over restores mutation, balances and versions', /^update "years" set "starting_balance"/, () => call('month', 'PATCH', { monthId: january.id }, { payslip: 200 }));
+    await rollbackCase('month reconciliation rolls back confirmed values when the adjustment fails', /^insert into "additional_entries"/, () => call('reconciliation', 'POST', { monthId: january.id }, { payslip: 180, interests: 3, adjustment: { type: 'expense', amount: 12.5, label: 'Ajuste de cuadre' } }));
     await rollbackCase('annual configuration and baseline updates roll back together', /^update "months"/, () => call('year', 'PATCH', { year: 2030 }, { estimatedSalary: 150, applyFromMonth: 6 }));
     await rollbackCase('year deletion restores every cascaded record', /^delete from "years"/, () => call('year', 'DELETE', { year: 2032 }));
     const recurring = (await fixture.query('select id from monthly_recurring_expenses where month_id = $1 order by id', [january.id])).rows[0];
