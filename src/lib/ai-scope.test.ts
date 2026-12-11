@@ -59,3 +59,14 @@ test("resolveScopeGuardModel prefers the override and falls back to the free def
   assert.equal(resolveScopeGuardModel(""), DEFAULT_AI_SCOPE_GUARD_MODEL);
   assert.equal(resolveScopeGuardModel(undefined), "nvidia/nemotron-3.5-lightning-free");
 });
+
+test("parseScopeVerdict reads a single verdict and rejects unclear answers", async () => {
+  const { parseScopeVerdict } = await import("./ai-scope.ts");
+  assert.equal(parseScopeVerdict("out_of_scope"), "out_of_scope");
+  assert.equal(parseScopeVerdict("  In_Scope.\n"), "in_scope");
+  assert.equal(parseScopeVerdict("out of scope"), "out_of_scope");
+  assert.equal(parseScopeVerdict("ambiguous"), "ambiguous");
+  assert.equal(parseScopeVerdict("in_scope or out_of_scope"), null);
+  assert.equal(parseScopeVerdict("sure!"), null);
+  assert.equal(parseScopeVerdict(""), null);
+});

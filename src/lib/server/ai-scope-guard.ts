@@ -1,10 +1,10 @@
 import { gateway } from "@ai-sdk/gateway";
-import { generateText, Output } from "ai";
+import { generateText } from "ai";
 import {
   AI_SCOPE_GUARD_TIMEOUT_MS,
-  AI_SCOPE_VERDICTS,
   buildScopeGuardTranscript,
   parseScopeGuardEnabled,
+  parseScopeVerdict,
   resolveScopeGuardModel,
   SCOPE_GUARD_INSTRUCTIONS,
   type AiScopeVerdict,
@@ -47,14 +47,20 @@ export async function classifyAssistantScope(
       reasoning: "none",
       system: SCOPE_GUARD_INSTRUCTIONS,
       prompt: buildScopeGuardTranscript(messages),
-      output: Output.choice({ options: [...AI_SCOPE_VERDICTS] }),
-      maxOutputTokens: 64,
+      maxOutputTokens: 16,
+      // A retry (e.g. after a rate limit) would delay the user's answer; fail open instead.
+      maxRetries: 0,
       abortSignal: AbortSignal.any(signals),
     });
 
+    const verdict = parseScopeVerdict(result.text);
+    if (!verdict) {
+      console.error("AI scope guard returned an unreadable verdict, letting the turn through:", result.text.slice(0, 80));
+    }
+
     return {
-      verdict: result.output,
-      failedOpen: false,
+      verdict: verdict ?? "in_scope",
+      failedOpen: verdict === null,
       costUsd: extractStepCostUsd(
         result.providerMetadata as Record<string, unknown> | undefined,
         result.usage

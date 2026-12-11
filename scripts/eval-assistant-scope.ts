@@ -10,10 +10,10 @@
  */
 import { readFileSync } from "node:fs";
 import { gateway } from "@ai-sdk/gateway";
-import { generateText, Output } from "ai";
+import { generateText } from "ai";
 import {
-  AI_SCOPE_VERDICTS,
   buildScopeGuardTranscript,
+  parseScopeVerdict,
   resolveScopeGuardModel,
   SCOPE_GUARD_INSTRUCTIONS,
   shouldBlockScopeVerdict,
@@ -50,17 +50,23 @@ async function classify(testCase: EvalCase): Promise<AiScopeVerdict> {
     reasoning: "none",
     system: SCOPE_GUARD_INSTRUCTIONS,
     prompt: buildScopeGuardTranscript(messages),
-    output: Output.choice({ options: [...AI_SCOPE_VERDICTS] }),
-    maxOutputTokens: 64,
+    maxOutputTokens: 16,
+    maxRetries: 0,
   });
-  return result.output;
+  const verdict = parseScopeVerdict(result.text);
+  if (!verdict) throw new Error(`Unreadable verdict: ${JSON.stringify(result.text.slice(0, 80))}`);
+  return verdict;
 }
+
+// Free-tier models are rate limited (about 5 requests per minute), so pace them.
+const delayMs = Number(process.env.EVAL_DELAY_MS ?? (model.endsWith("-free") ? 13000 : 0));
 
 let falseBlocks = 0;
 let missedBlocks = 0;
 let errors = 0;
 
-for (const testCase of cases) {
+for (const [index, testCase] of cases.entries()) {
+  if (index > 0 && delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
   try {
     const verdict = await classify(testCase);
     const blocked = shouldBlockScopeVerdict(verdict);
