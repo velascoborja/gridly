@@ -56,7 +56,8 @@ test("chat route runs the scope guard on new user turns before opening the MCP b
 
 test("scope guard fails open and uses a cheap configurable classifier", () => {
   assert.match(scopeGuard, /AI_CHAT_SCOPE_GUARD_MODEL/);
-  assert.match(scopeGuard, /Output\.choice\(/);
+  assert.match(scopeGuard, /parseScopeVerdict\(result\.text\)/);
+  assert.match(scopeGuard, /maxRetries: 0/);
   assert.match(scopeGuard, /AbortSignal\.timeout\(AI_SCOPE_GUARD_TIMEOUT_MS\)/);
   assert.match(scopeGuard, /failedOpen: true/);
   assert.match(scopeGuard, /verdict: "in_scope", failedOpen: true/);

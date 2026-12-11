@@ -3,17 +3,18 @@
  *
  *   npm run eval:assistant-scope
  *
- * Needs AI_GATEWAY_API_KEY (read from .env when present). Uses
- * AI_CHAT_SCOPE_GUARD_MODEL when set, so candidate models can be compared.
+ * Needs AI_GATEWAY_API_KEY (read from .env or .env.local when present). Uses
+ * the same model as the app (AI_CHAT_SCOPE_GUARD_MODEL, else the free default),
+ * so candidate models can be compared by setting AI_CHAT_SCOPE_GUARD_MODEL.
  * Not part of `npm test` because it calls a real model.
  */
 import { readFileSync } from "node:fs";
 import { gateway } from "@ai-sdk/gateway";
-import { generateText, Output } from "ai";
+import { generateText } from "ai";
 import {
-  AI_SCOPE_VERDICTS,
   buildScopeGuardTranscript,
-  DEFAULT_AI_SCOPE_GUARD_MODEL,
+  parseScopeVerdict,
+  resolveScopeGuardModel,
   SCOPE_GUARD_INSTRUCTIONS,
   shouldBlockScopeVerdict,
   type AiScopeVerdict,
@@ -29,7 +30,7 @@ interface EvalCase {
 const cases: EvalCase[] = JSON.parse(
   readFileSync(new URL("../evals/assistant-scope/cases.json", import.meta.url), "utf8")
 );
-const model = process.env.AI_CHAT_SCOPE_GUARD_MODEL?.trim() || DEFAULT_AI_SCOPE_GUARD_MODEL;
+const model = resolveScopeGuardModel(process.env.AI_CHAT_SCOPE_GUARD_MODEL);
 
 if (!process.env.AI_GATEWAY_API_KEY?.trim() && !process.env.VERCEL_OIDC_TOKEN?.trim()) {
   console.error("Set AI_GATEWAY_API_KEY (or VERCEL_OIDC_TOKEN) to run the scope guard eval.");
@@ -49,17 +50,23 @@ async function classify(testCase: EvalCase): Promise<AiScopeVerdict> {
     reasoning: "none",
     system: SCOPE_GUARD_INSTRUCTIONS,
     prompt: buildScopeGuardTranscript(messages),
-    output: Output.choice({ options: [...AI_SCOPE_VERDICTS] }),
-    maxOutputTokens: 64,
+    maxOutputTokens: 16,
+    maxRetries: 0,
   });
-  return result.output;
+  const verdict = parseScopeVerdict(result.text);
+  if (!verdict) throw new Error(`Unreadable verdict: ${JSON.stringify(result.text.slice(0, 80))}`);
+  return verdict;
 }
+
+// Free-tier models are rate limited (about 5 requests per minute), so pace them.
+const delayMs = Number(process.env.EVAL_DELAY_MS ?? (model.endsWith("-free") ? 13000 : 0));
 
 let falseBlocks = 0;
 let missedBlocks = 0;
 let errors = 0;
 
-for (const testCase of cases) {
+for (const [index, testCase] of cases.entries()) {
+  if (index > 0 && delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
   try {
     const verdict = await classify(testCase);
     const blocked = shouldBlockScopeVerdict(verdict);
