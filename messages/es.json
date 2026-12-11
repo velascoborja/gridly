@@ -1137,6 +1137,7 @@
   "Assistant": {
     "title": "Asistente",
     "newConversation": "Nueva conversación",
+    "scopeRefusal": "Solo puedo ayudarte con Gridly y con tus finanzas registradas aquí: ingresos, gastos, ahorro, balances o cómo usar la app. Prueba, por ejemplo, con «¿Cuánto he ahorrado este año?».",
     "close": "Cerrar",
     "emptyTitle": "¿Qué quieres saber de tus finanzas?",
     "emptyDescription": "Pregunta por cualquier año, mes o gasto. También puede apuntar o corregir movimientos, siempre con tu confirmación.",

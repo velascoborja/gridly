@@ -6,6 +6,7 @@ const chatRoute = readFileSync(new URL("./route.ts", import.meta.url), "utf8");
 const previewRoute = readFileSync(new URL("./preview/route.ts", import.meta.url), "utf8");
 const usageRoute = readFileSync(new URL("./usage/route.ts", import.meta.url), "utf8");
 const bridge = readFileSync(new URL("../../../lib/server/ai-mcp-bridge.ts", import.meta.url), "utf8");
+const scopeGuard = readFileSync(new URL("../../../lib/server/ai-scope-guard.ts", import.meta.url), "utf8");
 const previewEngine = readFileSync(new URL("../../../lib/server/ai-write-preview.ts", import.meta.url), "utf8");
 
 test("chat route authenticates session, checks gateway enablement and monthly EUR cap before streaming", () => {
@@ -36,6 +37,29 @@ test("chat route uses Vercel AI Gateway, configurable reasoning effort, usage re
   assert.match(chatRoute, /onError:/);
   assert.match(chatRoute, /activeBridge\.close\(\)/);
   assert.match(chatRoute, /sendReasoning: false/);
+});
+
+test("chat route runs the scope guard on new user turns before opening the MCP bridge or streaming", () => {
+  const usageIdx = chatRoute.indexOf("getUserMonthlyAiUsage(user.id)");
+  const guardIdx = chatRoute.indexOf("classifyAssistantScope(uiMessages, request.signal)");
+  const bridgeIdx = chatRoute.indexOf("createGridlyChatMcpBridge(user.id)");
+  const streamIdx = chatRoute.indexOf("streamText({");
+
+  assert.ok(guardIdx > usageIdx, "guard runs after the monthly cap check");
+  assert.ok(guardIdx < bridgeIdx, "guard runs before the MCP bridge opens");
+  assert.ok(guardIdx < streamIdx, "guard runs before the main model streams");
+  assert.match(chatRoute, /newUserTurn && isAiScopeGuardEnabled\(\)/);
+  assert.match(chatRoute, /shouldBlockScopeVerdict\(scope\.verdict\)/);
+  assert.match(chatRoute, /t\("scopeRefusal"\)/);
+  assert.match(chatRoute, /recordAiUsageStep\(user\.id, \{\s*costUsd: scope\.costUsd/);
+});
+
+test("scope guard fails open and uses a cheap configurable classifier", () => {
+  assert.match(scopeGuard, /AI_CHAT_SCOPE_GUARD_MODEL/);
+  assert.match(scopeGuard, /Output\.choice\(/);
+  assert.match(scopeGuard, /AbortSignal\.timeout\(AI_SCOPE_GUARD_TIMEOUT_MS\)/);
+  assert.match(scopeGuard, /failedOpen: true/);
+  assert.match(scopeGuard, /verdict: "in_scope", failedOpen: true/);
 });
 
 test("MCP bridge connects in memory and fail-safe requires approval for every non-read-only tool", () => {
