@@ -61,6 +61,8 @@ export interface ReconciliationResult {
   difference: number;
   /** Account balance Gridly expects given the cards and pending items entered. */
   expectedAccounts: number;
+  /** Account balance Gridly expects once confirmed field edits are applied. */
+  expectedAccountsAfterApply: number;
   /** Change to Gridly's ending balance once the confirmed values are applied. */
   gridlyAdjustment: number;
   gridlyBalanceAfterApply: number;
@@ -233,6 +235,10 @@ export function computeReconciliation(
     getReconciliationChanges(month, values).reduce((total, change) => total + balanceEffect(change), 0)
   );
   const gridlyBalanceAfterApply = roundCents(gridlyBalance + gridlyAdjustment);
+  const expectedAccounts = roundCents(gridlyBalance + cardsTotal + pendingExpenses - pendingIncome);
+  const expectedAccountsAfterApply = roundCents(
+    gridlyBalanceAfterApply + cardsTotal + pendingExpenses - pendingIncome,
+  );
 
   return {
     accountsTotal,
@@ -242,7 +248,8 @@ export function computeReconciliation(
     realBalance,
     gridlyBalance,
     difference,
-    expectedAccounts: roundCents(gridlyBalance + cardsTotal + pendingExpenses - pendingIncome),
+    expectedAccounts,
+    expectedAccountsAfterApply,
     gridlyAdjustment,
     gridlyBalanceAfterApply,
     differenceAfterApply: roundCents(realBalance - gridlyBalanceAfterApply),

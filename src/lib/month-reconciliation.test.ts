@@ -196,6 +196,29 @@ test("a balanced month with forecast values has nothing to apply", () => {
   );
 });
 
+test("expectedAccountsAfterApply matches expectedAccounts without edits and tracks differenceAfterApply with edits", () => {
+  const unchangedDraft = draftWith({
+    accounts: [line("5350")],
+    cards: [line("505,30")],
+  });
+  const unchanged = computeReconciliation(november, parseReconciliationDraft(unchangedDraft, november).values);
+  assert.equal(unchanged.expectedAccountsAfterApply, unchanged.expectedAccounts);
+  assert.equal(roundCents(unchanged.accountsTotal - unchanged.expectedAccountsAfterApply), unchanged.differenceAfterApply);
+
+  const editedDraft = draftWith({
+    accounts: [line("5384,56")],
+    cards: [line("505,30")],
+    payslip: "2134,56",
+    interests: "7",
+    homeExpense: "820",
+    homeExpensePaid: false,
+  });
+  const edited = computeReconciliation(november, parseReconciliationDraft(editedDraft, november).values);
+  assert.equal(edited.gridlyAdjustment, 15.44);
+  assert.equal(edited.expectedAccountsAfterApply, roundCents(edited.expectedAccounts + edited.gridlyAdjustment));
+  assert.equal(roundCents(edited.accountsTotal - edited.expectedAccountsAfterApply), edited.differenceAfterApply);
+});
+
 test("signed currency keeps cents and never shows a negative zero", () => {
   assert.equal(formatSignedCurrencyCents(19.18, "en"), "+€19.18");
   assert.equal(formatSignedCurrencyCents(-19.18, "en"), "-€19.18");

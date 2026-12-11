@@ -40,6 +40,11 @@ test("the popup follows the stats modal: dialog on desktop, sheet on mobile", as
   assert.match(modal, /<Dialog open=\{open\}/);
   assert.match(modal, /finance-number/);
   assert.match(modal, /sanitizeMoneyExpressionInput/);
+  assert.match(modal, /parseMoneyExpression/);
+  assert.match(modal, /aria-pressed=\{/);
+  assert.match(modal, /role="switch"/);
+  assert.match(modal, /md:max-w-4xl/);
+  assert.match(modal, /<MobileResultStrip[\s\S]*?<SheetBody>/);
 });
 
 test("reconciliation copy exists in both locales", async () => {
