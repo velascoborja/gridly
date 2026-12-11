@@ -1148,6 +1148,7 @@
   "Assistant": {
     "title": "Assistant",
     "newConversation": "New conversation",
+    "scopeRefusal": "I can only help with Gridly and the finances you track here: income, expenses, savings, balances, or how to use the app. Try asking, for example, \"How much have I saved this year?\"",
     "close": "Close",
     "emptyTitle": "What do you want to know about your finances?",
     "emptyDescription": "Ask about any year, month, or expense. It can also record or edit entries, always with your confirmation.",

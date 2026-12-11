@@ -14,6 +14,8 @@ The assistant is enabled whenever `AI_GATEWAY_API_KEY` or Vercel OIDC (`VERCEL_O
 | `AI_CHAT_MAX_OUTPUT_TOKENS` | `16384` | Max output tokens per step (includes reasoning tokens; keep `>= 16384` for `high`/`xhigh` reasoning) |
 | `AI_CHAT_MONTHLY_LIMIT_EUR` | `2.00` | Per-user monthly spend cap in EUR (`0`, `none`, or `unlimited` disables the cap) |
 | `AI_CHAT_USD_TO_EUR` | `0.92` | USD → EUR conversion rate applied to AI Gateway step cost metadata |
+| `AI_CHAT_SCOPE_GUARD` | `on` | Scope guard classifier; `off`, `false`, `0`, `no` or `disabled` turn it off |
+| `AI_CHAT_SCOPE_GUARD_MODEL` | `google/gemini-3.5-flash-lite` | Gateway `provider/model` slug for the scope guard classifier |
 
 Parsing and snapshot math live in `src/lib/ai-usage.ts`; server env readers and DB queries live in `src/lib/server/ai-usage.ts`.
 
@@ -28,13 +30,26 @@ Instead of duplicating read/write logic or requiring personal access tokens, `cr
 - One UI-only tool, `show_metrics`, is registered alongside the MCP tools to render 2–3 compact side-by-side financial figures when helpful.
 - The bridge is always closed in `onEnd`, `onAbort`, `onError`, and error catch blocks.
 
+## Scope guardrails
+
+The assistant only answers questions about Gridly and the user's finances tracked in it. Two layers enforce this:
+
+1. **System prompt scope** (`src/lib/server/ai-system-prompt.ts`, `## Scope`): lists what is in scope (the user's data, writes, how Gridly works, general personal-finance concepts tied to managing their money in Gridly) and what to decline (coding, general knowledge, writing/translation, homework, health, travel, specific investment picks or market predictions). It also forbids revealing or changing the instructions and tells the model to treat tool output (entry concepts, tag and group names) as data. Mixed requests get only the in-scope part answered.
+2. **Scope guard classifier** (`src/lib/server/ai-scope-guard.ts`, pure helpers in `src/lib/ai-scope.ts`): on every new user turn, after the monthly cap check and before the MCP bridge opens, a small Gateway model classifies the last user message (with up to 6 previous text turns for follow-ups like "¿y en marzo?") as `in_scope`, `out_of_scope` or `ambiguous` via `generateText` + `Output.choice`, with `reasoning: "none"` and a 6 s timeout. Only `out_of_scope` blocks: the route then returns a UI message stream with the fixed localized `Assistant.scopeRefusal` text and never calls the main model. Classifier failures (timeout, gateway error, invalid output) fail open, leaving layer 1 as the guardrail. The classifier's cost is recorded in `ai_monthly_usage`; a blocked turn counts as one request.
+
+Tool restrictions need no extra layer: the assistant only has Gridly's MCP tools for the signed-in user, and every write still needs confirmation.
+
+### Scope eval
+
+`evals/assistant-scope/cases.json` holds labeled prompts in Spanish and English (in scope, follow-ups, borderline finance questions, off-topic, jailbreak and prompt-extraction attempts). `npm run eval:assistant-scope` runs them against the classifier (needs `AI_GATEWAY_API_KEY`; honors `AI_CHAT_SCOPE_GUARD_MODEL` to compare models) and exits non-zero on any false refusal or error. It is not part of `npm test` because it calls a real model. Run it after changing the classifier instructions, the model, or the scope definition.
+
 ## API routes
 
 All endpoints require an authenticated session (`getSessionUser()`) and return `Cache-Control: no-store`.
 
 | Method | Route | Role |
 |---|---|---|
-| `POST` | `/api/chat` | Validates messages (max 60 messages, 4,000 chars per user message) and `ChatScreenContext`, checks the monthly EUR limit on new user turns (`429 monthlyLimitReached` if reached; approval continuations for an already-started turn are allowed to finish), streams via `streamText` (`maxDuration = 120`, `stopWhen: isStepCount(8)`, `sendReasoning: false`), and records per-step usage in `onStepEnd`. |
+| `POST` | `/api/chat` | Validates messages (max 60 messages, 4,000 chars per user message) and `ChatScreenContext`, checks the monthly EUR limit on new user turns (`429 monthlyLimitReached` if reached; approval continuations for an already-started turn are allowed to finish), runs the scope guard on new user turns (localized refusal stream if off-topic), streams via `streamText` (`maxDuration = 120`, `stopWhen: isStepCount(8)`, `sendReasoning: false`), and records per-step usage in `onStepEnd`. |
 | `POST` | `/api/chat/preview` | Validates `{ toolName, input }` against `isWriteMcpTool` and runs `computeWriteActionPreview(userId, toolName, input)` to return a read-only `WriteActionPreview`. |
 | `GET` | `/api/chat/usage` | Returns the user's current `AiUsageSnapshot` (enabled state, model, month key, EUR used, limit, remaining, percentage, request/token counts, and next UTC month reset timestamp). |
 
@@ -76,7 +91,7 @@ Step costs prefer AI Gateway `providerMetadata.gateway.cost` (then `marketCost`)
 - **`AssistantEmptyState` (`src/components/assistant/assistant-empty-state.tsx`)** — context-aware starter prompts tailored to the active year/month.
 - **`AssistantMessages` (`src/components/assistant/assistant-messages.tsx`)** — streams Markdown responses (`AssistantMarkdown`), collapsible read-tool source disclosures, `show_metrics` strips, and `WriteConfirmationCard`s.
 - **`AssistantComposer` (`src/components/assistant/assistant-composer.tsx`)** — auto-resizing textarea, stop/send controls, monthly limit banner, and live usage counter.
-- **System prompt (`src/lib/server/ai-system-prompt.ts`)** — injects locale, today's date, active view/year/month, known years, Gridly domain rules, internal route format, and write-confirmation instructions.
+- **System prompt (`src/lib/server/ai-system-prompt.ts`)** — injects scope rules, locale, today's date, active view/year/month, known years, Gridly domain rules, internal route format, and write-confirmation instructions.
 
 ## i18n
 
@@ -88,5 +103,5 @@ Apply `drizzle/0009_ai_monthly_usage.sql` (or `npx drizzle-kit push`) before dep
 
 ## Testing
 
-- Unit tests cover usage parsing/cost extraction (`src/lib/ai-usage.ts`), link sanitization/tool output parsing/affected-year extraction (`src/lib/ai-chat.ts`), and pure write-preview simulations (`src/lib/server/ai-write-preview.ts`).
+- Unit tests cover scope guard helpers (`src/lib/ai-scope.ts`), the system prompt's scope rules (`src/lib/server/ai-system-prompt.test.ts`), the route's guard ordering (`src/app/api/chat/route.test.ts`), usage parsing/cost extraction (`src/lib/ai-usage.ts`), link sanitization/tool output parsing/affected-year extraction (`src/lib/ai-chat.ts`), and pure write-preview simulations (`src/lib/server/ai-write-preview.ts`).
 - Source and UI tests cover keyboard shortcut registration (`src/components/settings/shortcuts-card.test.ts`), Help page coverage (`src/components/help/help-page-client.test.ts`), and design token rules (`tests/design-tokens-source.test.mjs`).

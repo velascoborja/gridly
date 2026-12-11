@@ -1,14 +1,19 @@
 import { gateway } from "@ai-sdk/gateway";
 import {
   convertToModelMessages,
+  createUIMessageStream,
+  createUIMessageStreamResponse,
   isStepCount,
   streamText,
   type UIMessage,
 } from "ai";
+import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import type { ChatScreenContext } from "@/lib/ai-chat";
 import { extractStepCostUsd } from "@/lib/ai-usage";
+import { shouldBlockScopeVerdict } from "@/lib/ai-scope";
 import { createGridlyChatMcpBridge } from "@/lib/server/ai-mcp-bridge";
+import { classifyAssistantScope, isAiScopeGuardEnabled } from "@/lib/server/ai-scope-guard";
 import { buildAssistantSystemPrompt } from "@/lib/server/ai-system-prompt";
 import {
   getAiChatMaxOutputTokens,
@@ -55,6 +60,25 @@ function hasOversizedUserMessage(messages: UIMessage[]): boolean {
     }
   }
   return false;
+}
+
+async function buildScopeRefusalResponse(locale: ChatScreenContext["locale"]): Promise<Response> {
+  const t = await getTranslations({ locale, namespace: "Assistant" });
+  const text = t("scopeRefusal");
+  const textId = "scope-refusal";
+
+  return createUIMessageStreamResponse({
+    headers: NO_STORE,
+    stream: createUIMessageStream({
+      execute({ writer }) {
+        writer.write({ type: "start" });
+        writer.write({ type: "text-start", id: textId });
+        writer.write({ type: "text-delta", id: textId, delta: text });
+        writer.write({ type: "text-end", id: textId });
+        writer.write({ type: "finish" });
+      },
+    }),
+  });
 }
 
 function isNewUserTurn(messages: UIMessage[]): boolean {
@@ -114,6 +138,30 @@ export async function POST(request: Request) {
     view: "overview",
     availableYears: [],
   };
+
+  // Scope guard: a cheap classifier screens every new user turn before the main
+  // model runs. Off-topic turns get a fixed localized refusal; classifier
+  // failures fail open and the system prompt's scope rules still apply.
+  if (newUserTurn && isAiScopeGuardEnabled()) {
+    let blocked = false;
+    try {
+      const scope = await classifyAssistantScope(uiMessages, request.signal);
+      blocked = shouldBlockScopeVerdict(scope.verdict);
+      await recordAiUsageStep(user.id, {
+        costUsd: scope.costUsd,
+        inputTokens: scope.inputTokens,
+        outputTokens: scope.outputTokens,
+        incrementRequests: blocked,
+      }).catch((usageError) => {
+        console.error("Failed to record AI scope guard usage:", usageError);
+      });
+    } catch {
+      return new Response(null, { status: 499, headers: NO_STORE });
+    }
+    if (blocked) {
+      return buildScopeRefusalResponse(context.locale);
+    }
+  }
 
   let bridge: Awaited<ReturnType<typeof createGridlyChatMcpBridge>> | null = null;
 
