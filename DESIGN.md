@@ -39,7 +39,7 @@ Use these through Tailwind classes (`bg-card`, `text-muted-foreground`, `border-
 | `surface-1` … `surface-3` | Translucent layered surfaces (used by `.surface-depth*`) |
 | `elevation-1` … `elevation-3` | Shadow levels (used by `.surface-depth*`, and as `shadow-raised` / `shadow-floating`) |
 | `warning` | Estimates and soft warnings (amber); never errors, which use `destructive` |
-| `month-past` / `month-future` (+ `-foreground`) | Temporal context of a month: month rail chips and the leading edge of past/forecast entry cards |
+| `month-past` / `month-future` (+ `-foreground`) | Temporal context of a month: month rail chips, and the tint and border of past/forecast cards and panels (forecasts use a dashed border) |
 | `hero-*` | The dark month hero only: `hero-foreground`, `hero-muted-foreground`, `hero-border`, `hero-control`, `hero-positive`, `hero-negative`, `hero-accent`, with `.surface-hero*` gradients and `shadow-hero*` |
 | `overlay` | Backdrop behind dialogs and sheets, always with an opacity modifier |
 | `decorative-ruby` / `decorative-magenta` | Marketing illustration only (see brand values below) |
@@ -164,6 +164,7 @@ Run this before calling any UI work done.
 - Uppercase, letter-spaced eyebrow labels above headings or values
 - Hex literals or raw Tailwind palette colors in components instead of tokens
 - Arbitrary one-off values (`rounded-[7px]`, `text-[13px]`, `shadow-[...]`) when a scale step or token exists
+- An accent stripe on one edge of a rounded card (`border-l-2` in a color) to signal state; tint the whole card or change its border instead
 - Card soup: wrapping every piece of content in its own bordered card, or cards inside cards
 - Uniform grids of icon + title + blurb tiles inside the app
 - More than one primary action per area, or a second accent color competing with purple

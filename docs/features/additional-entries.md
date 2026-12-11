@@ -75,7 +75,7 @@ The collection and item APIs enforce the same model as the UI: grouped entries m
 
 ### UI
 - **`AdditionalEntryGroupRow`** (`src/components/monthly/additional-entry-group-row.tsx`): self-contained collapsed/expanded group row. Owns its own UI state (collapsed, rename, add-entry form, per-entry edit/delete).
-- Additional-entry cards stay expanded and interactive in every month. Their temporal context controls presentation only: past months use a faint `month-past` tint and leading edge, the current month uses the standard card surface, and future months use a faint `month-future` tint and leading edge; non-current cards also show their localized status beside the title.
+- Additional-entry cards stay expanded and interactive in every month. Their temporal context controls presentation only: past months use a faint `month-past` tint and border, the current month uses the standard card surface, and future months use a dashed `month-future` border with a faint `month-future` tint (the same outlines as the fixed values panel); non-current cards also show their localized status beside the title.
 - Groups render above ungrouped entries in `AdditionalEntriesCard`.
 - Groups can be moved to another month from the group header. Desktop drag-and-drop and the compact month menu both persist through `PATCH /api/months/[monthId]/entry-groups/[groupId]` with a target `monthId`.
 - Creating a group updates the mounted month state immediately. It does not call `router.refresh()`; route restores after leaving and returning to the year workspace reuse the latest local year state (see [Workspace Restores](internationalization.md#workspace-restores)).

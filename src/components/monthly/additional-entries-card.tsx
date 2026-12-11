@@ -435,9 +435,9 @@ export function AdditionalEntriesCard({
       className={cn(
         "transition-[border-color,background-color,box-shadow] duration-300",
         temporalContext === "past"
-          ? "border-month-past/20 border-l-2 border-l-month-past/50 bg-month-past/[0.04]"
+          ? "border-month-past/20 bg-month-past/[0.04]"
           : temporalContext === "future"
-            ? "border-month-future/15 border-l-2 border-l-month-future/45 bg-month-future/[0.03]"
+            ? "border-dashed border-month-future/35 bg-month-future/[0.03]"
             : "border-border/70 bg-card/95"
       )}
     >
