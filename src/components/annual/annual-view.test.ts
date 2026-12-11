@@ -288,6 +288,25 @@ test("savings chart colors negative months red and highlights the current month 
   assert.match(enMessages, /"currentMonthLabel": "Current month"/);
 });
 
+test("savings chart overlays the monthly savings rate on a percent axis", () => {
+  const source = readFileSync(new URL("./savings-chart.tsx", import.meta.url), "utf8");
+  const esMessages = readFileSync(new URL("../../../messages/es.json", import.meta.url), "utf8");
+  const enMessages = readFileSync(new URL("../../../messages/en.json", import.meta.url), "utf8");
+
+  assert.match(source, /<ComposedChart/);
+  assert.match(source, /savingsRate: calculateSavingsRate\(m\.savings, m\.totalIncome\)/);
+  assert.match(source, /yAxisId="right"\s+orientation="right"/);
+  assert.match(source, /dataKey="savingsRate"/);
+  assert.match(source, /connectNulls=\{false\}/);
+  assert.match(source, /const axes = alignedZeroScales\(/);
+  assert.match(source, /domain=\{axes\.left\.domain\}/);
+  assert.match(source, /domain=\{axes\.right\.domain\}/);
+  assert.match(source, /formatSavingsRate\(Number\(v\), locale\)/);
+  assert.match(source, /name=\{t\("savingsRateLabel"\)\}/);
+  assert.match(esMessages, /"savingsRateLabel": "Tasa de ahorro"/);
+  assert.match(enMessages, /"savingsRateLabel": "Savings rate"/);
+});
+
 test("annual view reads expected entries from localStorage on mount", () => {
   const source = readFileSync(new URL("./annual-view.tsx", import.meta.url), "utf8");
 

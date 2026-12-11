@@ -189,9 +189,10 @@
       "balanceTitle": "Balance by month",
       "balanceDescription": "Expected close for each month.",
       "savingsTitle": "Monthly Savings",
-      "savingsDescription": "Net savings generated each month.",
+      "savingsDescription": "Net savings generated each month and savings rate over income.",
       "balanceLabel": "Balance",
       "savingsLabel": "Savings",
+      "savingsRateLabel": "Savings rate",
       "currentMonthLabel": "Current month"
     },
     "additionalAverages": {
