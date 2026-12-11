@@ -189,9 +189,10 @@
       "balanceTitle": "Saldo mes a mes",
       "balanceDescription": "Cierre previsto de cada mes.",
       "savingsTitle": "Ahorro mensual",
-      "savingsDescription": "Ahorro neto generado en cada mes.",
+      "savingsDescription": "Ahorro neto generado en cada mes y tasa de ahorro sobre los ingresos.",
       "balanceLabel": "Saldo",
       "savingsLabel": "Ahorro",
+      "savingsRateLabel": "Tasa de ahorro",
       "currentMonthLabel": "Mes actual"
     },
     "additionalAverages": {

@@ -75,6 +75,8 @@ The monthly savings chart plots each month's net savings as bars. Positive month
 
 Negative-month abbreviations on the X axis use the same red status color as their bars. This negative-state color takes priority over the primary-colored current-month label, while the small primary dot beneath the label continues to identify the current month.
 
+The chart also overlays each month's savings rate as a line on a secondary percent axis (right side), with a legend for both series. The rate is `savings / totalIncome` for that month, computed with the shared `calculateSavingsRate` helper, so income excludes personal surplus as elsewhere. Months with zero or negative income have no rate and leave a gap in the line instead of plotting 0%. The tooltip shows the savings amount in currency and the rate with one localized decimal place. Both Y axes come from `alignedZeroScales` in `src/lib/dual-axis-ticks.ts`: they share the same number of evenly spaced ticks and put zero at the same height, so a negative bar and a negative rate always sit below one common baseline. Euro ticks are shown in thousands with up to one localized decimal (for example `1,5k`).
+
 ## Personal Surplus Warnings and Adjustments
 
 A localized warning lists every month whose surplus is outside its personal budget. Personal fixed-expense drilldowns use net spending and retain negative legacy adjustments, including categories that cancel to zero across months. Bar widths stay within 0–100%. Months with negative totals or savings remain included in savings KPIs. Income totals and savings-rate denominators exclude personal surplus; cash savings are unchanged.
