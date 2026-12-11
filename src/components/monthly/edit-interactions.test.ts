@@ -817,8 +817,11 @@ test("additional entry cards expose distinct past, current, and forecast treatme
   assert.match(cardSource, /type TemporalContext = "past" \| "current" \| "future"/);
   assert.match(cardSource, /temporalContext\?: TemporalContext/);
   assert.match(cardSource, /temporalContext = "current"/);
-  assert.match(cardSource, /border-month-past\/20 border-l-2 border-l-month-past\/50 bg-month-past\/\[0\.04\]/);
-  assert.match(cardSource, /border-month-future\/15 border-l-2 border-l-month-future\/45 bg-month-future\/\[0\.03\]/);
+  // Same outlines as the fixed values panel: slate tint for past months, dashed indigo for forecasts.
+  assert.match(cardSource, /"border-month-past\/20 bg-month-past\/\[0\.04\]"/);
+  assert.match(cardSource, /"border-dashed border-month-future\/35 bg-month-future\/\[0\.03\]"/);
+  // No accent stripe on one edge of a rounded card.
+  assert.doesNotMatch(cardSource, /border-l-2|border-l-month/);
   assert.match(cardSource, /bg-month-past\/50/);
   assert.match(cardSource, /bg-month-future\/70/);
   assert.doesNotMatch(cardSource, /bg-gradient-to-br|shadow-\[/);
