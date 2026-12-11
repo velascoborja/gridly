@@ -130,7 +130,10 @@
     "addIncome": "Añadir ingreso",
     "createGroup": "Crear grupo de gastos",
     "toggleGroups": "Expandir / colapsar grupos",
-    "toggleFixed": "Mostrar / ocultar valores fijos"
+    "toggleFixed": "Mostrar / ocultar valores fijos",
+    "overlayTitle": "Atajos disponibles",
+    "overlayDescription": "Comandos activos en esta vista",
+    "overlayHint": "Suelta {mod} para cerrar o pulsa una tecla para ejecutar el atajo"
   },
   "Annual": {
     "title": "Resumen anual",
@@ -1139,7 +1142,7 @@
     "languageDetail": "Gridly está disponible en español e inglés. El cambio de idioma se aplica inmediatamente a toda la interfaz. Tu preferencia se guarda en tu cuenta.",
     "shortcutsTitle": "Atajos de teclado",
     "shortcutsSummary": "Referencia completa de todos los atajos disponibles, adaptada a macOS o Windows/Linux.",
-    "shortcutsDetail": "Dentro de un año, Cmd+K busca entradas y Cmd+Shift+K abre cualquier mes directamente. Cmd+1/2/3 cambia de vista y la vista mensual añade atajos para moverse entre meses y abrir formularios de entradas.",
+    "shortcutsDetail": "Mantén pulsado Cmd (o Ctrl en Windows/Linux) para ver en pantalla los comandos disponibles en la vista actual. Dentro de un año, Cmd+K busca entradas y Cmd+Shift+K abre cualquier mes directamente. Cmd+1/2/3 cambia de vista y la vista mensual añade atajos para moverse entre meses y abrir formularios de entradas.",
     "aiAssistantTitle": "Asistente IA",
     "aiAssistantSummary": "Pregunta por tus cifras o pide cambios con confirmación desde cualquier pantalla (Cmd+J).",
     "aiAssistantDetail": "Abre el asistente desde la barra superior o con Cmd+J para consultar ingresos, gastos, ahorro, etiquetas y evolución entre años. También puede añadir, editar o borrar movimientos y ajustar valores del mes o del año, mostrando siempre una tarjeta de confirmación con el efecto en tus saldos antes de guardar.",

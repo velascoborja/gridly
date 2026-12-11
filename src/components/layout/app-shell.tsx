@@ -1,15 +1,18 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { NavSelectors } from "./nav-selectors";
 import { UserMenu } from "@/components/auth/user-menu";
 import { BaseAppShell } from "./base-app-shell";
 import { MobileYearMenu } from "./mobile-year-menu";
+import { CommandShortcutsDialog } from "./command-shortcuts-dialog";
 import { Button } from "@/components/ui/button";
 import { useAssistant } from "@/components/assistant/assistant-provider";
+import { resolveCurrentMonthJump } from "@/lib/month-navigation";
 import type { ResolvedGridlyLink } from "@/lib/ai-chat";
+import type { ShortcutAvailabilityContext } from "@/lib/keyboard-shortcuts";
 import type { YearOption } from "@/lib/types";
 
 interface Props {
@@ -30,6 +33,9 @@ interface Props {
   onDataMutated?: (info: { years: number[]; tagCreated: boolean }) => void;
   onNavigateInYear?: (link: ResolvedGridlyLink) => boolean;
   onAssistantOpening?: () => void;
+  canStepPrevMonth?: boolean;
+  canStepNextMonth?: boolean;
+  hasExpenseGroups?: boolean;
   children: React.ReactNode;
 }
 
@@ -46,6 +52,9 @@ export function AppShell({
   onDataMutated,
   onNavigateInYear,
   onAssistantOpening,
+  canStepPrevMonth,
+  canStepNextMonth,
+  hasExpenseGroups,
   children,
 }: Props) {
   const t = useTranslations("Search");
@@ -53,6 +62,53 @@ export function AppShell({
   const availableYearsKey = years
     .map((entry) => (typeof entry === "number" ? entry : entry.year))
     .join(",");
+
+  const isHistoricalYearSelected = years.some(
+    (entry) => typeof entry !== "number" && entry.year === currentYear && entry.source === "historical"
+  );
+  const gridlyYearsKey = years
+    .filter((entry) => typeof entry === "number" || entry.source === "gridly")
+    .map((entry) => (typeof entry === "number" ? entry : entry.year))
+    .join(",");
+
+  const inYearContext = Boolean(onSearchOpen);
+  const shortcutContext = useMemo<ShortcutAvailabilityContext>(() => {
+    const gridlyYears = gridlyYearsKey
+      ? gridlyYearsKey.split(",").map((val) => Number.parseInt(val, 10)).filter(Number.isFinite)
+      : [];
+    const today = new Date();
+    const canJumpToCurrentMonth =
+      inYearContext &&
+      Boolean(
+        resolveCurrentMonthJump({
+          currentYear,
+          availableYears: gridlyYears,
+          calendarYear: today.getFullYear(),
+          calendarMonth: today.getMonth() + 1,
+        })
+      );
+
+    return {
+      view,
+      inYearContext,
+      assistantEnabled: Boolean(assistant?.enabled),
+      isHistoricalYearSelected,
+      canJumpToCurrentMonth,
+      canStepPrevMonth,
+      canStepNextMonth,
+      hasExpenseGroups,
+    };
+  }, [
+    view,
+    inYearContext,
+    assistant?.enabled,
+    isHistoricalYearSelected,
+    gridlyYearsKey,
+    currentYear,
+    canStepPrevMonth,
+    canStepNextMonth,
+    hasExpenseGroups,
+  ]);
 
   useEffect(() => {
     if (!assistant) return;
@@ -128,6 +184,10 @@ export function AppShell({
       }
     >
       {children}
+      <CommandShortcutsDialog
+        context={shortcutContext}
+        suppressed={assistant?.open ?? false}
+      />
     </BaseAppShell>
   );
 }

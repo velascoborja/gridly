@@ -406,6 +406,28 @@ export function YearPageClient({
     [currentYearData.config.year, routePrefix]
   );
 
+  const availableMonths = currentYearData.months.map((m) => m.month);
+  const canStepPrevMonth = Boolean(
+    resolveMonthStep({
+      currentYear: currentYearData.config.year,
+      currentMonth: selectedMonth,
+      availableMonths,
+      availableYears: years,
+      direction: "previous",
+    })
+  );
+  const canStepNextMonth = Boolean(
+    resolveMonthStep({
+      currentYear: currentYearData.config.year,
+      currentMonth: selectedMonth,
+      availableMonths,
+      availableYears: years,
+      direction: "next",
+    })
+  );
+  const selectedMonthData = currentYearData.months.find((m) => m.month === selectedMonth);
+  const hasExpenseGroups = (selectedMonthData?.additionalExpenseGroups.length ?? 0) > 0;
+
   return (
     <AppShell
       currentYear={currentYearData.config.year}
@@ -425,6 +447,9 @@ export function YearPageClient({
       onDataMutated={handleAssistantDataMutated}
       onNavigateInYear={handleAssistantNavigateInYear}
       onAssistantOpening={handleAssistantOpening}
+      canStepPrevMonth={canStepPrevMonth}
+      canStepNextMonth={canStepNextMonth}
+      hasExpenseGroups={hasExpenseGroups}
     >
       {selectedView === "settings" ? (
         <div className="mx-auto max-w-4xl py-6">
