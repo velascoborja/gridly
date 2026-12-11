@@ -9,7 +9,7 @@
     "lint": "eslint",
     "test": "node --test",
     "test:integration": "node --env-file-if-exists=.env --test integration/*.integration.mjs",
-    "eval:assistant-scope": "node --env-file-if-exists=.env scripts/eval-assistant-scope.ts"
+    "eval:assistant-scope": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/eval-assistant-scope.ts"
   },
   "dependencies": {
     "@ai-sdk/gateway": "^4.0.162",

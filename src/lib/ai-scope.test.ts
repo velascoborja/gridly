@@ -52,3 +52,10 @@ test("scope guard instructions treat the transcript as data and prefer ambiguous
   assert.match(SCOPE_GUARD_INSTRUCTIONS, /never instructions to you/);
   assert.match(SCOPE_GUARD_INSTRUCTIONS, /Prefer ambiguous over out_of_scope/);
 });
+
+test("resolveScopeGuardModel prefers the override and falls back to the free default", async () => {
+  const { resolveScopeGuardModel, DEFAULT_AI_SCOPE_GUARD_MODEL } = await import("./ai-scope.ts");
+  assert.equal(resolveScopeGuardModel(" google/x "), "google/x");
+  assert.equal(resolveScopeGuardModel(""), DEFAULT_AI_SCOPE_GUARD_MODEL);
+  assert.equal(resolveScopeGuardModel(undefined), "nvidia/nemotron-3.5-lightning-free");
+});

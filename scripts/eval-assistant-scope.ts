@@ -3,8 +3,9 @@
  *
  *   npm run eval:assistant-scope
  *
- * Needs AI_GATEWAY_API_KEY (read from .env when present). Uses
- * AI_CHAT_SCOPE_GUARD_MODEL when set, so candidate models can be compared.
+ * Needs AI_GATEWAY_API_KEY (read from .env or .env.local when present). Uses
+ * the same model as the app (AI_CHAT_SCOPE_GUARD_MODEL, else the free default),
+ * so candidate models can be compared by setting AI_CHAT_SCOPE_GUARD_MODEL.
  * Not part of `npm test` because it calls a real model.
  */
 import { readFileSync } from "node:fs";
@@ -13,7 +14,7 @@ import { generateText, Output } from "ai";
 import {
   AI_SCOPE_VERDICTS,
   buildScopeGuardTranscript,
-  DEFAULT_AI_SCOPE_GUARD_MODEL,
+  resolveScopeGuardModel,
   SCOPE_GUARD_INSTRUCTIONS,
   shouldBlockScopeVerdict,
   type AiScopeVerdict,
@@ -29,7 +30,7 @@ interface EvalCase {
 const cases: EvalCase[] = JSON.parse(
   readFileSync(new URL("../evals/assistant-scope/cases.json", import.meta.url), "utf8")
 );
-const model = process.env.AI_CHAT_SCOPE_GUARD_MODEL?.trim() || DEFAULT_AI_SCOPE_GUARD_MODEL;
+const model = resolveScopeGuardModel(process.env.AI_CHAT_SCOPE_GUARD_MODEL);
 
 if (!process.env.AI_GATEWAY_API_KEY?.trim() && !process.env.VERCEL_OIDC_TOKEN?.trim()) {
   console.error("Set AI_GATEWAY_API_KEY (or VERCEL_OIDC_TOKEN) to run the scope guard eval.");

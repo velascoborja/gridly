@@ -4,8 +4,8 @@ import {
   AI_SCOPE_GUARD_TIMEOUT_MS,
   AI_SCOPE_VERDICTS,
   buildScopeGuardTranscript,
-  DEFAULT_AI_SCOPE_GUARD_MODEL,
   parseScopeGuardEnabled,
+  resolveScopeGuardModel,
   SCOPE_GUARD_INSTRUCTIONS,
   type AiScopeVerdict,
   type ScopeGuardMessageLike,
@@ -17,7 +17,7 @@ export function isAiScopeGuardEnabled(): boolean {
 }
 
 export function getAiScopeGuardModel(): string {
-  return process.env.AI_CHAT_SCOPE_GUARD_MODEL?.trim() || DEFAULT_AI_SCOPE_GUARD_MODEL;
+  return resolveScopeGuardModel(process.env.AI_CHAT_SCOPE_GUARD_MODEL);
 }
 
 export interface AiScopeClassification {

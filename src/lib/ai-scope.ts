@@ -4,7 +4,9 @@
  * questions unrelated to Gridly or the user's finances in it.
  */
 
-export const DEFAULT_AI_SCOPE_GUARD_MODEL = "google/gemini-3.5-flash-lite";
+/** Free-tier Gateway model, so the guard adds no cost on any Gateway plan. */
+export const DEFAULT_AI_SCOPE_GUARD_MODEL = "nvidia/nemotron-3.5-lightning-free";
+
 export const AI_SCOPE_GUARD_TIMEOUT_MS = 6000;
 
 export const AI_SCOPE_VERDICTS = ["in_scope", "out_of_scope", "ambiguous"] as const;
@@ -17,6 +19,11 @@ export function parseScopeGuardEnabled(raw: string | undefined): boolean {
   const value = raw?.trim().toLowerCase();
   if (!value) return true;
   return !DISABLED_VALUES.has(value);
+}
+
+/** The guard uses `AI_CHAT_SCOPE_GUARD_MODEL` when set, otherwise the free default. */
+export function resolveScopeGuardModel(guardModelEnv: string | undefined): string {
+  return guardModelEnv?.trim() || DEFAULT_AI_SCOPE_GUARD_MODEL;
 }
 
 /** Only a confident `out_of_scope` verdict blocks a turn; ambiguity passes through. */
