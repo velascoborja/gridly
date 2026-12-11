@@ -944,7 +944,7 @@ export function MonthOverview({
     </>
   );
   const fixedValueCards = (
-    <FixedPlanPanel>
+    <FixedPlanPanel temporalContext={temporalContext}>
       <FixedExpensesCard
         tags={tags}
         onCreateTag={handleCreateTag}
@@ -954,6 +954,8 @@ export function MonthOverview({
         onRecurringEntriesChange={handleRecurringExpensesChange}
         onRecurringSeriesTagChange={handleRecurringSeriesTagChange}
         annualDefaults={config}
+        recurringTemplates={yearRecurringExpenses}
+        temporalContext={temporalContext}
         readOnly={readOnly}
         highlightId={highlightId}
       />

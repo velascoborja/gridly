@@ -9,7 +9,7 @@ test('monthly surplus stays editable in place with a note and net spending besid
   const fixed = source('monthly/fixed-expenses-card.tsx');
   assert.match(income, /onUpdate\("personalRemaining", v\)/);
   assert.match(income, /t\("personalRemainingHint"\)/);
-  assert.match(fixed, /t\("personalNet", \{ amount: formatCurrency\(month.personalExpense - month.personalRemaining, locale\)/);
+  assert.match(fixed, /t\("personalNet", \{ amount: formatCurrency\(plan.personalNet, locale\)/);
   assert.match(fixed, /onUpdate\("personalExpense", v, \{ personalExpenseManualOverride: false \}\)/);
 });
 

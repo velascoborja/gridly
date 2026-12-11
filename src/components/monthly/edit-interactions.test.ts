@@ -812,7 +812,8 @@ test("additional entry cards expose distinct past, current, and forecast treatme
   const enMessages = readFileSync(new URL("../../../messages/en.json", import.meta.url), "utf8");
 
   assert.match(overviewSource, /const temporalContext = isPastMonth \? "past" : isFutureMonth \? "future" : "current"/);
-  assert.equal((overviewSource.match(/temporalContext=\{temporalContext\}/g) ?? []).length, 2);
+  // Both additional entry cards, the fixed plan panel and the fixed expenses card.
+  assert.equal((overviewSource.match(/temporalContext=\{temporalContext\}/g) ?? []).length, 4);
   assert.match(cardSource, /type TemporalContext = "past" \| "current" \| "future"/);
   assert.match(cardSource, /temporalContext\?: TemporalContext/);
   assert.match(cardSource, /temporalContext = "current"/);
@@ -959,11 +960,18 @@ test("fixed values render as a single monthly plan panel distinct from variable 
   const expensesSource = readFileSync(new URL("./fixed-expenses-card.tsx", import.meta.url), "utf8");
   const inlineSource = readFileSync(new URL("./inline-edit-field.tsx", import.meta.url), "utf8");
 
-  assert.match(overviewSource, /<FixedPlanPanel>\s*<FixedExpensesCard[\s\S]*<IncomeCard[\s\S]*<\/FixedPlanPanel>/);
+  assert.match(overviewSource, /<FixedPlanPanel temporalContext=\{temporalContext\}>\s*<FixedExpensesCard[\s\S]*<IncomeCard[\s\S]*<\/FixedPlanPanel>/);
   assert.match(panelSource, /md:divide-x/);
   assert.doesNotMatch(panelSource, /<header|<footer/);
   assert.doesNotMatch(panelSource, /shadow-/);
   assert.match(panelSource, /bg-linear-to-br from-primary\/10 via-primary\/5 to-primary\/\[0\.02\]/);
+  // Past months read as settled (slate tint), forecast months as estimates (dashed indigo edge).
+  assert.match(panelSource, /border-month-past\/20 bg-month-past\/\[0\.04\]/);
+  assert.match(panelSource, /border-dashed border-month-future\/35 bg-month-future\/\[0\.03\]/);
+  assert.match(expensesSource, /buildFixedExpensePlan\(month, annualDefaults, recurringTemplates\)/);
+  assert.match(expensesSource, /t\("titlePast"\)/);
+  assert.match(expensesSource, /t\("titleFuture"\)/);
+  assert.match(overviewSource, /recurringTemplates=\{yearRecurringExpenses\}/);
   assert.doesNotMatch(incomeSource, /@\/components\/ui\/card/);
   assert.doesNotMatch(expensesSource, /@\/components\/ui\/card/);
   assert.match(expensesSource, /icon=\{<House \/>\}/);
