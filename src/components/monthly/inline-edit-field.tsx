@@ -23,6 +23,9 @@ interface InlineEditFieldProps {
   showReset?: boolean;
   resetLabel?: string;
   onReset?: (resetValue: number) => Promise<void>;
+  /** Extra context shown before the value, such as the planned amount or an adjustment badge. */
+  valueAddon?: React.ReactNode;
+  valueClassName?: string;
 }
 
 const defaultFormatEditValue = (value: number) => String(value);
@@ -44,6 +47,8 @@ export function InlineEditField({
   showReset,
   resetLabel,
   onReset,
+  valueAddon,
+  valueClassName,
 }: InlineEditFieldProps) {
   const locale = useLocale();
   const tCommon = useTranslations("Common");
@@ -243,10 +248,11 @@ export function InlineEditField({
               <span className="sr-only">{resetActionLabel}</span>
             </Button>
           ) : null}
+          {valueAddon}
           <button
             className={cn(
               "shrink-0 rounded-md px-2 py-1 text-sm font-medium finance-number transition-colors hover:bg-background hover:text-primary disabled:cursor-default disabled:opacity-50",
-              error ? "text-destructive" : "text-foreground",
+              error ? "text-destructive" : valueClassName ?? "text-foreground",
               readOnly && "cursor-default hover:bg-transparent hover:text-foreground"
             )}
             onClick={startEditing}

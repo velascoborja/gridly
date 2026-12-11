@@ -574,7 +574,18 @@
       "personalExpense": "Personal budget",
       "investment": "Investment",
       "recurringExpensesTitle": "Recurring expenses",
-      "personalNet": "Net personal spending: {amount}"
+      "personalNet": "Net personal spending: {amount}",
+      "titlePast": "Fixed expenses · actual",
+      "titleFuture": "Fixed expenses · forecast",
+      "planTotal": "Plan {amount}",
+      "planAmount": "plan {amount}",
+      "planDeltaAria": "Difference from plan: {amount}",
+      "adjusted": "Adjusted",
+      "adjustedAria": "Adjusted by hand from the annual plan ({amount})",
+      "adjustmentCount": "{count, plural, =0 {Follows the annual plan} one {# adjustment to the plan} other {# adjustments to the plan}}",
+      "personalSpentOf": "Spent {spent} of {budget}",
+      "personalLeftOver": "{amount} left over",
+      "personalOverspent": "{amount} over budget"
     },
     "additionalEntries": {
       "titleIncome": "Additional income",

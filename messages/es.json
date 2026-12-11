@@ -574,7 +574,18 @@
       "personalExpense": "Presupuesto personal",
       "investment": "Inversión",
       "recurringExpensesTitle": "Gastos recurrentes",
-      "personalNet": "Gasto personal neto: {amount}"
+      "personalNet": "Gasto personal neto: {amount}",
+      "titlePast": "Gastos fijos · real",
+      "titleFuture": "Gastos fijos · previstos",
+      "planTotal": "Plan {amount}",
+      "planAmount": "plan {amount}",
+      "planDeltaAria": "Diferencia con el plan: {amount}",
+      "adjusted": "Ajustado",
+      "adjustedAria": "Ajustado a mano respecto al plan anual ({amount})",
+      "adjustmentCount": "{count, plural, =0 {Según el plan anual} one {# ajuste sobre el plan} other {# ajustes sobre el plan}}",
+      "personalSpentOf": "Gastado {spent} de {budget}",
+      "personalLeftOver": "Sobraron {amount}",
+      "personalOverspent": "Te pasaste {amount}"
     },
     "additionalEntries": {
       "titleIncome": "Ingresos adicionales",

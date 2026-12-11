@@ -17,6 +17,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { EntryFormRow } from "./entry-form-row";
 import { TagPicker } from "./tag-picker";
+import { FixedPlanAddon, fixedPlanValueClassName } from "./fixed-plan-addon";
+import type { FixedPlanLine, MonthTemporalContext } from "@/lib/fixed-expense-plan";
 import { sortRecurringExpensesAsc } from "@/lib/recurring-expenses";
 import { cn, formatCurrency } from "@/lib/utils";
 import { TAG_COLORS } from "@/lib/tags";
@@ -31,11 +33,13 @@ interface Props {
   entries: RecurringExpense[];
   onEntriesChange: (entries: RecurringExpense[]) => void;
   onSeriesTagChange?: (yearRecurringExpenseId: number, tagId: number | null, tag: Tag | null) => void;
+  planLines?: Map<number, FixedPlanLine>;
+  temporalContext?: MonthTemporalContext;
   readOnly?: boolean;
   highlightId?: string | null;
 }
 
-export function RecurringExpensesList({ tags, onCreateTag: handleCreateTag, monthId, entries, onEntriesChange, onSeriesTagChange, readOnly = false, highlightId = null }: Props) {
+export function RecurringExpensesList({ tags, onCreateTag: handleCreateTag, monthId, entries, onEntriesChange, onSeriesTagChange, planLines, temporalContext = "current", readOnly = false, highlightId = null }: Props) {
   const t = useTranslations("RecurringExpenses.monthly");
   const common = useTranslations("Common");
   const locale = useLocale();
@@ -178,9 +182,13 @@ export function RecurringExpensesList({ tags, onCreateTag: handleCreateTag, mont
                   {entry.label}
                 </button>
                 <div className="flex shrink-0 items-center gap-1.5">
+                  <FixedPlanAddon line={planLines?.get(entry.id)} temporalContext={temporalContext} />
                   {!readOnly ? (
                     <button
-                      className="whitespace-nowrap text-sm font-medium finance-number transition-colors hover:text-primary focus-visible:text-primary disabled:pointer-events-none"
+                      className={cn(
+                        "whitespace-nowrap text-sm font-medium finance-number transition-colors hover:text-primary focus-visible:text-primary disabled:pointer-events-none",
+                        fixedPlanValueClassName(planLines?.get(entry.id), temporalContext)
+                      )}
                       onClick={() => openEditForm(entry, "amount")}
                       type="button"
                       disabled={deletingId === entry.id}
@@ -188,7 +196,12 @@ export function RecurringExpensesList({ tags, onCreateTag: handleCreateTag, mont
                       {formatCurrency(entry.amount, locale)}
                     </button>
                   ) : (
-                    <span className="whitespace-nowrap text-sm font-medium finance-number">
+                    <span
+                      className={cn(
+                        "whitespace-nowrap text-sm font-medium finance-number",
+                        fixedPlanValueClassName(planLines?.get(entry.id), temporalContext)
+                      )}
+                    >
                       {formatCurrency(entry.amount, locale)}
                     </span>
                   )}
