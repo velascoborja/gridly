@@ -3,10 +3,10 @@
 import { isPersonalRemainingValid, PERSONAL_REMAINING_OUT_OF_RANGE } from "@/lib/personal-remaining";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowLeft, ArrowRight, Calculator, ChartColumnBig, ChevronLeft, ChevronRight, Download, Eye, EyeOff } from "lucide-react";
+import { ArrowLeft, ArrowRight, Calculator, ChartColumnBig, ChevronLeft, ChevronRight, Download, Eye, EyeOff, LoaderCircle, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/routing";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { AdditionalEntriesCard } from "./additional-entries-card";
@@ -21,6 +21,13 @@ import { cn, formatCurrency, formatMonthName } from "@/lib/utils";
 import { computeMonthChain } from "@/lib/calculations";
 import { createReconciliationDraft, type ReconciliationApplyPayload, type ReconciliationDraft } from "@/lib/month-reconciliation";
 import { getSwipeAxis, getSwipeDragOffset, getSwipeReleaseDirection, type HorizontalSwipeDirection, type SwipeAxis } from "@/lib/mobile-swipe";
+import {
+  formatMonthStepShortcut,
+  type AdjacentYearTarget,
+  type MonthStepDirection,
+  type PendingYearStep,
+  type YearStepTrigger,
+} from "@/lib/month-navigation";
 import type { MonthData, YearData, AdditionalEntry, AdditionalEntryGroup, RecurringExpense, Tag, YearRecurringExpense } from "@/lib/types";
 
 interface Props {
@@ -31,6 +38,13 @@ interface Props {
   currentMonthPathPrefix?: string;
   onMonthSelect?: (month: number) => void;
   onYearDataChange?: (yearData: YearData) => void;
+  previousYearTarget?: AdjacentYearTarget | null;
+  nextYearTarget?: AdjacentYearTarget | null;
+  pendingYearStep?: PendingYearStep | null;
+  navigatingYearTarget?: AdjacentYearTarget | null;
+  onYearBoundaryStep?: (direction: MonthStepDirection, trigger: YearStepTrigger) => void;
+  onConfirmYearStep?: () => void;
+  onCancelYearStep?: () => void;
   highlightId?: string | null;
   toggleFixedEditorsRef?: { current: (() => void) | null };
   openAddExpenseFormRef?: { current: (() => void) | null };
@@ -122,6 +136,14 @@ function subscribeToMobileQuery(onChange: () => void) {
   return () => query.removeEventListener("change", onChange);
 }
 
+function subscribeToPlatform() {
+  return () => {};
+}
+
+function getIsMacPlatform() {
+  return navigator.userAgent.includes("Mac");
+}
+
 /** Fixed values open in a bottom sheet on phones so they never blend into the additional-entry cards below. */
 function useUsesFixedValuesSheet() {
   return useSyncExternalStore(
@@ -139,6 +161,13 @@ export function MonthOverview({
   currentMonthPathPrefix,
   onMonthSelect,
   onYearDataChange,
+  previousYearTarget = null,
+  nextYearTarget = null,
+  pendingYearStep = null,
+  navigatingYearTarget = null,
+  onYearBoundaryStep,
+  onConfirmYearStep,
+  onCancelYearStep,
   highlightId = null,
   toggleFixedEditorsRef,
   openAddExpenseFormRef,
@@ -191,6 +220,7 @@ export function MonthOverview({
   // Reconciliation drafts are one-off: kept per month while the page is mounted, never persisted.
   const [reconciliationDrafts, setReconciliationDrafts] = useState<Record<number, ReconciliationDraft>>({});
   const usesFixedValuesSheet = useUsesFixedValuesSheet();
+  const isMac = useSyncExternalStore(subscribeToPlatform, getIsMacPlatform, () => true);
   const fixedValuesExpanded = usesFixedValuesSheet ? fixedSheetOpen : showFixedEditors;
   const [draggedEntry, setDraggedEntry] = useState<DraggedAdditionalEntry | null>(null);
   const [draggedGroup, setDraggedGroup] = useState<DraggedAdditionalGroup | null>(null);
@@ -319,6 +349,20 @@ export function MonthOverview({
   const activeIndex = month ? sortedMonths.findIndex((item) => item.id === month.id) : -1;
   const previousMonth = activeIndex > 0 ? sortedMonths[activeIndex - 1] : null;
   const nextMonth = activeIndex >= 0 && activeIndex < sortedMonths.length - 1 ? sortedMonths[activeIndex + 1] : null;
+  const canStepPreviousYear = !previousMonth && Boolean(previousYearTarget && onYearBoundaryStep);
+  const canStepNextYear = !nextMonth && Boolean(nextYearTarget && onYearBoundaryStep);
+  const isPreviousYearArmed = canStepPreviousYear && pendingYearStep?.direction === "previous";
+  const isNextYearArmed = canStepNextYear && pendingYearStep?.direction === "next";
+  const isPreviousYearNavigating = canStepPreviousYear && navigatingYearTarget?.direction === "previous";
+  const isNextYearNavigating = canStepNextYear && navigatingYearTarget?.direction === "next";
+  const isYearNavigating = Boolean(navigatingYearTarget);
+  const bannerCandidate = navigatingYearTarget ?? pendingYearStep;
+  const activeYearStepBanner =
+    bannerCandidate &&
+    ((bannerCandidate.direction === "previous" && canStepPreviousYear) ||
+      (bannerCandidate.direction === "next" && canStepNextYear))
+      ? bannerCandidate
+      : null;
   const yearEndMonth = sortedMonths.find((item) => item.month === 12);
   const shouldShowYearEndBalance = Boolean(yearEndMonth && month?.month !== 12);
   const monthBasePath = monthPathPrefix ?? `/${config.year}`;
@@ -476,6 +520,7 @@ export function MonthOverview({
 
   const handleSwipePointerDown = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     if (!onMonthSelect || event.pointerType === "mouse") return;
+    if (isYearNavigating) return;
     if (!window.matchMedia("(max-width: 767px)").matches) return;
     if (event.target instanceof Element && event.target.closest(interactiveSwipeIgnoreSelector)) return;
     // Ignore new touches while the current month is still leaving.
@@ -494,7 +539,7 @@ export function MonthOverview({
       velocityX: 0,
       reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     };
-  }, [onMonthSelect, resetSwipeContent, stopSwipeAnimation]);
+  }, [isYearNavigating, onMonthSelect, resetSwipeContent, stopSwipeAnimation]);
 
   const handleSwipePointerMove = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     const gesture = swipeGestureRef.current;
@@ -525,12 +570,12 @@ export function MonthOverview({
     const content = swipeContentRef.current;
     if (!content) return;
     gesture.offset = getSwipeDragOffset(deltaX, {
-      canGoPrevious: Boolean(previousMonth),
-      canGoNext: Boolean(nextMonth),
+      canGoPrevious: Boolean(previousMonth) || isPreviousYearArmed,
+      canGoNext: Boolean(nextMonth) || isNextYearArmed,
     });
     content.style.willChange = "transform";
     content.style.transform = swipeTranslate(gesture.offset);
-  }, [nextMonth, previousMonth]);
+  }, [isNextYearArmed, isPreviousYearArmed, nextMonth, previousMonth]);
 
   const handleSwipePointerUp = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     const gesture = swipeGestureRef.current;
@@ -553,8 +598,20 @@ export function MonthOverview({
       return;
     }
 
+    if (direction === "next" && canStepNextYear && onYearBoundaryStep) {
+      onYearBoundaryStep("next", "swipe");
+      settleSwipeContent(gesture.offset);
+      return;
+    }
+
+    if (direction === "previous" && canStepPreviousYear && onYearBoundaryStep) {
+      onYearBoundaryStep("previous", "swipe");
+      settleSwipeContent(gesture.offset);
+      return;
+    }
+
     settleSwipeContent(gesture.offset);
-  }, [commitSwipe, nextMonth, previousMonth, settleSwipeContent]);
+  }, [canStepNextYear, canStepPreviousYear, commitSwipe, nextMonth, onYearBoundaryStep, previousMonth, settleSwipeContent]);
 
   const handleSwipePointerCancel = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     const gesture = swipeGestureRef.current;
@@ -969,10 +1026,43 @@ export function MonthOverview({
       />
     </FixedPlanPanel>
   );
+  const yearStepBannerMessage = activeYearStepBanner
+    ? (() => {
+        const targetMonthName = formatMonthName(activeYearStepBanner.month, locale);
+        if (navigatingYearTarget) {
+          return tOverview("yearStepOpening", {
+            month: targetMonthName,
+            year: activeYearStepBanner.year,
+          });
+        }
+        if (pendingYearStep?.trigger === "keyboard") {
+          return tOverview("yearStepConfirmKeyboard", {
+            shortcut: formatMonthStepShortcut(pendingYearStep.direction, isMac),
+            month: targetMonthName,
+            year: pendingYearStep.year,
+          });
+        }
+        if (pendingYearStep?.trigger === "swipe") {
+          return tOverview("yearStepConfirmSwipe", {
+            month: targetMonthName,
+            year: pendingYearStep.year,
+          });
+        }
+        return tOverview("yearStepConfirmButton", {
+          month: targetMonthName,
+          year: activeYearStepBanner.year,
+        });
+      })()
+    : null;
   return (
 <div>
       <div className="mb-6 overflow-hidden rounded-lg border border-border/70 bg-background/90 shadow-sm">
-        <div className="flex items-center gap-2 border-b border-border/70 px-3 py-3 sm:px-4">
+        <div
+          className={cn(
+            "flex items-center gap-2 px-3 py-3 sm:px-4",
+            activeYearStepBanner && "border-b border-border/70",
+          )}
+        >
           {previousMonth ? (
             <Link
               href={`${monthBasePath}/${previousMonth.month}`}
@@ -987,6 +1077,33 @@ export function MonthOverview({
             >
               <ChevronLeft className="size-4" />
             </Link>
+          ) : canStepPreviousYear && previousYearTarget && onYearBoundaryStep ? (
+            <button
+              type="button"
+              disabled={isYearNavigating}
+              aria-pressed={isPreviousYearArmed}
+              onClick={() => onYearBoundaryStep("previous", "button")}
+              aria-label={tOverview(isPreviousYearArmed ? "confirmYearMonth" : "previousYearMonth", {
+                month: formatMonthName(previousYearTarget.month, locale),
+                year: previousYearTarget.year,
+              })}
+              title={tOverview(isPreviousYearArmed ? "confirmYearMonth" : "previousYearMonth", {
+                month: formatMonthName(previousYearTarget.month, locale),
+                year: previousYearTarget.year,
+              })}
+              className={cn(
+                buttonVariants({ variant: isPreviousYearArmed ? "default" : "outline", size: "icon-sm" }),
+                isPreviousYearArmed
+                  ? "shrink-0 rounded-md shadow-sm"
+                  : "shrink-0 rounded-md border-border/70 bg-background/90 text-foreground shadow-sm hover:border-primary/35 hover:bg-primary/[0.05] hover:text-primary"
+              )}
+            >
+              {isPreviousYearNavigating ? (
+                <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+              ) : (
+                <ChevronLeft className="size-4" />
+              )}
+            </button>
           ) : (
             <span
               aria-hidden="true"
@@ -1077,6 +1194,33 @@ export function MonthOverview({
             >
               <ChevronRight className="size-4" />
             </Link>
+          ) : canStepNextYear && nextYearTarget && onYearBoundaryStep ? (
+            <button
+              type="button"
+              disabled={isYearNavigating}
+              aria-pressed={isNextYearArmed}
+              onClick={() => onYearBoundaryStep("next", "button")}
+              aria-label={tOverview(isNextYearArmed ? "confirmYearMonth" : "nextYearMonth", {
+                month: formatMonthName(nextYearTarget.month, locale),
+                year: nextYearTarget.year,
+              })}
+              title={tOverview(isNextYearArmed ? "confirmYearMonth" : "nextYearMonth", {
+                month: formatMonthName(nextYearTarget.month, locale),
+                year: nextYearTarget.year,
+              })}
+              className={cn(
+                buttonVariants({ variant: isNextYearArmed ? "default" : "outline", size: "icon-sm" }),
+                isNextYearArmed
+                  ? "shrink-0 rounded-md shadow-sm"
+                  : "shrink-0 rounded-md border-border/70 bg-background/90 text-foreground shadow-sm hover:border-primary/35 hover:bg-primary/[0.05] hover:text-primary"
+              )}
+            >
+              {isNextYearNavigating ? (
+                <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+              ) : (
+                <ChevronRight className="size-4" />
+              )}
+            </button>
           ) : (
             <span
               aria-hidden="true"
@@ -1086,6 +1230,49 @@ export function MonthOverview({
             </span>
           )}
         </div>
+        {activeYearStepBanner && yearStepBannerMessage ? (
+          <div
+            role="status"
+            aria-live="polite"
+            aria-busy={isYearNavigating}
+            className="flex items-center justify-between gap-2 bg-primary/[0.06] px-3 py-2 text-xs text-foreground animate-in fade-in-0 slide-in-from-top-1 duration-150 motion-reduce:animate-none sm:px-4"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              {isYearNavigating ? (
+                <LoaderCircle className="size-3.5 shrink-0 animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" />
+              ) : activeYearStepBanner.direction === "previous" ? (
+                <ArrowLeft className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+              ) : (
+                <ArrowRight className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+              )}
+              <span className="min-w-0 font-medium leading-snug text-foreground">
+                {yearStepBannerMessage}
+              </span>
+            </div>
+            {!isYearNavigating && pendingYearStep ? (
+              <div className="flex shrink-0 items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="xs"
+                  onClick={onConfirmYearStep}
+                  className="rounded-md"
+                >
+                  {tOverview("yearStepConfirmAction", { year: pendingYearStep.year })}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={onCancelYearStep}
+                  aria-label={tOverview("yearStepCancelAria")}
+                  className="rounded-md text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-3.5" aria-hidden="true" />
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {/* Clip the sliding month at the screen edges on phones instead of widening the page. */}

@@ -1,6 +1,7 @@
 "use client";
 
 import { YearRolloverDialog, type YearRolloverContext } from "./year-rollover-dialog";
+import { useCrossYearNavigation } from "./use-cross-year-navigation";
 import dynamic from "next/dynamic";
 import { useLocale } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -24,6 +25,7 @@ import {
   buildSettingsHref,
 } from "@/lib/year-routes";
 import { getUserExpectedEntriesNamespace } from "@/lib/expected-entries-storage";
+import { resolveCurrentMonthJump, resolveMonthStep } from "@/lib/month-navigation";
 
 const AnnualView = dynamic(
   () => import("@/components/annual/annual-view").then((module) => module.AnnualView),
@@ -125,6 +127,21 @@ export function YearPageClient({
   const openAddIncomeFormRef = useRef<(() => void) | null>(null);
   const openAddGroupFormRef = useRef<(() => void) | null>(null);
   const toggleAllGroupsRef = useRef<(() => void) | null>(null);
+  const {
+    previousYearTarget,
+    nextYearTarget,
+    pendingYearStep,
+    navigatingYearTarget,
+    triggerYearBoundaryStep,
+    confirmPendingYearStep,
+    clearPendingYearStep,
+    navigateToYearMonth,
+  } = useCrossYearNavigation({
+    currentYear: currentYearData.config.year,
+    selectedMonth,
+    selectedView,
+    years,
+  });
 
   useEffect(() => {
     setCurrentYearData(getLatestLocalYearData(yearData));
@@ -212,6 +229,7 @@ export function YearPageClient({
 
       if (e.key.toLowerCase() === "k") {
         e.preventDefault();
+        clearPendingYearStep();
         assistant?.closeAssistant();
         if (e.shiftKey) {
           setSearchOpen(false);
@@ -225,27 +243,41 @@ export function YearPageClient({
 
       if (!e.shiftKey && e.key.toLowerCase() === "b") {
         const today = new Date();
-        if (currentYearData.config.year === today.getFullYear()) {
-          e.preventDefault();
-          handleMonthSelect(today.getMonth() + 1);
+        const target = resolveCurrentMonthJump({
+          currentYear: currentYearData.config.year,
+          availableYears: years,
+          calendarYear: today.getFullYear(),
+          calendarMonth: today.getMonth() + 1,
+        });
+        if (!target) return;
+        e.preventDefault();
+        if (target.kind === "month") {
+          handleMonthSelect(target.month);
+        } else {
+          navigateToYearMonth(target.year, target.month);
         }
         return;
       }
 
       if (selectedView !== "overview") return;
 
-      if (e.shiftKey && e.key === "ArrowLeft") {
+      if (e.shiftKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
         e.preventDefault();
-        const months = currentYearData.months.map((m) => m.month).sort((a, b) => a - b);
-        const idx = months.indexOf(selectedMonth);
-        if (idx > 0) handleMonthSelect(months[idx - 1]);
-        return;
-      }
-      if (e.shiftKey && e.key === "ArrowRight") {
-        e.preventDefault();
-        const months = currentYearData.months.map((m) => m.month).sort((a, b) => a - b);
-        const idx = months.indexOf(selectedMonth);
-        if (idx >= 0 && idx < months.length - 1) handleMonthSelect(months[idx + 1]);
+        const direction = e.key === "ArrowLeft" ? "previous" : "next";
+        const step = resolveMonthStep({
+          currentYear: currentYearData.config.year,
+          currentMonth: selectedMonth,
+          availableMonths: currentYearData.months.map((m) => m.month),
+          availableYears: years,
+          direction,
+        });
+        if (!step) return;
+        if (step.kind === "month") {
+          handleMonthSelect(step.month);
+          return;
+        }
+        if (e.repeat) return;
+        triggerYearBoundaryStep(step.direction, "keyboard");
         return;
       }
 
@@ -278,7 +310,17 @@ export function YearPageClient({
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedMonth, selectedView, currentYearData, handleMonthSelect, assistant]);
+  }, [
+    selectedMonth,
+    selectedView,
+    currentYearData,
+    years,
+    handleMonthSelect,
+    assistant,
+    triggerYearBoundaryStep,
+    clearPendingYearStep,
+    navigateToYearMonth,
+  ]);
 
   const handleSettingsSelect = useCallback(() => {
     if (selectedView === "settings") return;
@@ -341,9 +383,10 @@ export function YearPageClient({
   );
 
   const handleAssistantOpening = useCallback(() => {
+    clearPendingYearStep();
     setSearchOpen(false);
     setMonthNavigationOpen(false);
-  }, []);
+  }, [clearPendingYearStep]);
 
   const handleSearchSelect = useCallback(
     (entry: SearchEntry) => {
@@ -374,6 +417,7 @@ export function YearPageClient({
       onSummaryViewSelect={handleSummarySelect}
       onSettingsSelect={handleSettingsSelect}
       onSearchOpen={() => {
+        clearPendingYearStep();
         assistant?.closeAssistant();
         setMonthNavigationOpen(false);
         setSearchOpen(true);
@@ -408,6 +452,13 @@ export function YearPageClient({
           monthNumber={selectedMonth}
           onMonthSelect={handleMonthSelect}
           onYearDataChange={handleYearDataChange}
+          previousYearTarget={previousYearTarget}
+          nextYearTarget={nextYearTarget}
+          pendingYearStep={pendingYearStep}
+          navigatingYearTarget={navigatingYearTarget}
+          onYearBoundaryStep={triggerYearBoundaryStep}
+          onConfirmYearStep={confirmPendingYearStep}
+          onCancelYearStep={clearPendingYearStep}
           highlightId={highlightId}
           toggleFixedEditorsRef={toggleFixedRef}
           openAddExpenseFormRef={openAddExpenseFormRef}

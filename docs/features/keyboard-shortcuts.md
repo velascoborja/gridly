@@ -25,14 +25,16 @@ Shortcuts are suppressed when focus is inside any input, textarea, or select ele
 
 The direct month palette initially displays all 12 localized month names. Typing filters by a case- and diacritic-insensitive prefix, so `ene` or `sep` selects the matching Spanish month while `jan` works in English. Arrow keys move the active result and `Enter` opens it through the existing local month selector.
 
-The entry and month palettes are mutually exclusive. `Cmd+B` only fires when the active year matches the current calendar year.
+The entry and month palettes are mutually exclusive. `Cmd+B` switches locally when the active year matches the current calendar year, and navigates to the current calendar year's month when viewing another year (as long as the current calendar year exists as a registered Gridly year).
 
 ## Month navigation (Meses view)
 
 | Shortcut | Action |
 |---|---|
-| `Cmd+Shift+←` | Previous month |
-| `Cmd+Shift+→` | Next month |
+| `Cmd+Shift+←` | Previous month (from January, December of previous registered year with double confirmation) |
+| `Cmd+Shift+→` | Next month (from December, January of next registered year with double confirmation) |
+
+Within a year, `Cmd+Shift+←` and `Cmd+Shift+→` switch months immediately. At a year boundary (January when an earlier Gridly year exists, or December when a later Gridly year exists), the first press arms an inline confirmation prompt for 4 seconds without navigating; pressing again within that window navigates to December of the previous year or January of the next year. Held key repeats (`e.repeat`) are ignored at year boundaries so fast-forwarding through months stops cleanly at January or December. Pressing `Esc`, switching months/views, or opening a palette/assistant cancels the pending confirmation.
 
 ## Entries & groups (Meses view)
 
@@ -58,7 +60,7 @@ Shortcuts are split across three components:
 
 - **`src/components/assistant/assistant-provider.tsx`** — global `Cmd+J` / `Ctrl+J` toggle for the AI assistant across all authenticated pages. Suppressed while focus is in an input, textarea, select, or contenteditable element, and inactive when the assistant is disabled.
 - **`src/components/layout/nav-selectors.tsx`** — `Cmd+1/2/3` tab navigation. Lives here so it works on every page, including `/evolution` which has no year-page client.
-- **`src/components/year/year-page-client.tsx`** — all remaining shortcuts. Uses `useRef` callbacks registered by child components (`MonthOverview`, `AdditionalEntriesCard`) to trigger imperative actions like opening forms or toggling panels.
+- **`src/components/year/year-page-client.tsx`** — all remaining shortcuts. Uses `useRef` callbacks registered by child components (`MonthOverview`, `AdditionalEntriesCard`) to trigger imperative actions like opening forms or toggling panels, and delegates cross-year boundary resolution and double confirmation to `src/lib/month-navigation.ts` and `src/components/year/use-cross-year-navigation.ts`.
 - **`src/components/search/month-navigation-palette.tsx`** — localized month command palette. It reuses `handleMonthSelect`, so opening a result changes mounted state and calls `window.history.pushState()` without refetching `YearData`.
 
 `Cmd+Shift+.` uses `toggleAllGroupsRef`, which is wired through `MonthOverview` → `AdditionalEntriesCard`. The card owns the collapsed state for all groups (lifted from `AdditionalEntryGroupRow`) and registers the handler that reads current state and sets all groups expanded or collapsed atomically.
