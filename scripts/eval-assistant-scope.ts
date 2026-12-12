@@ -48,6 +48,7 @@ async function classify(testCase: EvalCase): Promise<AiScopeVerdict> {
   const result = await generateText({
     model: gateway(model),
     reasoning: "none",
+    temperature: 0,
     system: SCOPE_GUARD_INSTRUCTIONS,
     prompt: buildScopeGuardTranscript(messages),
     maxOutputTokens: 16,

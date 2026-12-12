@@ -45,6 +45,8 @@ export async function classifyAssistantScope(
     const result = await generateText({
       model: gateway(getAiScopeGuardModel()),
       reasoning: "none",
+      // Deterministic verdicts: the same message should always get the same answer.
+      temperature: 0,
       system: SCOPE_GUARD_INSTRUCTIONS,
       prompt: buildScopeGuardTranscript(messages),
       maxOutputTokens: 16,
