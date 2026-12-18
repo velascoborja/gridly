@@ -73,8 +73,8 @@ export function IncomeCard({ month, onUpdate, showAdditionalPayslip, annualDefau
         resetValue={0}
         showReset={Math.abs(month.personalRemaining) > 0.005}
         resetLabel={tCommon("resetToZero")}
+        hint={t("personalRemainingHint")}
       />
-      <p className="-mt-2 pl-11.5 pr-2 text-xs text-muted-foreground">{t("personalRemainingHint")}</p>
     </div>
   );
 }

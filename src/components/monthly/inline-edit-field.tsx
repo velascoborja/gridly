@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useId } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { BrushCleaning, Check, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,8 @@ interface InlineEditFieldProps {
   /** Extra context shown before the value, such as the planned amount or an adjustment badge. */
   valueAddon?: React.ReactNode;
   valueClassName?: string;
+  /** Short helper text under the row; aligns with the label when reading and with the input when editing. */
+  hint?: React.ReactNode;
 }
 
 const defaultFormatEditValue = (value: number) => String(value);
@@ -49,8 +51,10 @@ export function InlineEditField({
   onReset,
   valueAddon,
   valueClassName,
+  hint,
 }: InlineEditFieldProps) {
   const locale = useLocale();
+  const hintId = useId();
   const tCommon = useTranslations("Common");
   const [editing, setEditing] = useState(false);
   const [inputVal, setInputVal] = useState("");
@@ -197,6 +201,7 @@ export function InlineEditField({
               disabled={saving}
               type="text"
               inputMode="decimal"
+              aria-describedby={hint ? hintId : undefined}
             />
             <span
               aria-hidden="true"
@@ -263,6 +268,17 @@ export function InlineEditField({
           </button>
         </div>
       )}
+      {hint ? (
+        <p
+          id={hintId}
+          className={cn(
+            "col-span-2 text-xs text-muted-foreground",
+            editing ? "-mt-1" : cn("-mt-2", icon && "pl-9.5"),
+          )}
+        >
+          {hint}
+        </p>
+      ) : null}
     </div>
   );
 }
