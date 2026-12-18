@@ -33,6 +33,9 @@ export function isWriteMcpTool(name: string): name is WriteMcpToolName {
   return (WRITE_MCP_TOOL_NAMES as readonly string[]).includes(name);
 }
 
+/** Where an assistant turn comes from: the in-app chat or the Telegram bot. */
+export type AssistantChannel = "web" | "telegram";
+
 export interface ChatScreenContext {
   locale: "es" | "en";
   currentYear: number | null;
