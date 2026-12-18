@@ -30,6 +30,7 @@ import { TagManagerCard } from "./tag-manager-card";
 import { HelpCard } from "./help-card";
 import { AiAssistantUsageCard } from "./ai-assistant-usage-card";
 import { McpTokensCard } from "./mcp-tokens-card";
+import { TelegramCard } from "./telegram-card";
 import {
   clearExpectedEntriesStorage,
   getUserExpectedEntriesNamespace,
@@ -160,6 +161,8 @@ export function SettingsForm({ userId }: Props) {
       <TagManagerCard />
 
       <AiAssistantUsageCard />
+
+      <TelegramCard />
 
       <McpTokensCard />
 

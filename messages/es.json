@@ -120,6 +120,20 @@
       "disconnecting": "Desconectando...",
       "connectedAppsLoadError": "No se han podido cargar las aplicaciones conectadas.",
       "revokeAppError": "No se ha podido desconectar la aplicación. Revisa la conexión e inténtalo de nuevo."
+    },
+    "telegram": {
+      "title": "Telegram",
+      "description": "Pregunta al asistente desde Telegram. Solo consulta: los cambios se hacen en la app.",
+      "privacy": "Los mensajes pasan por los servidores de Telegram y no están cifrados de extremo a extremo.",
+      "connect": "Conectar Telegram",
+      "pending": "Abre Telegram y pulsa Iniciar. El enlace caduca en 10 minutos.",
+      "openAgain": "Abrir Telegram",
+      "connectedSince": "Conectado desde el {date}",
+      "disconnect": "Desconectar",
+      "disconnectConfirmTitle": "¿Desconectar Telegram?",
+      "disconnectConfirm": "Se borrará la conversación guardada y el bot dejará de responderte hasta que vuelvas a conectarlo.",
+      "cancel": "Cancelar",
+      "error": "No se ha podido completar la acción."
     }
   },
   "KeyboardShortcuts": {
@@ -1157,6 +1171,7 @@
     "aiAssistantTitle": "Asistente IA",
     "aiAssistantSummary": "Pregunta por tus cifras o pide cambios con confirmación desde cualquier pantalla (Cmd+J).",
     "aiAssistantDetail": "Abre el asistente desde la barra superior o con Cmd+J para consultar ingresos, gastos, ahorro, etiquetas y evolución entre años. También puede añadir, editar o borrar movimientos y ajustar valores del mes o del año, mostrando siempre una tarjeta de confirmación con el efecto en tus saldos antes de guardar.",
+    "aiAssistantTelegram": "También puedes preguntarle desde Telegram, en modo solo consulta, conectando tu cuenta en Ajustes.",
     "deleteTitle": "Eliminar cuenta",
     "deleteSummary": "Elimina permanentemente tu cuenta y todos tus datos (requiere escribir una frase de confirmación).",
     "deleteDetail": "La eliminación de cuenta borra de forma permanente todos tus años, meses, entradas y etiquetas. La acción requiere que escribas una frase de confirmación y no se puede deshacer."
