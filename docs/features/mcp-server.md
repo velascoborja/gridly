@@ -1,6 +1,6 @@
 # Feature: MCP Server (AI Assistant Access)
 
-Gridly exposes a [Model Context Protocol](https://modelcontextprotocol.io) server so Claude (or any MCP client) can read a user's financial data and, with a token that allows it, record changes. Every token is read-only unless it was created with the `write` scope.
+Gridly exposes a [Model Context Protocol](https://modelcontextprotocol.io) server so Claude, Gemini or any MCP client can read a user's financial data and, with a token that allows it, record changes. Clients authenticate with a personal access token or through OAuth 2.1 (see [OAuth](#authentication-oauth-21)). Every token or grant is read-only unless it has the `write` scope.
 
 ## Endpoint
 
@@ -17,12 +17,12 @@ MCP clients can't use the NextAuth session cookie, so the endpoint authenticates
 - `Authorization: Bearer gridly_mcp_…`
 - `x-api-key: gridly_mcp_…` (raw token, no `Bearer`). claude.ai custom connectors don't let you set `Authorization`, so they use this one.
 
-`Authorization` wins when both are present (`extractMcpToken` in `src/lib/mcp-tokens.ts`).
+`Authorization` wins when both are present (`extractMcpToken` in `src/lib/mcp-tokens.ts`). The same header also carries OAuth access tokens (`gridly_oat_…`); `authenticateMcpRequest` sends those to `authenticateOAuthAccessToken`.
 
 - **Format:** `gridly_mcp_` + 32 random bytes in base64url (43 characters). Malformed values are rejected before any database query.
 - **Storage:** only the SHA-256 hash (`token_hash`, unique) and a display prefix (`gridly_mcp_` + 4 chars) are stored. The plaintext is returned once, at creation, and never again. Generation and hashing live in the server-only `src/lib/server/mcp-token-crypto.ts`, so the client bundle never imports `node:crypto`.
 - **Scope:** `read` (default) or `write`, chosen when the token is created and never changed afterwards; to change it, create another token. Stored values other than `write` are treated as `read` (`toMcpTokenScope`).
-- **Lookup:** `authenticateMcpRequest` hashes the presented token, updates `last_used_at` and returns the owning `userId` and the token `scope` in a single `UPDATE … RETURNING`. An unknown or revoked token returns `401` with `WWW-Authenticate: Bearer realm="gridly-mcp"`.
+- **Lookup:** `authenticateMcpRequest` hashes the presented token, updates `last_used_at` and returns the owning `userId` and the token `scope` in a single `UPDATE … RETURNING`. An unknown or revoked token returns `401` with `WWW-Authenticate: Bearer realm="gridly-mcp", resource_metadata="<origin>/.well-known/oauth-protected-resource/api/mcp"`, which tells OAuth clients where discovery starts.
 - **Limit:** 10 tokens per user (`MCP_TOKENS_PER_USER_LIMIT`). Names are trimmed, 1–60 characters.
 - **Revocation** deletes the row, so access ends on the next request. Tokens cascade-delete with the user.
 
@@ -50,6 +50,50 @@ MCP clients can't use the NextAuth session cookie, so the endpoint authenticates
 ### Settings UI
 
 `McpTokensCard` (`src/components/settings/mcp-tokens-card.tsx`) sits on the Settings page between Tags and Help. It shows the endpoint URL (built from `window.location.origin`) with a copy button, a form to create a named token with an "Allow changes" checkbox (unchecked creates a read-only token), a one-time panel with the new plaintext token, and the token list with a scope badge and created and last-used dates. Revoking confirms through `AlertDialog`. Strings live under `Settings.mcp` in `messages/es.json` and `messages/en.json`.
+
+## Authentication: OAuth 2.1
+
+Clients that only connect remote servers through OAuth (the Gemini app) or prefer it (claude.ai, MCP Inspector) use Gridly as their authorization server. The user signs in with the usual Google account and approves the client on a consent screen; no token is copied by hand. The implementation is in-app, with no OAuth library: pure validation and metadata in `src/lib/oauth.ts` (unit-tested), hashing and PKCE in `src/lib/server/oauth/crypto.ts`, database access in `src/lib/server/oauth/store.ts` and response helpers in `src/lib/server/oauth/http.ts`.
+
+### Discovery
+
+| Path | Content |
+|---|---|
+| `/.well-known/oauth-protected-resource` and `…/api/mcp` | RFC 9728: `resource` = `<origin>/api/mcp`, `authorization_servers` = `[<origin>]`, scopes `read`, `write` |
+| `/.well-known/oauth-authorization-server` | RFC 8414: endpoints below, `response_types_supported: ["code"]`, grants `authorization_code` and `refresh_token`, PKCE `S256`, `token_endpoint_auth_methods_supported: ["none"]` |
+| `/.well-known/openid-configuration` | The same document. Gemini probes this path too, and uses the first one that answers, so neither may 404 |
+
+The issuer is the request origin (`getPublicOrigin`). Discovery, token, register and revoke responses send `Access-Control-Allow-Origin: *` and answer `OPTIONS`. `src/proxy.ts` doesn't match `.well-known` or `/api`, so next-intl leaves them alone.
+
+### Endpoints
+
+| Method | Route | Behaviour |
+|---|---|---|
+| `POST` | `/api/oauth/register` | Dynamic Client Registration (RFC 7591). Every client is public (`token_endpoint_auth_method: "none"`, no secret). `redirect_uris`: 1–10, https, loopback http or a private-use scheme, no fragment. `client_name` defaults to "MCP client" (max 100 chars). Only the `authorization_code`/`refresh_token` grants and the `code` response type |
+| `GET` | `/api/oauth/authorize` | Validates `client_id`, `redirect_uri` (exact match; may be omitted when only one is registered), `response_type=code`, `code_challenge` + `code_challenge_method=S256`. An unknown client or redirect gets a `400` page and is never redirected to; other errors go back to the client with `error=`. A valid request is forwarded with its query to `/oauth/consent` |
+| — | `/[locale]/oauth/consent` | Asks a signed-out user to sign in with Google (returning to the same URL). Signed in: shows the client name, the redirect host and an "Allow changes" checkbox (pre-checked only when the client asked for `write`). `answerOAuthConsent` (`src/lib/server/actions/oauth-consent.ts`) validates everything again, creates the code and returns the client URL; the page then navigates with `window.location.assign`, because the CSP `form-action 'self'` would block a form post that redirects off-site. Cancel returns `error=access_denied` |
+| `POST` | `/api/oauth/token` | Form-encoded (JSON accepted). `authorization_code`: needs `code`, `client_id`, `code_verifier` and, if sent, the same `redirect_uri`; checks PKCE, client and expiry. `refresh_token`: issues a new access token and returns the **same** refresh token. Errors follow RFC 6749 (`invalid_grant`, `invalid_request`, `unsupported_grant_type`) |
+| `POST` | `/api/oauth/revoke` | RFC 7009. Either token deletes its grant. Always `200` |
+
+- **Scopes:** `read` or `write`, like personal tokens. The requested `scope` is space-separated and unknown values (`openid`, `mcp`…) are ignored; only `write` asks for writes, and the user decides on the consent screen. Responses return `"read"` or `"read write"`.
+- **Lifetimes:** codes 10 minutes, access tokens 1 hour, refresh tokens until revoked. Refresh tokens don't rotate: the Gemini app keeps a persistent link only while the same refresh token keeps working.
+- **Secrets:** codes (`gridly_oac_`), access tokens (`gridly_oat_`) and refresh tokens (`gridly_ort_`) are 32 random bytes in base64url, stored only as SHA-256 hashes. Client ids are `gridly_client_` + 16 random bytes.
+- **Atomicity:** the Neon HTTP driver has no interactive transactions, so each step is one statement. A code is redeemed with `DELETE … RETURNING` before any check, so it works once even if the checks fail; a refresh swaps the access token with one `UPDATE … RETURNING`. Expired codes are deleted whenever a new code is created.
+- `resource` (RFC 8707) is not required: Gridly is the only resource for its own tokens and Gemini may omit it.
+
+### Tables (`src/db/schema.ts`, `drizzle/0010_oauth.sql`)
+
+| Table | Columns | Notes |
+|---|---|---|
+| `oauth_clients` | `client_id` PK, `client_name`, `redirect_uris` (jsonb), `created_at` | Registered clients |
+| `oauth_authorization_codes` | `code_hash` PK, `client_id`, `user_id`, `redirect_uri`, `code_challenge`, `scope`, `expires_at` | Deleted when redeemed |
+| `oauth_grants` | `id`, `user_id`, `client_id`, `scope`, `refresh_token_hash` (unique), `access_token_hash` (unique), `access_expires_at`, `created_at`, `last_used_at` | One per approval; holds the current access token |
+
+Codes and grants cascade-delete with the user and with the client.
+
+### Connected apps in Settings
+
+`OAuthGrantsSection` (`src/components/settings/oauth-grants-section.tsx`) sits at the bottom of `McpTokensCard` and lists the user's grants with the client name, scope badge and connected and last-used dates. Disconnecting confirms through `AlertDialog` and calls `DELETE /api/user/oauth-grants/[grantId]` (`404` if it isn't the user's); `GET /api/user/oauth-grants` lists them. Strings live under `Settings.mcp` and `OAuth.consent`.
 
 ## Read tools
 
@@ -105,6 +149,10 @@ Notes:
 
 ## Connecting a client
 
+**With OAuth** (Gemini app, claude.ai, MCP Inspector): add a remote MCP server with only the URL `https://appgridly.com/api/mcp`. The client registers itself, opens Gridly's consent screen and keeps the connection alive with its refresh token. In the Gemini app leave the client ID and secret empty. Tool input schemas must stay free of `$ref`/`$defs`, which Gemini rejects (`tests/mcp-write-tools.test.mjs` checks this).
+
+**With a personal token:**
+
 1. In Gridly, open Settings → "Acceso para asistentes de IA (MCP)", create a token (check "Permitir cambios" if the assistant should record changes) and copy it.
 2. Add a remote MCP server in the client with the endpoint URL and the token:
    - **claude.ai / Claude app** (Settings → Connectors → custom connector): header name `x-api-key`, value the token.
@@ -115,21 +163,20 @@ Notes:
        --header "Authorization: Bearer gridly_mcp_..."
      ```
 
-Clients that only support OAuth for remote connectors can't use personal tokens; OAuth support is a possible later phase.
-
 ## Shared mutations
 
 `src/lib/server/mutations/` holds the write logic for monthly fields (`months.ts`), additional entries (`entries.ts`), monthly recurring expenses (`recurring.ts`), the year configuration and recurring templates (`years.ts`: `updateYearConfig`, `replaceYearRecurringExpenses` and the pure validator `parseRecurringTemplateInputs`) and tag creation (`tags.ts`). Each financial mutation takes the caller's `FinancialTransaction` as its last argument and returns a `MutationResult` (`result.ts`): `{ ok: true, value }`, or `{ ok: false, status, error, details? }` returned before any write. HTTP routes map it to a `Response` with `mutationResponse` / `failureResponse`; MCP tools map it to a tool result. `tests/financial-write-boundaries.test.mjs` checks that every caller runs these functions inside `withFinancialTransaction` and passes its client.
 
 ## Deploying
 
-Apply `drizzle/0008_mcp_token_scope.sql` (or `npx drizzle-kit push`) before deploying code that reads `mcp_tokens.scope`.
+Apply `drizzle/0008_mcp_token_scope.sql` (or `npx drizzle-kit push`) before deploying code that reads `mcp_tokens.scope`, and `drizzle/0010_oauth.sql` before deploying the OAuth endpoints.
 
 ## Testing
 
 - `tests/mcp-write-tools.test.mjs` runs the real MCP server through the SDK's in-memory client against a stubbed Neon connection: tool lists per scope, annotations, a full `add_entry`, `delete_entry`, `update_year_config` and `update_recurring_templates`, completion locks, personal budget conflicts and rejected inputs without writes.
 - `src/app/api/mcp/route.test.ts` and `src/app/api/user/mcp-tokens/route.test.ts` check authentication, scope handling and that write tools go through the shared mutations.
+- `src/lib/oauth.test.ts` covers PKCE, redirect URI and registration validation, authorization request parsing, scopes and discovery metadata. `tests/oauth-source.test.mjs` checks single-use codes, hash-only storage, non-rotating refresh, access token expiry, server-side consent validation and owner-scoped revocation.
 
 ## Future phases
 
-Possible next steps: OAuth for clients that can't send a static header, an idempotency key for `add_entry`, and an audit log of MCP writes.
+Possible next steps: Client ID Metadata Documents for OAuth clients, cleanup of registered clients that never completed a grant, an idempotency key for `add_entry`, and an audit log of MCP writes.

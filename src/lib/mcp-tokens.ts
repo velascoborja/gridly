@@ -1,5 +1,7 @@
 // Client-safe helpers. Token generation and hashing live in src/lib/server/mcp-token-crypto.ts.
 
+import { isWellFormedAccessToken } from "./oauth.ts";
+
 export const MCP_TOKEN_PREFIX = "gridly_mcp_";
 export const MCP_TOKEN_NAME_MAX_LENGTH = 60;
 export const MCP_TOKENS_PER_USER_LIMIT = 10;
@@ -15,11 +17,16 @@ export function mcpTokenDisplayPrefix(token: string): string {
   return token.slice(0, DISPLAY_PREFIX_LENGTH);
 }
 
+/** A personal access token or an OAuth access token issued by /api/oauth/token. */
+function isAcceptedMcpCredential(token: string): boolean {
+  return isWellFormedMcpToken(token) || isWellFormedAccessToken(token);
+}
+
 export function parseBearerToken(authorization: string | null | undefined): string | null {
   if (!authorization) return null;
   const match = /^Bearer\s+(\S+)\s*$/i.exec(authorization);
   if (!match) return null;
-  return isWellFormedMcpToken(match[1]) ? match[1] : null;
+  return isAcceptedMcpCredential(match[1]) ? match[1] : null;
 }
 
 export const MCP_API_KEY_HEADER = "x-api-key";

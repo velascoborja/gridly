@@ -6,14 +6,17 @@ import { cn } from "@/lib/utils";
 type GoogleSignInButtonProps = {
   className?: string;
   buttonClassName?: string;
+  /** Same-origin path to return to after signing in. Defaults to the home page. */
+  redirectTo?: string;
 };
 
-export function GoogleSignInButton({ className, buttonClassName }: GoogleSignInButtonProps = {}) {
+export function GoogleSignInButton({ className, buttonClassName, redirectTo = "/" }: GoogleSignInButtonProps = {}) {
   const t = useTranslations("Common");
+  const target = redirectTo.startsWith("/") && !redirectTo.startsWith("//") ? redirectTo : "/";
 
   async function signInWithGoogle() {
     "use server";
-    await signIn("google", { redirectTo: "/" });
+    await signIn("google", { redirectTo: target });
   }
 
   return (

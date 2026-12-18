@@ -108,7 +108,18 @@
       "createError": "No se ha podido crear el token. Revisa el nombre y vuelve a intentarlo.",
       "limitError": "Has alcanzado el máximo de 10 tokens. Revoca alguno para crear otro.",
       "revokeError": "No se ha podido revocar el token. Revisa la conexión e inténtalo de nuevo.",
-      "copyError": "No se ha podido copiar. Selecciona el texto y cópialo manualmente."
+      "copyError": "No se ha podido copiar. Selecciona el texto y cópialo manualmente.",
+      "connectedAppsTitle": "Aplicaciones conectadas",
+      "connectedAppsDescription": "Asistentes como Gemini se conectan con la URL del servidor e inician sesión con tu cuenta, sin token.",
+      "connectedAppsEmpty": "Ninguna aplicación conectada.",
+      "connectedOn": "Conectada el {date}",
+      "revokeApp": "Desconectar {name}",
+      "revokeAppConfirmTitle": "Desconectar {name}",
+      "revokeAppConfirmDescription": "La aplicación perderá el acceso a tus datos de inmediato. Para volver a usarla tendrás que conectarla de nuevo.",
+      "disconnect": "Desconectar",
+      "disconnecting": "Desconectando...",
+      "connectedAppsLoadError": "No se han podido cargar las aplicaciones conectadas.",
+      "revokeAppError": "No se ha podido desconectar la aplicación. Revisa la conexión e inténtalo de nuevo."
     }
   },
   "KeyboardShortcuts": {
@@ -1261,6 +1272,25 @@
         "no": "No",
         "none": "Ninguno"
       }
+    }
+  },
+  "OAuth": {
+    "consent": {
+      "metaTitle": "Autorizar acceso",
+      "title": "Conectar {client} con Gridly",
+      "description": "{client} quiere acceder a tus datos de Gridly. Has iniciado sesión como {email}.",
+      "readPermission": "Consultar tus años, meses, movimientos, etiquetas y evolución.",
+      "writePermission": "Añadir, editar y borrar movimientos, cambiar importes del mes y la configuración del año, y crear etiquetas.",
+      "allowWrites": "Permitir cambios",
+      "allowWritesDescription": "Sin marcar, la conexión es de solo lectura. Puedes revocarla cuando quieras en Ajustes.",
+      "redirectNotice": "Al continuar volverás a {target}.",
+      "approve": "Permitir acceso",
+      "deny": "Cancelar",
+      "error": "No se ha podido completar la autorización. Vuelve a conectar desde la aplicación.",
+      "signInTitle": "Inicia sesión para conectar {client}",
+      "signInDescription": "Usa tu cuenta de Gridly para autorizar el acceso.",
+      "invalidTitle": "Solicitud de acceso no válida",
+      "invalidDescription": "El enlace de autorización está incompleto o ha caducado. Vuelve a conectar desde la aplicación."
     }
   }
 }

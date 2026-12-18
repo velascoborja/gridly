@@ -1,6 +1,8 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { authenticateMcpRequest } from "@/lib/server/mcp-tokens";
 import { createGridlyMcpServer } from "@/lib/server/mcp-server";
+import { protectedResourceMetadataUrl } from "@/lib/oauth";
+import { getPublicOrigin } from "@/lib/server/oauth/http";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +18,11 @@ function jsonRpcError(status: number, message: string, headers: Record<string, s
 export async function POST(request: Request) {
   const auth = await authenticateMcpRequest(request.headers);
   if (!auth) {
-    return jsonRpcError(401, "Unauthorized", { "WWW-Authenticate": 'Bearer realm="gridly-mcp"' });
+    // resource_metadata (RFC 9728) points OAuth clients to the discovery documents.
+    const resourceMetadata = protectedResourceMetadataUrl(getPublicOrigin(request));
+    return jsonRpcError(401, "Unauthorized", {
+      "WWW-Authenticate": `Bearer realm="gridly-mcp", resource_metadata="${resourceMetadata}"`,
+    });
   }
 
   // Stateless mode: a fresh server and transport per request, so each serverless

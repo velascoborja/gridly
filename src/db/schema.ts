@@ -1,4 +1,4 @@
-import { pgTable, serial, integer, numeric, text, timestamp, unique, primaryKey, boolean } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, numeric, text, timestamp, unique, primaryKey, boolean, jsonb } from "drizzle-orm/pg-core";
 
 export const users = pgTable("users", {
   id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
@@ -206,6 +206,47 @@ export const mcpTokens = pgTable("mcp_tokens", {
   // "read" or "write". Write tools are only registered for "write" tokens.
   scope: text("scope").notNull().default("read"),
   createdAt: timestamp("created_at").defaultNow(),
+  lastUsedAt: timestamp("last_used_at"),
+});
+
+// OAuth 2.1 for MCP clients that can't send a static token (e.g. the Gemini app).
+// Clients register themselves (RFC 7591) as public clients; only hashes of codes
+// and tokens are stored. See docs/features/mcp-server.md.
+export const oauthClients = pgTable("oauth_clients", {
+  clientId: text("client_id").primaryKey(),
+  clientName: text("client_name").notNull(),
+  redirectUris: jsonb("redirect_uris").$type<string[]>().notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const oauthAuthorizationCodes = pgTable("oauth_authorization_codes", {
+  codeHash: text("code_hash").primaryKey(),
+  clientId: text("client_id")
+    .notNull()
+    .references(() => oauthClients.clientId, { onDelete: "cascade" }),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  redirectUri: text("redirect_uri").notNull(),
+  codeChallenge: text("code_challenge").notNull(),
+  scope: text("scope").notNull().default("read"),
+  expiresAt: timestamp("expires_at").notNull(),
+});
+
+export const oauthGrants = pgTable("oauth_grants", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  clientId: text("client_id")
+    .notNull()
+    .references(() => oauthClients.clientId, { onDelete: "cascade" }),
+  // "read" or "write", like mcp_tokens.scope.
+  scope: text("scope").notNull().default("read"),
+  refreshTokenHash: text("refresh_token_hash").notNull().unique(),
+  accessTokenHash: text("access_token_hash").notNull().unique(),
+  accessExpiresAt: timestamp("access_expires_at").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
   lastUsedAt: timestamp("last_used_at"),
 });
 

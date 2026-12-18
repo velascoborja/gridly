@@ -8,7 +8,9 @@ import {
   toMcpTokenScope,
   type McpTokenScope,
 } from "@/lib/mcp-tokens";
+import { isWellFormedAccessToken } from "@/lib/oauth";
 import { generateMcpToken, hashMcpToken } from "./mcp-token-crypto";
+import { authenticateOAuthAccessToken } from "./oauth/store";
 
 export interface McpTokenSummary {
   id: number;
@@ -80,6 +82,7 @@ export interface McpAuthentication {
 export async function authenticateMcpRequest(headers: Pick<Headers, "get">): Promise<McpAuthentication | null> {
   const token = extractMcpToken(headers);
   if (!token) return null;
+  if (isWellFormedAccessToken(token)) return authenticateOAuthAccessToken(token);
 
   const [row] = await db
     .update(mcpTokens)

@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { MCP_TOKEN_NAME_MAX_LENGTH, type McpTokenScope } from "@/lib/mcp-tokens";
+import { OAuthGrantsSection } from "./oauth-grants-section";
 
 interface McpToken {
   id: number;
@@ -285,6 +286,8 @@ export function McpTokensCard() {
             ))}
           </ul>
         )}
+
+        <OAuthGrantsSection />
       </CardContent>
 
       <AlertDialog

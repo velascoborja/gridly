@@ -121,6 +121,14 @@ test('write tokens also get the write tools with honest annotations', async (t) 
   assert.match(client.getInstructions(), /change the user's real financial records/);
 });
 
+test('tool input schemas are self-contained, without $ref or $defs (the Gemini app rejects them)', async (t) => {
+  const client = await connect(t, 'write');
+  const { tools } = await client.listTools();
+  const schemas = JSON.stringify(tools.map((tool) => tool.inputSchema));
+  assert.doesNotMatch(schemas, /"\$ref"|"\$defs"|"definitions"/);
+  for (const tool of tools) assert.match(tool.name, /^[a-z][a-z0-9_]*$/, tool.name);
+});
+
 test('add_entry writes through the shared mutation and returns the entry and balances', async (t) => {
   const fixture = connection(t);
   const client = await connect(t, 'write');
