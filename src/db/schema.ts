@@ -277,10 +277,16 @@ export const telegramLinks = pgTable("telegram_links", {
     .references(() => users.id, { onDelete: "cascade" }),
   telegramUserId: bigint("telegram_user_id", { mode: "number" }).notNull().unique(),
   chatId: bigint("chat_id", { mode: "number" }).notNull(),
-  // Highest Telegram update_id handled; retried updates at or below it are ignored.
-  lastUpdateId: bigint("last_update_id", { mode: "number" }).notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   lastUsedAt: timestamp("last_used_at"),
+});
+
+// Telegram update ids already handled, so webhook retries are answered once.
+// Exact ids, not ordering: Telegram may restart update ids at a random value
+// after a week without updates. Rows older than 48 h are pruned.
+export const telegramProcessedUpdates = pgTable("telegram_processed_updates", {
+  updateId: bigint("update_id", { mode: "number" }).primaryKey(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
 // Single-use deep-link tokens; only SHA-256 hashes are stored.

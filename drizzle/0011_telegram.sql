@@ -3,11 +3,15 @@ CREATE TABLE "telegram_links" (
   "user_id" text NOT NULL,
   "telegram_user_id" bigint NOT NULL,
   "chat_id" bigint NOT NULL,
-  "last_update_id" bigint DEFAULT 0 NOT NULL,
   "created_at" timestamp DEFAULT now() NOT NULL,
   "last_used_at" timestamp,
   CONSTRAINT "telegram_links_user_id_unique" UNIQUE("user_id"),
   CONSTRAINT "telegram_links_telegram_user_id_unique" UNIQUE("telegram_user_id")
+);
+--> statement-breakpoint
+CREATE TABLE "telegram_processed_updates" (
+  "update_id" bigint PRIMARY KEY NOT NULL,
+  "created_at" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "telegram_link_tokens" (

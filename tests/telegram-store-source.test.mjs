@@ -18,9 +18,14 @@ test("linking upserts one Telegram account per user", () => {
   assert.match(store, /onConflictDoUpdate\(\{\s*target: telegramLinks\.userId/);
 });
 
-test("updates are claimed atomically so Telegram retries are answered once", () => {
-  assert.match(store, /lt\(telegramLinks\.lastUpdateId, updateId\)/);
-  assert.match(store, /export async function claimTelegramUpdate[\s\S]*?\.returning\(/);
+test("updates are deduped by exact id, so retries are answered once and nothing is dropped", () => {
+  assert.match(store, /export async function claimTelegramUpdate\(updateId: number\)/);
+  assert.match(store, /insert\(telegramProcessedUpdates\)[\s\S]*?onConflictDoNothing\(\)[\s\S]*?\.returning\(/);
+  assert.match(store, /delete\(telegramProcessedUpdates\)[\s\S]*?lt\(telegramProcessedUpdates\.createdAt, /);
+  assert.doesNotMatch(store, /lastUpdateId/, "ordering-based dedupe drops messages after Telegram resets update ids");
+  assert.doesNotMatch(schema, /last_update_id/);
+  assert.match(migration, /CREATE TABLE "telegram_processed_updates"/);
+  assert.match(migration, /"update_id" bigint PRIMARY KEY NOT NULL/);
 });
 
 test("conversation history is encrypted at rest and expires", () => {

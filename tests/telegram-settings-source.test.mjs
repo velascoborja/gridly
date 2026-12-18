@@ -30,6 +30,8 @@ test("telegram card uses tokens and translations only, and sits below the AI usa
   assert.match(card, /useTranslations\("Settings\.telegram"\)/);
   assert.match(card, /if \(!status\?\.enabled\) return null/);
   assert.match(card, /window\.open\(/);
+  // An expired deep link must not leave the card stuck on "Open Telegram".
+  assert.match(card, /setTimeout\(\(\) => setPending\(null\), pending\.expiresAt - Date\.now\(\)\)/);
   assert.ok(settingsForm.indexOf("<TelegramCard />") > settingsForm.indexOf("<AiAssistantUsageCard />"));
   assert.ok(settingsForm.indexOf("<TelegramCard />") < settingsForm.indexOf("<McpTokensCard />"));
 });

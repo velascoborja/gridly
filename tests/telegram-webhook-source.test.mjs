@@ -26,8 +26,9 @@ test("webhook checks enablement and secret before parsing, and answers before pr
 
 test("handler dedupes, gates and only opens a read-only bridge", () => {
   const i = (s) => handler.indexOf(s);
-  assert.ok(i("claimTelegramUpdate(") >= 0);
-  assert.ok(i("claimTelegramUpdate(") < i("gateAssistantTurn("));
+  assert.ok(i("claimTelegramUpdate(incoming.updateId)") >= 0);
+  assert.ok(i("claimTelegramUpdate(incoming.updateId)") < i("findTelegramLinkUserId("), "unlinked updates are deduped too");
+  assert.ok(i("claimTelegramUpdate(incoming.updateId)") < i("gateAssistantTurn("));
   assert.ok(i("gateAssistantTurn(") < i("createGridlyChatMcpBridge("));
   assert.match(handler, /createGridlyChatMcpBridge\(userId, \{ scope: "read", includeMetricsTool: false \}\)/);
   assert.match(handler, /channel: "telegram"/);
@@ -35,6 +36,13 @@ test("handler dedupes, gates and only opens a read-only bridge", () => {
   assert.doesNotMatch(handler, /scope: "write"/);
   assert.match(handler, /createAssistantUsageRecorder\(userId, true\)/);
   assert.match(handler, /saveTelegramConversation\(/);
+});
+
+test("the whole turn shares one time budget that ends before the route's max duration", () => {
+  assert.match(handler, /const deadline = Date\.now\(\) \+ TURN_BUDGET_MS;/);
+  assert.match(handler, /TURN_BUDGET_MS = 95_000/);
+  assert.match(handler, /abortSignal: AbortSignal\.timeout\(Math\.max\(1_000, deadline - Date\.now\(\)\)\)/);
+  assert.doesNotMatch(handler, /ASSISTANT_TIMEOUT_MS/);
 });
 
 test("Telegram messages exist in both locales", () => {

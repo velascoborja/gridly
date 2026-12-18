@@ -30,13 +30,15 @@ Users unlink from Settings (`DELETE /api/user/telegram`) or with `/desvincular` 
 2. Parses the update with `parseTelegramUpdate` (`src/lib/telegram.ts`). Only messages in private chats from people are handled; anything else (groups, channels, edits, bots, invalid JSON) gets `200` so Telegram doesn't retry.
 3. Schedules `handleTelegramUpdate` with Next's `after` and answers `200` at once, because Telegram only waits a few seconds.
 
-`handleTelegramUpdate` (`src/lib/server/telegram/handle-update.ts`) never throws; failures are logged without message text and answered with `Telegram.error`.
+`handleTelegramUpdate` (`src/lib/server/telegram/handle-update.ts`) never throws; failures are logged without message text and answered with `Telegram.error`. The whole turn shares one 95 s budget measured from its start, so the model call is cut off in time to still send `Telegram.error` within the route's 120 s.
+
+Every update is first claimed with `claimTelegramUpdate(updateId)`: an `INSERT … ON CONFLICT DO NOTHING` into `telegram_processed_updates`. An id already there is a webhook retry and is dropped, so each message is answered (and billed) once. Dedupe is by exact id, not by ordering, because Telegram may restart update ids at a random value after a week without updates and `after` callbacks can run out of order. Rows older than 48 h are pruned on every 100th update id.
 
 - **Not linked:** `/start <token>` links the account; anything else gets `Telegram.notLinked` with a link to Settings. Locale comes from Telegram's `language_code` (`en*` → English, else Spanish).
-- **Linked:** locale comes from `users.language`. `claimTelegramUpdate` atomically raises `telegram_links.last_update_id`; an update at or below it is a Telegram retry and is dropped, so each message is answered (and billed) once.
+- **Linked:** locale comes from `users.language`, and `telegram_links.last_used_at` is updated.
 - **Commands:** `/nuevo` (`/new`) clears the history, `/ayuda` (`/help`) and unknown commands show help, `/desvincular` (`/unlink`) unlinks, `/start` says the account is already linked.
 - **Other input:** non-text messages get `Telegram.onlyText`; messages over 4,000 characters get `Telegram.tooLong`.
-- **Assistant turn:** sends a typing action, loads the history, runs `gateAssistantTurn` (monthly EUR cap → `Telegram.monthlyLimit`; scope guard → `Assistant.scopeRefusal`), then opens `createGridlyChatMcpBridge(userId, { scope: "read", includeMetricsTool: false })` (write tools are never registered) and calls `generateText` with `buildAssistantModelSettings({ channel: "telegram", … })`, a 100 s timeout and `createAssistantUsageRecorder(userId, true)`. The bridge is closed in `finally`. The answer is sent and both texts are appended to the history.
+- **Assistant turn:** sends a typing action, loads the history, runs `gateAssistantTurn` (monthly EUR cap → `Telegram.monthlyLimit`; scope guard → `Assistant.scopeRefusal`), then opens `createGridlyChatMcpBridge(userId, { scope: "read", includeMetricsTool: false })` (write tools are never registered) and calls `generateText` with `buildAssistantModelSettings({ channel: "telegram", … })`, the remaining turn budget as timeout and `createAssistantUsageRecorder(userId, true)`. The bridge is closed in `finally`. The answer is sent and both texts are appended to the history.
 
 Usage counts against the same `ai_monthly_usage` cap as the in-app chat.
 
@@ -54,7 +56,8 @@ Known limitation: two messages sent almost at once are processed in parallel and
 
 | Table | Columns |
 |---|---|
-| `telegram_links` | `id` serial PK, `user_id` unique FK, `telegram_user_id` bigint unique, `chat_id` bigint, `last_update_id` bigint default 0, `created_at`, `last_used_at` |
+| `telegram_links` | `id` serial PK, `user_id` unique FK, `telegram_user_id` bigint unique, `chat_id` bigint, `created_at`, `last_used_at` |
+| `telegram_processed_updates` | `update_id` bigint PK, `created_at` (pruned after 48 h) |
 | `telegram_link_tokens` | `token_hash` PK, `user_id` FK, `expires_at` |
 | `telegram_conversations` | `user_id` PK FK, `messages` (encrypted JSON), `updated_at` |
 
@@ -64,13 +67,13 @@ Chats with Telegram bots are not end-to-end encrypted: messages pass through Tel
 
 ## Settings & Help
 
-`TelegramCard` (`src/components/settings/telegram-card.tsx`) sits below the AI usage card. It reads `GET /api/user/telegram` (`{ enabled, linked, linkedAt, lastUsedAt }`), hides itself when `enabled` is false, and offers connect (opens the deep link and shows the 10-minute notice), reopen and disconnect (with confirmation). Strings live under `Settings.telegram`, bot messages under `Telegram`, and the Help page mentions the channel in `Help.aiAssistantTelegram`.
+`TelegramCard` (`src/components/settings/telegram-card.tsx`) sits below the AI usage card. It reads `GET /api/user/telegram` (`{ enabled, linked, linkedAt, lastUsedAt }`), hides itself when `enabled` is false, and offers connect (opens the deep link and shows the 10-minute notice), reopen and disconnect (with confirmation). When the deep link expires, the card goes back to the Connect button so the user can create a new one. Strings live under `Settings.telegram`, bot messages under `Telegram`, and the Help page mentions the channel in `Help.aiAssistantTelegram`.
 
 ## Testing
 
 - `src/lib/telegram.test.ts`: update parsing, commands, Markdown → HTML, chunking, history and locale helpers.
 - `src/lib/server/telegram/crypto.test.ts`: link tokens, hashes and the webhook secret check.
-- `tests/telegram-store-source.test.mjs`, `tests/telegram-webhook-source.test.mjs` and `tests/telegram-settings-source.test.mjs`: single-use tokens, update dedupe, encrypted history, cascades, webhook ordering, read-only bridge, i18n coverage and the Settings API.
+- `tests/telegram-store-source.test.mjs`, `tests/telegram-webhook-source.test.mjs` and `tests/telegram-settings-source.test.mjs`: single-use tokens, exact-id update dedupe, the turn budget, link expiry in the card, encrypted history, cascades, webhook ordering, read-only bridge, i18n coverage and the Settings API.
 
 ## Deploying
 

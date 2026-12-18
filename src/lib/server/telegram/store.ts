@@ -1,6 +1,12 @@
 import { and, eq, gt, lt, ne } from "drizzle-orm";
 import { db } from "@/db";
-import { telegramConversations, telegramLinks, telegramLinkTokens, users } from "@/db/schema";
+import {
+  telegramConversations,
+  telegramLinks,
+  telegramLinkTokens,
+  telegramProcessedUpdates,
+  users,
+} from "@/db/schema";
 import {
   isTelegramConversationExpired,
   TELEGRAM_LINK_TOKEN_TTL_MS,
@@ -65,10 +71,10 @@ export async function consumeTelegramLinkToken(
   const now = new Date();
   await db
     .insert(telegramLinks)
-    .values({ userId: consumed.userId, telegramUserId, chatId, lastUpdateId: 0, createdAt: now })
+    .values({ userId: consumed.userId, telegramUserId, chatId, createdAt: now })
     .onConflictDoUpdate({
       target: telegramLinks.userId,
-      set: { telegramUserId, chatId, lastUpdateId: 0, createdAt: now, lastUsedAt: null },
+      set: { telegramUserId, chatId, createdAt: now, lastUsedAt: null },
     });
   await db.delete(telegramConversations).where(eq(telegramConversations.userId, consumed.userId));
 
@@ -84,17 +90,35 @@ export async function findTelegramLinkUserId(telegramUserId: number): Promise<st
   return row?.userId ?? null;
 }
 
+const PROCESSED_UPDATES_TTL_MS = 48 * 60 * 60 * 1000;
+const PROCESSED_UPDATES_PRUNE_EVERY = 100;
+
 /**
- * Marks an update as handled. Returns false when it was already handled (a
- * Telegram retry) or the account is not linked, so each update is answered once.
+ * Records an update id as handled. Returns false when it was already handled
+ * (a Telegram webhook retry), so each update is answered once. Dedupe is by
+ * exact id: Telegram ids are not reliably increasing (they can restart at a
+ * random value after a week without updates, and callbacks may run out of order).
  */
-export async function claimTelegramUpdate(telegramUserId: number, updateId: number): Promise<boolean> {
+export async function claimTelegramUpdate(updateId: number): Promise<boolean> {
   const rows = await db
-    .update(telegramLinks)
-    .set({ lastUpdateId: updateId, lastUsedAt: new Date() })
-    .where(and(eq(telegramLinks.telegramUserId, telegramUserId), lt(telegramLinks.lastUpdateId, updateId)))
-    .returning({ id: telegramLinks.id });
+    .insert(telegramProcessedUpdates)
+    .values({ updateId })
+    .onConflictDoNothing()
+    .returning({ updateId: telegramProcessedUpdates.updateId });
+
+  if (updateId % PROCESSED_UPDATES_PRUNE_EVERY === 0) {
+    await db
+      .delete(telegramProcessedUpdates)
+      .where(lt(telegramProcessedUpdates.createdAt, new Date(Date.now() - PROCESSED_UPDATES_TTL_MS)));
+  }
   return rows.length > 0;
+}
+
+export async function markTelegramLinkUsed(telegramUserId: number): Promise<void> {
+  await db
+    .update(telegramLinks)
+    .set({ lastUsedAt: new Date() })
+    .where(eq(telegramLinks.telegramUserId, telegramUserId));
 }
 
 export async function getTelegramLinkStatus(

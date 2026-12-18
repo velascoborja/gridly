@@ -26,6 +26,7 @@ import {
   findTelegramLinkUserId,
   getUserLocale,
   loadTelegramConversation,
+  markTelegramLinkUsed,
   saveTelegramConversation,
 } from "./store";
 
@@ -35,8 +36,10 @@ import {
 type Locale = "es" | "en";
 
 const MAX_USER_MESSAGE_CHARS = 4000;
-// Leaves room under the webhook route's 120 s max duration to send the answer.
-const ASSISTANT_TIMEOUT_MS = 100_000;
+// Budget for the whole turn, measured from when the update starts being handled.
+// It ends before the webhook route's 120 s max duration so there is time left
+// to send Telegram.error if the model runs out of time.
+const TURN_BUDGET_MS = 95_000;
 
 type TelegramMessageKey =
   | "notLinked"
@@ -64,8 +67,12 @@ async function reply(
 
 /** Never throws: failures are logged and answered with a generic error message. */
 export async function handleTelegramUpdate(incoming: TelegramIncoming): Promise<void> {
+  const deadline = Date.now() + TURN_BUDGET_MS;
   let locale: Locale = telegramLocaleFromLanguageCode(incoming.languageCode);
   try {
+    // Telegram retries updates it thinks failed; each one is answered once.
+    if (!(await claimTelegramUpdate(incoming.updateId))) return;
+
     const userId = await findTelegramLinkUserId(incoming.fromId);
     if (!userId) {
       await handleUnlinkedUpdate(incoming, locale);
@@ -73,10 +80,8 @@ export async function handleTelegramUpdate(incoming: TelegramIncoming): Promise<
     }
 
     locale = await getUserLocale(userId);
-    // Telegram retries updates it thinks failed; each one is answered once.
-    if (!(await claimTelegramUpdate(incoming.fromId, incoming.updateId))) return;
-
-    await handleLinkedUpdate(incoming, userId, locale);
+    await markTelegramLinkUsed(incoming.fromId);
+    await handleLinkedUpdate(incoming, userId, locale, deadline);
   } catch (error) {
     console.error("Telegram update failed:", error instanceof Error ? error.message : error);
     await reply(incoming.chatId, locale, "error").catch(() => {});
@@ -101,7 +106,12 @@ async function handleUnlinkedUpdate(incoming: TelegramIncoming, locale: Locale):
   await reply(incoming.chatId, locale, "notLinked", { url: `${getAppUrl()}/settings` });
 }
 
-async function handleLinkedUpdate(incoming: TelegramIncoming, userId: string, locale: Locale): Promise<void> {
+async function handleLinkedUpdate(
+  incoming: TelegramIncoming,
+  userId: string,
+  locale: Locale,
+  deadline: number
+): Promise<void> {
   const { chatId, text } = incoming;
   if (text === null) {
     await reply(chatId, locale, "onlyText");
@@ -147,7 +157,7 @@ async function handleLinkedUpdate(incoming: TelegramIncoming, userId: string, lo
     return;
   }
 
-  const answer = await answerWithAssistant(userId, locale, history, text);
+  const answer = await answerWithAssistant(userId, locale, history, text, deadline);
   if (!answer.trim()) {
     await reply(chatId, locale, "error");
     return;
@@ -160,7 +170,8 @@ async function answerWithAssistant(
   userId: string,
   locale: Locale,
   history: TelegramTurn[],
-  text: string
+  text: string,
+  deadline: number
 ): Promise<string> {
   let bridge: GridlyChatMcpBridge | null = null;
   try {
@@ -173,7 +184,7 @@ async function answerWithAssistant(
         tools: bridge.tools,
       }),
       messages: toModelMessages(history, text),
-      abortSignal: AbortSignal.timeout(ASSISTANT_TIMEOUT_MS),
+      abortSignal: AbortSignal.timeout(Math.max(1_000, deadline - Date.now())),
       onStepEnd: createAssistantUsageRecorder(userId, true),
     });
     return result.text;

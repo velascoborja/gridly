@@ -29,7 +29,8 @@ export function TelegramCard() {
   const t = useTranslations("Settings.telegram");
   const locale = useLocale();
   const [status, setStatus] = useState<TelegramStatus | null>(null);
-  const [pendingUrl, setPendingUrl] = useState<string | null>(null);
+  // The deep link from the last Connect click, until it is used or expires.
+  const [pending, setPending] = useState<{ url: string; expiresAt: number } | null>(null);
   const [isConnecting, setIsConnecting] = useState(false);
   const [isDisconnecting, setIsDisconnecting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -41,7 +42,7 @@ export function TelegramCard() {
       if (!response.ok) throw new Error(`Failed to fetch Telegram status: ${response.status}`);
       const payload = (await response.json()) as TelegramStatus;
       setStatus(payload);
-      if (payload.linked) setPendingUrl(null);
+      if (payload.linked) setPending(null);
     } catch (loadError) {
       console.error("Failed to load Telegram status:", loadError);
     }
@@ -51,13 +52,18 @@ export function TelegramCard() {
     void loadStatus();
   }, [loadStatus]);
 
-  // While a link is pending, refresh when the user comes back from Telegram.
+  // While a link is pending, refresh when the user comes back from Telegram,
+  // and bring the Connect button back once the link expires.
   useEffect(() => {
-    if (!pendingUrl) return;
+    if (!pending) return;
     const handleFocus = () => void loadStatus();
     window.addEventListener("focus", handleFocus);
-    return () => window.removeEventListener("focus", handleFocus);
-  }, [pendingUrl, loadStatus]);
+    const expiryTimer = window.setTimeout(() => setPending(null), pending.expiresAt - Date.now());
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+      window.clearTimeout(expiryTimer);
+    };
+  }, [pending, loadStatus]);
 
   if (!status?.enabled) return null;
 
@@ -71,8 +77,8 @@ export function TelegramCard() {
     try {
       const response = await fetch("/api/user/telegram", { method: "POST" });
       if (!response.ok) throw new Error(`Failed to create Telegram link: ${response.status}`);
-      const { url } = (await response.json()) as { url: string };
-      setPendingUrl(url);
+      const { url, expiresAt } = (await response.json()) as { url: string; expiresAt: string };
+      setPending({ url, expiresAt: new Date(expiresAt).getTime() });
       // Browsers may block this after the await; the "Open Telegram" link stays as a fallback.
       window.open(url, "_blank", "noopener");
     } catch (connectError) {
@@ -90,7 +96,7 @@ export function TelegramCard() {
       const response = await fetch("/api/user/telegram", { method: "DELETE" });
       if (!response.ok) throw new Error(`Failed to disconnect Telegram: ${response.status}`);
       setStatus((current) => (current ? { ...current, linked: false, linkedAt: null, lastUsedAt: null } : current));
-      setPendingUrl(null);
+      setPending(null);
       setConfirmOpen(false);
     } catch (disconnectError) {
       console.error("Failed to disconnect Telegram:", disconnectError);
@@ -140,13 +146,13 @@ export function TelegramCard() {
         ) : (
           <div className="space-y-3">
             <p className="text-xs text-muted-foreground">{t("privacy")}</p>
-            {pendingUrl ? (
+            {pending ? (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-muted-foreground" role="status">
                   {t("pending")}
                 </p>
                 <a
-                  href={pendingUrl}
+                  href={pending.url}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
