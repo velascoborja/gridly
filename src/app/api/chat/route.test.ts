@@ -55,11 +55,12 @@ test("scope guard fails open and uses a cheap configurable classifier", () => {
 
 test("MCP bridge connects in memory and fail-safe requires approval for every non-read-only tool", () => {
   assert.match(bridge, /InMemoryTransport\.createLinkedPair\(\)/);
-  assert.match(bridge, /createGridlyMcpServer\(userId, "write"\)/);
   assert.match(bridge, /createMCPClient\(/);
   assert.match(bridge, /protocolVersionDiscovery: false/);
   assert.match(bridge, /annotations\?\.readOnlyHint === true/);
   assert.match(bridge, /needsApproval: true/);
+  assert.match(bridge, /createGridlyMcpServer\(userId, scope\)/);
+  assert.match(bridge, /if \(includeMetricsTool\)/);
 });
 
 test("preview and usage routes require authentication, disable caching, and preview never writes", () => {

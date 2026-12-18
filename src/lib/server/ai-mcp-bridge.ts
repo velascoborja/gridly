@@ -3,6 +3,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 import { METRICS_TOOL_NAME } from "@/lib/ai-chat";
+import type { McpTokenScope } from "@/lib/mcp-tokens";
 import { createGridlyMcpServer } from "./mcp-server";
 
 function wrapInMemoryTransport(transport: InMemoryTransport): MCPTransport {
@@ -59,8 +60,18 @@ export interface GridlyChatMcpBridge {
  * declaring `annotations.readOnlyHint === true` execute autonomously; all other
  * MCP tools are wrapped with `needsApproval: true`.
  */
-export async function createGridlyChatMcpBridge(userId: string): Promise<GridlyChatMcpBridge> {
-  const server = createGridlyMcpServer(userId, "write");
+export interface GridlyChatMcpBridgeOptions {
+  /** "read" registers only the read tools (used by the read-only Telegram channel). */
+  scope?: McpTokenScope;
+  /** Registers the UI-only `show_metrics` tool. */
+  includeMetricsTool?: boolean;
+}
+
+export async function createGridlyChatMcpBridge(
+  userId: string,
+  { scope = "write", includeMetricsTool = true }: GridlyChatMcpBridgeOptions = {}
+): Promise<GridlyChatMcpBridge> {
+  const server = createGridlyMcpServer(userId, scope);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
 
   let mcpClient: MCPClient | null = null;
@@ -106,12 +117,14 @@ export async function createGridlyChatMcpBridge(userId: string): Promise<GridlyC
       }
     }
 
-    tools[METRICS_TOOL_NAME] = tool({
-      description:
-        "Display 2 to 3 compact financial figures side by side (for example a year-over-year comparison or period summary). Use sparingly only when side-by-side cards make the numbers clearer than prose.",
-      inputSchema: showMetricsInputSchema,
-      execute: async (input) => input,
-    });
+    if (includeMetricsTool) {
+      tools[METRICS_TOOL_NAME] = tool({
+        description:
+          "Display 2 to 3 compact financial figures side by side (for example a year-over-year comparison or period summary). Use sparingly only when side-by-side cards make the numbers clearer than prose.",
+        inputSchema: showMetricsInputSchema,
+        execute: async (input) => input,
+      });
+    }
 
     return {
       tools,

@@ -68,7 +68,7 @@ export function buildAssistantModelSettings(input: {
   return {
     model: gateway(getAiChatModel()),
     ...(reasoningEffort ? { reasoning: reasoningEffort } : {}),
-    system: buildAssistantSystemPrompt(input.context),
+    system: buildAssistantSystemPrompt(input.context, new Date(), input.channel),
     tools: input.tools,
     stopWhen: isStepCount(MAX_TOOL_STEPS),
     maxOutputTokens: getAiChatMaxOutputTokens(),
