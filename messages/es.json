@@ -1292,5 +1292,22 @@
       "invalidTitle": "Solicitud de acceso no válida",
       "invalidDescription": "El enlace de autorización está incompleto o ha caducado. Vuelve a conectar desde la aplicación."
     }
+  },
+  "Telegram": {
+    "notLinked": "Para usar el asistente de Gridly, conecta tu cuenta desde Ajustes: {url}",
+    "linked": "Cuenta conectada. Pregúntame por tus ingresos, gastos o ahorro. Desde aquí solo puedo consultar; los cambios se hacen en la app.",
+    "alreadyLinked": "Tu cuenta ya está conectada. Escríbeme tu pregunta.",
+    "linkInvalid": "El enlace no es válido o ha caducado. Genera uno nuevo desde Ajustes en Gridly.",
+    "accountInUse": "Esta cuenta de Telegram ya está conectada a otro usuario de Gridly.",
+    "unlinked": "Cuenta desconectada. Puedes volver a conectarla desde Ajustes.",
+    "historyCleared": "Conversación reiniciada.",
+    "help": "Pregúntame por tus datos de Gridly, por ejemplo «¿Cuánto ahorré en noviembre?». Comandos: /nuevo reinicia la conversación, /desvincular desconecta tu cuenta.",
+    "onlyText": "Por ahora solo entiendo mensajes de texto.",
+    "tooLong": "El mensaje es demasiado largo. Resúmelo en menos de 4.000 caracteres.",
+    "monthlyLimit": "Has alcanzado el límite mensual del asistente. Se renueva el día 1.",
+    "error": "No he podido responder. Inténtalo de nuevo en un momento.",
+    "commandNew": "Reinicia la conversación",
+    "commandHelp": "Qué puedo hacer",
+    "commandUnlink": "Desconecta tu cuenta de Gridly"
   }
 }

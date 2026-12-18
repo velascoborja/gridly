@@ -1292,5 +1292,22 @@
       "invalidTitle": "Invalid access request",
       "invalidDescription": "The authorization link is incomplete or has expired. Connect again from the app."
     }
+  },
+  "Telegram": {
+    "notLinked": "To use the Gridly assistant, connect your account from Settings: {url}",
+    "linked": "Account connected. Ask me about your income, expenses or savings. Here I can only look things up; changes are made in the app.",
+    "alreadyLinked": "Your account is already connected. Send me your question.",
+    "linkInvalid": "This link is invalid or has expired. Create a new one from Settings in Gridly.",
+    "accountInUse": "This Telegram account is already connected to another Gridly user.",
+    "unlinked": "Account disconnected. You can connect it again from Settings.",
+    "historyCleared": "Conversation restarted.",
+    "help": "Ask me about your Gridly data, for example \"How much did I save in November?\". Commands: /new restarts the conversation, /unlink disconnects your account.",
+    "onlyText": "For now I only understand text messages.",
+    "tooLong": "That message is too long. Keep it under 4,000 characters.",
+    "monthlyLimit": "You have reached the assistant's monthly limit. It resets on the 1st.",
+    "error": "I couldn't answer. Please try again in a moment.",
+    "commandNew": "Restart the conversation",
+    "commandHelp": "What I can do",
+    "commandUnlink": "Disconnect your Gridly account"
   }
 }
