@@ -214,8 +214,12 @@ export async function POST(request: Request) {
       },
     });
 
+    // Reasoning parts travel to the client so they come back in the next turn's
+    // history: some reasoning models (e.g. reflection/beam-contributor) reject a
+    // conversation whose earlier assistant messages lack their reasoning. The UI
+    // only renders text and tool parts, so reasoning is never shown.
     return result.toUIMessageStreamResponse({
-      sendReasoning: false,
+      sendReasoning: true,
       headers: NO_STORE,
     });
   } catch (error) {

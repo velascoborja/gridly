@@ -49,7 +49,7 @@ All endpoints require an authenticated session (`getSessionUser()`) and return `
 
 | Method | Route | Role |
 |---|---|---|
-| `POST` | `/api/chat` | Validates messages (max 60 messages, 4,000 chars per user message) and `ChatScreenContext`, checks the monthly EUR limit on new user turns (`429 monthlyLimitReached` if reached; approval continuations for an already-started turn are allowed to finish), runs the scope guard on new user turns (localized refusal stream if off-topic), streams via `streamText` (`maxDuration = 120`, `stopWhen: isStepCount(8)`, `sendReasoning: false`), and records per-step usage in `onStepEnd`. |
+| `POST` | `/api/chat` | Validates messages (max 60 messages, 4,000 chars per user message) and `ChatScreenContext`, checks the monthly EUR limit on new user turns (`429 monthlyLimitReached` if reached; approval continuations for an already-started turn are allowed to finish), runs the scope guard on new user turns (localized refusal stream if off-topic), streams via `streamText` (`maxDuration = 120`, `stopWhen: isStepCount(8)`, `sendReasoning: true` so reasoning parts come back in later turns' history, which models such as `reflection/beam-contributor` require; the UI renders only text and tool parts, so reasoning stays hidden), and records per-step usage in `onStepEnd`. |
 | `POST` | `/api/chat/preview` | Validates `{ toolName, input }` against `isWriteMcpTool` and runs `computeWriteActionPreview(userId, toolName, input)` to return a read-only `WriteActionPreview`. |
 | `GET` | `/api/chat/usage` | Returns the user's current `AiUsageSnapshot` (enabled state, model, month key, EUR used, limit, remaining, percentage, request/token counts, and next UTC month reset timestamp). |
 

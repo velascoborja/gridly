@@ -36,7 +36,7 @@ test("chat route uses Vercel AI Gateway, configurable reasoning effort, usage re
   assert.match(chatRoute, /onAbort:/);
   assert.match(chatRoute, /onError:/);
   assert.match(chatRoute, /activeBridge\.close\(\)/);
-  assert.match(chatRoute, /sendReasoning: false/);
+  assert.match(chatRoute, /sendReasoning: true/);
 });
 
 test("chat route runs the scope guard on new user turns before opening the MCP bridge or streaming", () => {
