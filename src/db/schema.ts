@@ -1,4 +1,4 @@
-import { pgTable, serial, integer, numeric, text, timestamp, unique, primaryKey, boolean, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, numeric, text, timestamp, unique, primaryKey, boolean, jsonb, bigint } from "drizzle-orm/pg-core";
 
 export const users = pgTable("users", {
   id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
@@ -266,3 +266,37 @@ export const aiMonthlyUsage = pgTable(
   },
   (t) => [unique().on(t.userId, t.monthKey)]
 );
+
+// Telegram channel of the AI assistant (read-only). One Telegram account per
+// user; see docs/features/telegram-assistant.md.
+export const telegramLinks = pgTable("telegram_links", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .unique()
+    .references(() => users.id, { onDelete: "cascade" }),
+  telegramUserId: bigint("telegram_user_id", { mode: "number" }).notNull().unique(),
+  chatId: bigint("chat_id", { mode: "number" }).notNull(),
+  // Highest Telegram update_id handled; retried updates at or below it are ignored.
+  lastUpdateId: bigint("last_update_id", { mode: "number" }).notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  lastUsedAt: timestamp("last_used_at"),
+});
+
+// Single-use deep-link tokens; only SHA-256 hashes are stored.
+export const telegramLinkTokens = pgTable("telegram_link_tokens", {
+  tokenHash: text("token_hash").primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at").notNull(),
+});
+
+// Last few user/assistant texts, JSON encrypted with encryptSecret.
+export const telegramConversations = pgTable("telegram_conversations", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  messages: text("messages").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});

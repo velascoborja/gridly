@@ -1,0 +1,172 @@
+import { and, eq, gt, lt, ne } from "drizzle-orm";
+import { db } from "@/db";
+import { telegramConversations, telegramLinks, telegramLinkTokens, users } from "@/db/schema";
+import {
+  isTelegramConversationExpired,
+  TELEGRAM_LINK_TOKEN_TTL_MS,
+  type TelegramTurn,
+} from "@/lib/telegram";
+import { decryptField, encryptSecret } from "@/lib/server/encryption";
+import { generateTelegramLinkToken, hashTelegramLinkToken } from "./crypto";
+
+// Data access for the Telegram channel. See docs/features/telegram-assistant.md.
+
+/** Creates a single-use link token, replacing any previous one for the user. */
+export async function createTelegramLinkToken(
+  userId: string,
+  now: Date = new Date()
+): Promise<{ token: string; expiresAt: Date }> {
+  await db.delete(telegramLinkTokens).where(eq(telegramLinkTokens.userId, userId));
+  await db.delete(telegramLinkTokens).where(lt(telegramLinkTokens.expiresAt, now));
+
+  const token = generateTelegramLinkToken();
+  const expiresAt = new Date(now.getTime() + TELEGRAM_LINK_TOKEN_TTL_MS);
+  await db.insert(telegramLinkTokens).values({
+    tokenHash: hashTelegramLinkToken(token),
+    userId,
+    expiresAt,
+  });
+  return { token, expiresAt };
+}
+
+export type ConsumeTelegramLinkResult =
+  | { status: "linked"; userId: string }
+  | { status: "invalid" }
+  | { status: "in_use" };
+
+/**
+ * Consumes a link token (single use, only before it expires) and links the
+ * Telegram account to its user. A Telegram account already linked to another
+ * user is refused; the consumed token is not restored.
+ */
+export async function consumeTelegramLinkToken(
+  token: string,
+  telegramUserId: number,
+  chatId: number
+): Promise<ConsumeTelegramLinkResult> {
+  const [consumed] = await db
+    .delete(telegramLinkTokens)
+    .where(
+      and(
+        eq(telegramLinkTokens.tokenHash, hashTelegramLinkToken(token)),
+        gt(telegramLinkTokens.expiresAt, new Date())
+      )
+    )
+    .returning({ userId: telegramLinkTokens.userId });
+  if (!consumed) return { status: "invalid" };
+
+  const [otherUser] = await db
+    .select({ id: telegramLinks.id })
+    .from(telegramLinks)
+    .where(and(eq(telegramLinks.telegramUserId, telegramUserId), ne(telegramLinks.userId, consumed.userId)))
+    .limit(1);
+  if (otherUser) return { status: "in_use" };
+
+  const now = new Date();
+  await db
+    .insert(telegramLinks)
+    .values({ userId: consumed.userId, telegramUserId, chatId, lastUpdateId: 0, createdAt: now })
+    .onConflictDoUpdate({
+      target: telegramLinks.userId,
+      set: { telegramUserId, chatId, lastUpdateId: 0, createdAt: now, lastUsedAt: null },
+    });
+  await db.delete(telegramConversations).where(eq(telegramConversations.userId, consumed.userId));
+
+  return { status: "linked", userId: consumed.userId };
+}
+
+export async function findTelegramLinkUserId(telegramUserId: number): Promise<string | null> {
+  const [row] = await db
+    .select({ userId: telegramLinks.userId })
+    .from(telegramLinks)
+    .where(eq(telegramLinks.telegramUserId, telegramUserId))
+    .limit(1);
+  return row?.userId ?? null;
+}
+
+/**
+ * Marks an update as handled. Returns false when it was already handled (a
+ * Telegram retry) or the account is not linked, so each update is answered once.
+ */
+export async function claimTelegramUpdate(telegramUserId: number, updateId: number): Promise<boolean> {
+  const rows = await db
+    .update(telegramLinks)
+    .set({ lastUpdateId: updateId, lastUsedAt: new Date() })
+    .where(and(eq(telegramLinks.telegramUserId, telegramUserId), lt(telegramLinks.lastUpdateId, updateId)))
+    .returning({ id: telegramLinks.id });
+  return rows.length > 0;
+}
+
+export async function getTelegramLinkStatus(
+  userId: string
+): Promise<{ linked: boolean; linkedAt: Date | null; lastUsedAt: Date | null }> {
+  const [row] = await db
+    .select({ createdAt: telegramLinks.createdAt, lastUsedAt: telegramLinks.lastUsedAt })
+    .from(telegramLinks)
+    .where(eq(telegramLinks.userId, userId))
+    .limit(1);
+  return row
+    ? { linked: true, linkedAt: row.createdAt, lastUsedAt: row.lastUsedAt }
+    : { linked: false, linkedAt: null, lastUsedAt: null };
+}
+
+export async function deleteTelegramLink(userId: string): Promise<void> {
+  await db.delete(telegramLinks).where(eq(telegramLinks.userId, userId));
+  await db.delete(telegramLinkTokens).where(eq(telegramLinkTokens.userId, userId));
+  await db.delete(telegramConversations).where(eq(telegramConversations.userId, userId));
+}
+
+export async function deleteTelegramLinkByTelegramUser(telegramUserId: number): Promise<void> {
+  const [row] = await db
+    .delete(telegramLinks)
+    .where(eq(telegramLinks.telegramUserId, telegramUserId))
+    .returning({ userId: telegramLinks.userId });
+  if (row) {
+    await db.delete(telegramConversations).where(eq(telegramConversations.userId, row.userId));
+  }
+}
+
+function parseHistory(value: unknown): TelegramTurn[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (turn): turn is TelegramTurn =>
+      typeof turn === "object" &&
+      turn !== null &&
+      (turn.role === "user" || turn.role === "assistant") &&
+      typeof turn.text === "string"
+  );
+}
+
+/** The stored history, or [] when there is none, it expired or it can't be read. */
+export async function loadTelegramConversation(userId: string, now: Date = new Date()): Promise<TelegramTurn[]> {
+  const [row] = await db
+    .select()
+    .from(telegramConversations)
+    .where(eq(telegramConversations.userId, userId))
+    .limit(1);
+  if (!row || isTelegramConversationExpired(row.updatedAt, now)) return [];
+  try {
+    return parseHistory(JSON.parse(decryptField(row.messages)));
+  } catch (error) {
+    console.error("Failed to read Telegram conversation, starting fresh:", error);
+    return [];
+  }
+}
+
+export async function saveTelegramConversation(userId: string, history: TelegramTurn[]): Promise<void> {
+  const messages = encryptSecret(JSON.stringify(history));
+  const updatedAt = new Date();
+  await db
+    .insert(telegramConversations)
+    .values({ userId, messages, updatedAt })
+    .onConflictDoUpdate({ target: telegramConversations.userId, set: { messages, updatedAt } });
+}
+
+export async function clearTelegramConversation(userId: string): Promise<void> {
+  await db.delete(telegramConversations).where(eq(telegramConversations.userId, userId));
+}
+
+export async function getUserLocale(userId: string): Promise<"es" | "en"> {
+  const [row] = await db.select({ language: users.language }).from(users).where(eq(users.id, userId)).limit(1);
+  return row?.language === "en" ? "en" : "es";
+}
