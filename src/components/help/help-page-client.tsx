@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 type Tab = "months" | "year" | "evolution" | "settings";
 
-export function HelpPageClient() {
+export function HelpPageClient({ telegramEnabled = false }: { telegramEnabled?: boolean }) {
   const [activeTab, setActiveTab] = useState<Tab>("months");
   const t = useTranslations("Help");
 
@@ -53,7 +53,11 @@ export function HelpPageClient() {
       { title: t("tagMgmtTitle"), summary: t("tagMgmtSummary"), detail: t("tagMgmtDetail") },
       { title: t("languageTitle"), summary: t("languageSummary"), detail: t("languageDetail") },
       { title: t("shortcutsTitle"), summary: t("shortcutsSummary"), detail: t("shortcutsDetail") },
-      { title: t("aiAssistantTitle"), summary: t("aiAssistantSummary"), detail: t("aiAssistantDetail") },
+      {
+        title: t("aiAssistantTitle"),
+        summary: t("aiAssistantSummary"),
+        detail: telegramEnabled ? `${t("aiAssistantDetail")} ${t("aiAssistantTelegram")}` : t("aiAssistantDetail"),
+      },
       { title: t("deleteTitle"), summary: t("deleteSummary"), detail: t("deleteDetail") },
     ],
   };

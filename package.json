@@ -9,7 +9,9 @@
     "lint": "eslint",
     "test": "node --test",
     "test:integration": "node --env-file-if-exists=.env --test integration/*.integration.mjs",
-    "eval:assistant-scope": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/eval-assistant-scope.ts"
+    "eval:assistant-scope": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/eval-assistant-scope.ts",
+    "telegram:set-webhook": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/telegram-set-webhook.ts",
+    "telegram:dev-poll": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/telegram-dev-poll.ts"
   },
   "dependencies": {
     "@ai-sdk/gateway": "^4.0.162",

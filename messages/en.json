@@ -120,6 +120,20 @@
       "disconnecting": "Disconnecting...",
       "connectedAppsLoadError": "Connected apps couldn't be loaded.",
       "revokeAppError": "The app couldn't be disconnected. Check your connection and try again."
+    },
+    "telegram": {
+      "title": "Telegram",
+      "description": "Ask the assistant from Telegram. Read-only: changes are made in the app.",
+      "privacy": "Messages go through Telegram's servers and are not end-to-end encrypted.",
+      "connect": "Connect Telegram",
+      "pending": "Open Telegram and tap Start. The link expires in 10 minutes.",
+      "openAgain": "Open Telegram",
+      "connectedSince": "Connected since {date}",
+      "disconnect": "Disconnect",
+      "disconnectConfirmTitle": "Disconnect Telegram?",
+      "disconnectConfirm": "The saved conversation will be deleted and the bot will stop answering until you connect it again.",
+      "cancel": "Cancel",
+      "error": "The action couldn't be completed."
     }
   },
   "KeyboardShortcuts": {
@@ -1157,6 +1171,7 @@
     "aiAssistantTitle": "AI Assistant",
     "aiAssistantSummary": "Ask about your numbers or request confirmed changes from any screen (Cmd+J).",
     "aiAssistantDetail": "Open the assistant from the top bar or with Cmd+J to query income, expenses, savings, tags, and multi-year evolution. It can also add, edit, or delete entries and adjust month or year values, always showing a confirmation card with the impact on your balances before saving.",
+    "aiAssistantTelegram": "You can also ask it from Telegram, read-only, by connecting your account in Settings.",
     "deleteTitle": "Delete account",
     "deleteSummary": "Permanently delete your account and all your data (requires typing a confirmation phrase).",
     "deleteDetail": "Account deletion permanently removes all your years, months, entries, and tags. The action requires typing a confirmation phrase and cannot be undone."
@@ -1292,5 +1307,22 @@
       "invalidTitle": "Invalid access request",
       "invalidDescription": "The authorization link is incomplete or has expired. Connect again from the app."
     }
+  },
+  "Telegram": {
+    "notLinked": "To use the Gridly assistant, connect your account from Settings: {url}",
+    "linked": "Account connected. Ask me about your income, expenses or savings. Here I can only look things up; changes are made in the app.",
+    "alreadyLinked": "Your account is already connected. Send me your question.",
+    "linkInvalid": "This link is invalid or has expired. Create a new one from Settings in Gridly.",
+    "accountInUse": "This Telegram account is already connected to another Gridly user.",
+    "unlinked": "Account disconnected. You can connect it again from Settings.",
+    "historyCleared": "Conversation restarted.",
+    "help": "Ask me about your Gridly data, for example \"How much did I save in November?\". Commands: /new restarts the conversation, /unlink disconnects your account.",
+    "onlyText": "For now I only understand text messages.",
+    "tooLong": "That message is too long. Keep it under 4,000 characters.",
+    "monthlyLimit": "You have reached the assistant's monthly limit. It resets on the 1st.",
+    "error": "I couldn't answer. Please try again in a moment.",
+    "commandNew": "Restart the conversation",
+    "commandHelp": "What I can do",
+    "commandUnlink": "Disconnect your Gridly account"
   }
 }

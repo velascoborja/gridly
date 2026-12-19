@@ -39,3 +39,27 @@ test("buildAssistantSystemPrompt includes locale, active screen context, and con
   assert.match(enPrompt, /Always respond in English/);
   assert.match(enPrompt, /view="evolution", year=2026, month=11/);
 });
+
+const channelCtx = { locale: "es", currentYear: null, currentMonth: null, view: "overview", availableYears: [] } as const;
+const channelNow = new Date("2026-12-18T10:00:00Z");
+
+test("web prompt is unchanged when channel is omitted", () => {
+  assert.equal(
+    buildAssistantSystemPrompt({ ...channelCtx, availableYears: [] }, channelNow),
+    buildAssistantSystemPrompt({ ...channelCtx, availableYears: [] }, channelNow, "web")
+  );
+  assert.match(buildAssistantSystemPrompt({ ...channelCtx, availableYears: [] }, channelNow), /confirmation card/);
+});
+
+test("telegram prompt is read-only, has no screen and no UI-only tools", () => {
+  const prompt = buildAssistantSystemPrompt({ ...channelCtx, availableYears: [] }, channelNow, "telegram");
+  assert.match(prompt, /Telegram/);
+  assert.match(prompt, /read-only: you cannot create, edit or delete data here/);
+  assert.match(prompt, /link to the relevant Gridly screen/);
+  assert.match(prompt, /Do not use Markdown tables/);
+  assert.doesNotMatch(prompt, /show_metrics/);
+  assert.doesNotMatch(prompt, /confirmation card/);
+  assert.doesNotMatch(prompt, /User's current screen/);
+  assert.match(prompt, /## Scope/);
+  assert.match(prompt, /Never output external URLs/);
+});

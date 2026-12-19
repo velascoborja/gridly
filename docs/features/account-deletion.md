@@ -19,4 +19,4 @@ Account deletion uses a two-step `AlertDialog` flow:
 
 The final delete button sets `isDeleting` before calling the API, disables duplicate submissions, exposes `aria-busy`, and shows localized pending text. On success, the browser navigates to the localized landing page with `accountDeleted=1`. On failure, the dialog remains usable and a localized error is shown in the danger zone.
 
-Related rows (years, months, entries, tags, MCP tokens, OAuth codes and connected-app grants, AI usage) are removed by `ON DELETE CASCADE` foreign keys on `users.id`.
+Related rows (years, months, entries, tags, MCP tokens, OAuth codes and connected-app grants, AI usage, Telegram links, link tokens and conversations) are removed by `ON DELETE CASCADE` foreign keys on `users.id`.

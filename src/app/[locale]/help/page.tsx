@@ -1,6 +1,7 @@
 import { AppShell } from "@/components/layout/app-shell";
 import { HelpPageClient } from "@/components/help/help-page-client";
 import { requireSessionUser } from "@/lib/server/session";
+import { isTelegramEnabled } from "@/lib/server/telegram/config";
 import { getYearsForUser } from "@/lib/server/year-data";
 import { pickDefaultYear } from "@/lib/server/year-navigation";
 
@@ -20,7 +21,7 @@ export default async function HelpPage() {
       years={years.length > 0 ? years : [defaultYear]}
       user={user}
     >
-      <HelpPageClient />
+      <HelpPageClient telegramEnabled={isTelegramEnabled()} />
     </AppShell>
   );
 }

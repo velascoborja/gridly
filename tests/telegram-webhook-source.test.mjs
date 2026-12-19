@@ -1,0 +1,86 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const route = read("../src/app/api/telegram/webhook/route.ts");
+const handler = read("../src/lib/server/telegram/handle-update.ts");
+const api = read("../src/lib/server/telegram/api.ts");
+const config = read("../src/lib/server/telegram/config.ts");
+const es = JSON.parse(read("../messages/es.json"));
+const en = JSON.parse(read("../messages/en.json"));
+const envExample = read("../.env.example");
+
+test("webhook checks enablement and secret before parsing, and answers before processing", () => {
+  const i = (s) => route.indexOf(s);
+  assert.ok(i("isTelegramEnabled()") >= 0);
+  assert.ok(i("isValidTelegramWebhookSecret(") > i("isTelegramEnabled()"));
+  assert.ok(i("parseTelegramUpdate(") > i("isValidTelegramWebhookSecret("));
+  assert.ok(i("after(") > i("parseTelegramUpdate("));
+  assert.match(route, /status: 404/);
+  assert.match(route, /status: 401/);
+  assert.match(route, /x-telegram-bot-api-secret-token/);
+  assert.match(route, /maxDuration = 120/);
+  assert.doesNotMatch(route, /await handleTelegramUpdate/);
+});
+
+test("handler dedupes, gates and only opens a read-only bridge", () => {
+  const i = (s) => handler.indexOf(s);
+  assert.ok(i("claimTelegramUpdate(incoming.updateId)") >= 0);
+  assert.ok(i("claimTelegramUpdate(incoming.updateId)") < i("findTelegramLinkUserId("), "unlinked updates are deduped too");
+  assert.ok(i("claimTelegramUpdate(incoming.updateId)") < i("gateAssistantTurn("));
+  assert.ok(i("gateAssistantTurn(") < i("createGridlyChatMcpBridge("));
+  assert.match(handler, /createGridlyChatMcpBridge\(userId, \{ scope: "read", includeMetricsTool: false \}\)/);
+  assert.match(handler, /channel: "telegram"/);
+  assert.match(handler, /finally \{[\s\S]*bridge[\s\S]*close\(\)/);
+  assert.doesNotMatch(handler, /scope: "write"/);
+  assert.match(handler, /createAssistantUsageRecorder\(userId, true\)/);
+  assert.match(handler, /saveTelegramConversation\(/);
+});
+
+test("the whole turn shares one time budget that ends before the route's max duration", () => {
+  assert.match(handler, /const deadline = Date\.now\(\) \+ TURN_BUDGET_MS;/);
+  assert.match(handler, /TURN_BUDGET_MS = 95_000/);
+  assert.match(handler, /abortSignal: AbortSignal\.timeout\(Math\.max\(1_000, deadline - Date\.now\(\)\)\)/);
+  assert.doesNotMatch(handler, /ASSISTANT_TIMEOUT_MS/);
+});
+
+test("Telegram messages exist in both locales", () => {
+  for (const key of ["notLinked", "linked", "alreadyLinked", "linkInvalid", "accountInUse", "unlinked", "historyCleared", "help", "onlyText", "tooLong", "monthlyLimit", "error"]) {
+    assert.ok(es.Telegram?.[key] && en.Telegram?.[key], key);
+  }
+  assert.match(es.Telegram.notLinked, /\{url\}/);
+  assert.match(en.Telegram.notLinked, /\{url\}/);
+});
+
+test("Telegram API client never logs the bot token and falls back to plain text", () => {
+  assert.doesNotMatch(api, /console\.\w+\([^)]*TELEGRAM_BOT_TOKEN/);
+  assert.doesNotMatch(api, /console\.\w+\([^)]*getTelegramBotToken/);
+  assert.match(api, /stripTelegramHtml\(/);
+  assert.match(api, /parse_mode: "HTML"/);
+  assert.match(api, /chunkMarkdown\(/);
+});
+
+test("the channel needs the bot token, username, webhook secret and the assistant", () => {
+  for (const name of ["TELEGRAM_BOT_TOKEN", "TELEGRAM_BOT_USERNAME", "TELEGRAM_WEBHOOK_SECRET"]) {
+    assert.match(config, new RegExp(name));
+    assert.match(envExample, new RegExp(`^${name}=`, "m"));
+  }
+  assert.match(config, /isAiAssistantEnabled\(\)/);
+});
+
+test("a rate-limited send waits Telegram's retry_after once instead of leaving a half-sent answer", () => {
+  assert.match(api, /readonly retryAfterSeconds/);
+  assert.match(api, /parameters\?\.retry_after/);
+  assert.match(api, /error\.status !== 429/);
+  assert.match(api, /MAX_RETRY_AFTER_SECONDS = 5/);
+});
+
+test("the bot's Settings link carries the locale, like every app route", () => {
+  assert.match(handler, /url: `\$\{getAppUrl\(\)\}\/\$\{locale\}\/settings`/);
+});
+
+test("bot links use the same public origin as the rest of the app, also without NEXT_PUBLIC_APP_URL", () => {
+  assert.match(config, /import \{ getPublicSiteOrigin \} from "@\/lib\/public-seo";/);
+  assert.match(config, /return getPublicSiteOrigin\(process\.env\);/);
+});

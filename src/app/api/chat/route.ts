@@ -1,28 +1,20 @@
-import { gateway } from "@ai-sdk/gateway";
 import {
   convertToModelMessages,
   createUIMessageStream,
   createUIMessageStreamResponse,
-  isStepCount,
   streamText,
   type UIMessage,
 } from "ai";
 import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import type { ChatScreenContext } from "@/lib/ai-chat";
-import { extractStepCostUsd } from "@/lib/ai-usage";
-import { shouldBlockScopeVerdict } from "@/lib/ai-scope";
 import { createGridlyChatMcpBridge } from "@/lib/server/ai-mcp-bridge";
-import { classifyAssistantScope, isAiScopeGuardEnabled } from "@/lib/server/ai-scope-guard";
-import { buildAssistantSystemPrompt } from "@/lib/server/ai-system-prompt";
+import { isAiAssistantEnabled } from "@/lib/server/ai-usage";
 import {
-  getAiChatMaxOutputTokens,
-  getAiChatModel,
-  getAiChatReasoningEffort,
-  getUserMonthlyAiUsage,
-  isAiAssistantEnabled,
-  recordAiUsageStep,
-} from "@/lib/server/ai-usage";
+  buildAssistantModelSettings,
+  createAssistantUsageRecorder,
+  gateAssistantTurn,
+} from "@/lib/server/assistant-engine";
 import { getSessionUser } from "@/lib/server/session";
 
 export const dynamic = "force-dynamic";
@@ -31,7 +23,6 @@ export const maxDuration = 120;
 const NO_STORE = { "Cache-Control": "no-store" };
 const MAX_MESSAGES = 60;
 const MAX_USER_MESSAGE_CHARS = 4000;
-const MAX_TOOL_STEPS = 8;
 
 const screenContextSchema = z.object({
   locale: z.enum(["es", "en"]).default("es"),
@@ -114,23 +105,6 @@ export async function POST(request: Request) {
 
   const newUserTurn = isNewUserTurn(uiMessages);
 
-  // Enforce monthly EUR cap before starting new user turns (approval continuations
-  // for an already-started turn are allowed to finish cleanly).
-  if (newUserTurn) {
-    try {
-      const usage = await getUserMonthlyAiUsage(user.id);
-      if (usage.isLimitReached) {
-        return Response.json(
-          { error: "monthlyLimitReached", usage },
-          { status: 429, headers: NO_STORE }
-        );
-      }
-    } catch (error) {
-      console.error("Failed to check AI monthly usage:", error);
-      return Response.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE });
-    }
-  }
-
   const context: ChatScreenContext = parsed.data.context ?? {
     locale: "es",
     currentYear: null,
@@ -139,26 +113,26 @@ export async function POST(request: Request) {
     availableYears: [],
   };
 
-  // Scope guard: a cheap classifier screens every new user turn before the main
-  // model runs. Off-topic turns get a fixed localized refusal; classifier
-  // failures fail open and the system prompt's scope rules still apply.
-  if (newUserTurn && isAiScopeGuardEnabled()) {
-    let blocked = false;
+  // New user turns pass the monthly EUR cap and the scope guard first; approval
+  // continuations for an already-started turn are allowed to finish cleanly.
+  if (newUserTurn) {
+    let gate: Awaited<ReturnType<typeof gateAssistantTurn>>;
     try {
-      const scope = await classifyAssistantScope(uiMessages, request.signal);
-      blocked = shouldBlockScopeVerdict(scope.verdict);
-      await recordAiUsageStep(user.id, {
-        costUsd: scope.costUsd,
-        inputTokens: scope.inputTokens,
-        outputTokens: scope.outputTokens,
-        incrementRequests: blocked,
-      }).catch((usageError) => {
-        console.error("Failed to record AI scope guard usage:", usageError);
-      });
-    } catch {
-      return new Response(null, { status: 499, headers: NO_STORE });
+      gate = await gateAssistantTurn(user.id, uiMessages, request.signal);
+    } catch (error) {
+      if (request.signal.aborted) {
+        return new Response(null, { status: 499, headers: NO_STORE });
+      }
+      console.error("Failed to check AI monthly usage:", error);
+      return Response.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE });
     }
-    if (blocked) {
+    if (gate.status === "limit_reached") {
+      return Response.json(
+        { error: "monthlyLimitReached", usage: gate.usage },
+        { status: 429, headers: NO_STORE }
+      );
+    }
+    if (gate.status === "out_of_scope") {
       return buildScopeRefusalResponse(context.locale);
     }
   }
@@ -171,37 +145,13 @@ export async function POST(request: Request) {
       tools: bridge.tools,
     });
 
-    const reasoningEffort = getAiChatReasoningEffort();
-    let requestCounted = false;
     const activeBridge = bridge;
 
     const result = streamText({
-      model: gateway(getAiChatModel()),
-      ...(reasoningEffort ? { reasoning: reasoningEffort } : {}),
-      system: buildAssistantSystemPrompt(context),
+      ...buildAssistantModelSettings({ channel: "web", context, tools: activeBridge.tools }),
       messages: modelMessages,
-      tools: activeBridge.tools,
-      stopWhen: isStepCount(MAX_TOOL_STEPS),
-      maxOutputTokens: getAiChatMaxOutputTokens(),
       abortSignal: request.signal,
-      onStepEnd: async (event) => {
-        const stepCostUsd = extractStepCostUsd(
-          event.providerMetadata as Record<string, unknown> | undefined,
-          event.usage
-        );
-        const shouldCountRequest = newUserTurn && !requestCounted;
-        requestCounted = true;
-        try {
-          await recordAiUsageStep(user.id, {
-            costUsd: stepCostUsd,
-            inputTokens: event.usage?.inputTokens ?? 0,
-            outputTokens: event.usage?.outputTokens ?? 0,
-            incrementRequests: shouldCountRequest,
-          });
-        } catch (usageError) {
-          console.error("Failed to record AI monthly usage:", usageError);
-        }
-      },
+      onStepEnd: createAssistantUsageRecorder(user.id, newUserTurn),
       onEnd: async () => {
         await activeBridge.close();
       },
