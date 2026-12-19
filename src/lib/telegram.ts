@@ -131,7 +131,13 @@ function splitOversizedParagraph(paragraph: string, maxChars: number): string[] 
     if (line.length > maxChars) {
       if (current) pieces.push(current);
       current = "";
-      for (let i = 0; i < line.length; i += maxChars) pieces.push(line.slice(i, i + maxChars));
+      for (let i = 0; i < line.length; ) {
+        let end = Math.min(i + maxChars, line.length);
+        // Don't cut between the two halves of an emoji (a UTF-16 surrogate pair).
+        if (end < line.length && /[\uD800-\uDBFF]/.test(line[end - 1])) end -= 1;
+        pieces.push(line.slice(i, end));
+        i = end;
+      }
     } else if (!current) {
       current = line;
     } else if (current.length + 1 + line.length <= maxChars) {

@@ -1,4 +1,4 @@
-import { and, eq, gt, lt, ne } from "drizzle-orm";
+import { and, eq, gt, lt, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   telegramConversations,
@@ -177,13 +177,21 @@ export async function loadTelegramConversation(userId: string, now: Date = new D
   }
 }
 
+/**
+ * Stores the history only while the user is still linked, in one statement, so
+ * a turn that finishes after the user unlinked doesn't leave a conversation behind.
+ */
 export async function saveTelegramConversation(userId: string, history: TelegramTurn[]): Promise<void> {
   const messages = encryptSecret(JSON.stringify(history));
   const updatedAt = new Date();
-  await db
-    .insert(telegramConversations)
-    .values({ userId, messages, updatedAt })
-    .onConflictDoUpdate({ target: telegramConversations.userId, set: { messages, updatedAt } });
+  await db.execute(sql`
+    insert into ${telegramConversations} (${sql.identifier("user_id")}, ${sql.identifier("messages")}, ${sql.identifier("updated_at")})
+    select ${userId}, ${messages}, ${updatedAt}
+    where exists (select 1 from ${telegramLinks} where ${telegramLinks.userId} = ${userId})
+    on conflict (${sql.identifier("user_id")}) do update
+      set ${sql.identifier("messages")} = excluded.${sql.identifier("messages")},
+          ${sql.identifier("updated_at")} = excluded.${sql.identifier("updated_at")}
+  `);
 }
 
 export async function clearTelegramConversation(userId: string): Promise<void> {

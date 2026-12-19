@@ -34,17 +34,17 @@ Users unlink from Settings (`DELETE /api/user/telegram`) or with `/desvincular` 
 
 Every update is first claimed with `claimTelegramUpdate(updateId)`: an `INSERT … ON CONFLICT DO NOTHING` into `telegram_processed_updates`. An id already there is a webhook retry and is dropped, so each message is answered (and billed) once. Dedupe is by exact id, not by ordering, because Telegram may restart update ids at a random value after a week without updates and `after` callbacks can run out of order. Rows older than 48 h are pruned on every 100th update id.
 
-- **Not linked:** `/start <token>` links the account; anything else gets `Telegram.notLinked` with a link to Settings. Locale comes from Telegram's `language_code` (`en*` → English, else Spanish).
+- **Not linked:** `/start <token>` links the account; anything else gets `Telegram.notLinked` with a link to Settings (`/{locale}/settings`). Locale comes from Telegram's `language_code` (`en*` → English, else Spanish).
 - **Linked:** locale comes from `users.language`, and `telegram_links.last_used_at` is updated.
 - **Commands:** `/nuevo` (`/new`) clears the history, `/ayuda` (`/help`) and unknown commands show help, `/desvincular` (`/unlink`) unlinks, `/start` says the account is already linked.
 - **Other input:** non-text messages get `Telegram.onlyText`; messages over 4,000 characters get `Telegram.tooLong`.
-- **Assistant turn:** sends a typing action, loads the history, runs `gateAssistantTurn` (monthly EUR cap → `Telegram.monthlyLimit`; scope guard → `Assistant.scopeRefusal`), then opens `createGridlyChatMcpBridge(userId, { scope: "read", includeMetricsTool: false })` (write tools are never registered) and calls `generateText` with `buildAssistantModelSettings({ channel: "telegram", … })`, the remaining turn budget as timeout and `createAssistantUsageRecorder(userId, true)`. The bridge is closed in `finally`. The answer is sent and both texts are appended to the history.
+- **Assistant turn:** sends a typing action, loads the history, runs `gateAssistantTurn` (monthly EUR cap → `Telegram.monthlyLimit`; scope guard → `Assistant.scopeRefusal`), then opens `createGridlyChatMcpBridge(userId, { scope: "read", includeMetricsTool: false })` (write tools are never registered) and calls `generateText` with `buildAssistantModelSettings({ channel: "telegram", … })`, the remaining turn budget as timeout and `createAssistantUsageRecorder(userId, true)`. The bridge is closed in `finally`. The answer is sent and both texts are appended to the history. The history is saved only while the user is still linked (one `INSERT … SELECT … WHERE EXISTS` statement), so a turn that finishes after unlinking leaves nothing behind.
 
 Usage counts against the same `ai_monthly_usage` cap as the in-app chat.
 
 ## Message formatting
 
-`sendTelegramMessage` (`src/lib/server/telegram/api.ts`) splits the answer with `chunkMarkdown` (whole paragraphs, at most 3,500 characters, below Telegram's 4,096 limit) and converts each chunk with `markdownToTelegramHtml`: HTML-escapes the text, turns headings and `**bold**` into `<b>`, inline code into `<code>`, list markers into `•`, and internal Gridly links (validated with `resolveSafeGridlyHref`) into absolute links on `NEXT_PUBLIC_APP_URL`; any other link keeps only its text. Messages are sent with `parse_mode: "HTML"` and link previews off; if Telegram rejects a chunk with `400`, it is resent as plain text (`stripTelegramHtml`).
+`sendTelegramMessage` (`src/lib/server/telegram/api.ts`) splits the answer with `chunkMarkdown` (whole paragraphs, at most 3,500 characters, below Telegram's 4,096 limit; a single longer line is cut without splitting an emoji's surrogate pair) and converts each chunk with `markdownToTelegramHtml`: HTML-escapes the text, turns headings and `**bold**` into `<b>`, inline code into `<code>`, list markers into `•`, and internal Gridly links (validated with `resolveSafeGridlyHref`) into absolute links on `NEXT_PUBLIC_APP_URL`; any other link keeps only its text. Messages are sent with `parse_mode: "HTML"` and link previews off; if Telegram rejects a chunk with `400`, it is resent as plain text (`stripTelegramHtml`). A `429` with `retry_after` of at most 5 s is waited out once, so long answers sent in several chunks are not left half-sent.
 
 ## Conversation history
 
@@ -67,13 +67,14 @@ Chats with Telegram bots are not end-to-end encrypted: messages pass through Tel
 
 ## Settings & Help
 
-`TelegramCard` (`src/components/settings/telegram-card.tsx`) sits below the AI usage card. It reads `GET /api/user/telegram` (`{ enabled, linked, linkedAt, lastUsedAt }`), hides itself when `enabled` is false, and offers connect (opens the deep link and shows the 10-minute notice), reopen and disconnect (with confirmation). When the deep link expires, the card goes back to the Connect button so the user can create a new one. Strings live under `Settings.telegram`, bot messages under `Telegram`, and the Help page mentions the channel in `Help.aiAssistantTelegram`.
+`TelegramCard` (`src/components/settings/telegram-card.tsx`) sits below the AI usage card. It reads `GET /api/user/telegram` (`{ enabled, linked, linkedAt, lastUsedAt }`), hides itself when `enabled` is false and there is no link (with the bot disabled, an existing link still shows so it can be removed; deployments without the Telegram tables report no link), and offers connect (opens the deep link and shows the 10-minute notice), reopen and disconnect (with confirmation). When the deep link expires, the card goes back to the Connect button so the user can create a new one. Strings live under `Settings.telegram`, bot messages under `Telegram`, and the Help page mentions the channel in `Help.aiAssistantTelegram` only when `isTelegramEnabled()` (passed from the server page as `telegramEnabled`).
 
 ## Testing
 
 - `src/lib/telegram.test.ts`: update parsing, commands, Markdown → HTML, chunking, history and locale helpers.
 - `src/lib/server/telegram/crypto.test.ts`: link tokens, hashes and the webhook secret check.
 - `tests/telegram-store-source.test.mjs`, `tests/telegram-webhook-source.test.mjs` and `tests/telegram-settings-source.test.mjs`: single-use tokens, exact-id update dedupe, the turn budget, link expiry in the card, encrypted history, cascades, webhook ordering, read-only bridge, i18n coverage and the Settings API.
+- `integration/telegram-store.integration.mjs` (`npm run test:integration`, needs `TEST_DATABASE_URL` on an isolated Neon branch with `drizzle/0011_telegram.sql` applied, because the neon-http driver ignores a `search_path` option): reused and expired tokens, accounts linked elsewhere, exact-id dedupe in any order, unlink cleanup, no history saved after unlinking, and cascades on user deletion. Rows use random ids and are removed afterwards.
 
 ## Deploying
 

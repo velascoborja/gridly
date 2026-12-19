@@ -103,7 +103,7 @@ async function handleUnlinkedUpdate(incoming: TelegramIncoming, locale: Locale):
     await reply(incoming.chatId, locale, "linkInvalid");
     return;
   }
-  await reply(incoming.chatId, locale, "notLinked", { url: `${getAppUrl()}/settings` });
+  await reply(incoming.chatId, locale, "notLinked", { url: `${getAppUrl()}/${locale}/settings` });
 }
 
 async function handleLinkedUpdate(

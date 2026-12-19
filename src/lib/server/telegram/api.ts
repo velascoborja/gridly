@@ -3,13 +3,16 @@ import { getAppUrl, getTelegramBotToken } from "./config";
 
 const TELEGRAM_API_URL = "https://api.telegram.org";
 const TELEGRAM_API_TIMEOUT_MS = 10_000;
+// Longest rate-limit wait honored before giving up on a message.
+const MAX_RETRY_AFTER_SECONDS = 5;
 
 /** A Bot API error. Its message never contains the bot token (it is part of the request URL). */
 export class TelegramApiError extends Error {
   constructor(
     readonly method: string,
     readonly status: number,
-    readonly description: string
+    readonly description: string,
+    readonly retryAfterSeconds?: number
   ) {
     super(`Telegram ${method} failed (${status}): ${description}`);
     this.name = "TelegramApiError";
@@ -24,12 +27,35 @@ export async function callTelegramApi(method: string, body: Record<string, unkno
     signal: AbortSignal.timeout(TELEGRAM_API_TIMEOUT_MS),
   });
   const data = (await response.json().catch(() => null)) as
-    | { ok?: boolean; result?: unknown; description?: string }
+    | { ok?: boolean; result?: unknown; description?: string; parameters?: { retry_after?: number } }
     | null;
   if (!response.ok || !data?.ok) {
-    throw new TelegramApiError(method, response.status, data?.description ?? "unknown error");
+    throw new TelegramApiError(
+      method,
+      response.status,
+      data?.description ?? "unknown error",
+      data?.parameters?.retry_after
+    );
   }
   return data.result;
+}
+
+/** Calls the API, waiting once for Telegram's retry_after when rate limited (HTTP 429). */
+async function callTelegramApiWithRetry(method: string, body: Record<string, unknown>): Promise<unknown> {
+  try {
+    return await callTelegramApi(method, body);
+  } catch (error) {
+    if (
+      !(error instanceof TelegramApiError) ||
+      error.status !== 429 ||
+      error.retryAfterSeconds === undefined ||
+      error.retryAfterSeconds > MAX_RETRY_AFTER_SECONDS
+    ) {
+      throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, error.retryAfterSeconds! * 1000));
+    return callTelegramApi(method, body);
+  }
 }
 
 /**
@@ -40,7 +66,7 @@ export async function sendTelegramMessage(chatId: number, markdown: string): Pro
   for (const chunk of chunkMarkdown(markdown)) {
     const html = markdownToTelegramHtml(chunk, getAppUrl());
     try {
-      await callTelegramApi("sendMessage", {
+      await callTelegramApiWithRetry("sendMessage", {
         chat_id: chatId,
         text: html,
         parse_mode: "HTML",
@@ -48,7 +74,7 @@ export async function sendTelegramMessage(chatId: number, markdown: string): Pro
       });
     } catch (error) {
       if (!(error instanceof TelegramApiError) || error.status !== 400) throw error;
-      await callTelegramApi("sendMessage", {
+      await callTelegramApiWithRetry("sendMessage", {
         chat_id: chatId,
         text: stripTelegramHtml(html),
         link_preview_options: { is_disabled: true },

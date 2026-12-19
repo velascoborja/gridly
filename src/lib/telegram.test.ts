@@ -121,3 +121,14 @@ test("history converts to scope guard and model messages ending with the new use
     ]
   );
 });
+
+test("chunkMarkdown never splits an emoji when it cuts a very long line", () => {
+  const line = `${"a".repeat(3499)}😀${"b".repeat(200)}`;
+  const chunks = chunkMarkdown(line);
+  const loneSurrogate = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+  for (const chunk of chunks) {
+    assert.ok(chunk.length <= 3500);
+    assert.doesNotMatch(chunk, loneSurrogate);
+  }
+  assert.equal(chunks.join(""), line);
+});

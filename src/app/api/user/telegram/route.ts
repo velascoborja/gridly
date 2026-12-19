@@ -21,8 +21,16 @@ export async function GET() {
   if (!user?.id) return unauthorized();
 
   if (!isTelegramEnabled()) {
+    // An existing link stays visible so it can still be removed. Deployments
+    // without the Telegram tables simply report no link.
+    const existing = await getTelegramLinkStatus(user.id).catch(() => null);
     return Response.json(
-      { enabled: false, linked: false, linkedAt: null, lastUsedAt: null },
+      {
+        enabled: false,
+        linked: existing?.linked ?? false,
+        linkedAt: existing?.linkedAt?.toISOString() ?? null,
+        lastUsedAt: existing?.lastUsedAt?.toISOString() ?? null,
+      },
       { headers: NO_STORE }
     );
   }

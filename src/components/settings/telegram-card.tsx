@@ -65,7 +65,10 @@ export function TelegramCard() {
     };
   }, [pending, loadStatus]);
 
-  if (!status?.enabled) return null;
+  // Hidden unless the bot is configured, except to let a user remove a link
+  // left over from when it was. The connect controls below are only reached
+  // while it is enabled.
+  if (!status || (!status.enabled && !status.linked)) return null;
 
   const linkedDate = status.linkedAt
     ? new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(status.linkedAt))

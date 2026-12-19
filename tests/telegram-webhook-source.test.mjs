@@ -68,3 +68,14 @@ test("the channel needs the bot token, username, webhook secret and the assistan
   }
   assert.match(config, /isAiAssistantEnabled\(\)/);
 });
+
+test("a rate-limited send waits Telegram's retry_after once instead of leaving a half-sent answer", () => {
+  assert.match(api, /readonly retryAfterSeconds/);
+  assert.match(api, /parameters\?\.retry_after/);
+  assert.match(api, /error\.status !== 429/);
+  assert.match(api, /MAX_RETRY_AFTER_SECONDS = 5/);
+});
+
+test("the bot's Settings link carries the locale, like every app route", () => {
+  assert.match(handler, /url: `\$\{getAppUrl\(\)\}\/\$\{locale\}\/settings`/);
+});
