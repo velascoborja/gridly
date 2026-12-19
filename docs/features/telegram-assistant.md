@@ -12,7 +12,7 @@ The channel is on only when `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` and `T
 | `TELEGRAM_BOT_USERNAME` | Bot username without `@`, used for the `t.me` deep link. |
 | `TELEGRAM_WEBHOOK_SECRET` | Random secret (`openssl rand -hex 32`) Telegram sends in `X-Telegram-Bot-Api-Secret-Token`. |
 
-`npm run telegram:set-webhook` points the bot at `${NEXT_PUBLIC_APP_URL}/api/telegram/webhook` with the secret, `allowed_updates: ["message"]` and `drop_pending_updates`, and registers the bot commands in Spanish (default) and English from `Telegram.command*` messages. For local development, `npm run telegram:dev-poll` deletes the webhook and forwards `getUpdates` to `http://localhost:${PORT:-3000}/api/telegram/webhook`; use a separate development bot, never the production one.
+`npm run telegram:set-webhook` points the bot at `${NEXT_PUBLIC_APP_URL}/api/telegram/webhook` with the secret, `allowed_updates: ["message"]` and `drop_pending_updates`, and registers the bot commands in Spanish (default) and English from `Telegram.command*` messages. Both scripts read `.env` and then `.env.local`. For local development, `npm run telegram:dev-poll` deletes the webhook and forwards `getUpdates` to `http://localhost:${PORT:-3000}/api/telegram/webhook`; use a separate development bot, never the production one.
 
 ## Account linking
 
