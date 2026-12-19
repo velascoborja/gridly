@@ -4,7 +4,7 @@ Users can ask Gridly's [AI Assistant](ai-assistant.md) questions from Telegram a
 
 ## Configuration
 
-The channel is on only when `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` and `TELEGRAM_WEBHOOK_SECRET` are all set **and** the in-app assistant is enabled (`isTelegramEnabled` in `src/lib/server/telegram/config.ts`). Otherwise the webhook returns `404` and the Settings card stays hidden. Links in bot messages use `NEXT_PUBLIC_APP_URL`.
+The channel is on only when `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` and `TELEGRAM_WEBHOOK_SECRET` are all set **and** the in-app assistant is enabled (`isTelegramEnabled` in `src/lib/server/telegram/config.ts`). Otherwise the webhook returns `404` and the Settings card stays hidden. Links in bot messages use the app's public origin (`getPublicSiteOrigin`: `NEXT_PUBLIC_APP_URL`, else `VERCEL_PROJECT_PRODUCTION_URL`), like SEO metadata.
 
 | Variable | Notes |
 |---|---|
@@ -44,7 +44,7 @@ Usage counts against the same `ai_monthly_usage` cap as the in-app chat.
 
 ## Message formatting
 
-`sendTelegramMessage` (`src/lib/server/telegram/api.ts`) splits the answer with `chunkMarkdown` (whole paragraphs, at most 3,500 characters, below Telegram's 4,096 limit; a single longer line is cut without splitting an emoji's surrogate pair) and converts each chunk with `markdownToTelegramHtml`: HTML-escapes the text, turns headings and `**bold**` into `<b>`, inline code into `<code>`, list markers into `•`, and internal Gridly links (validated with `resolveSafeGridlyHref`) into absolute links on `NEXT_PUBLIC_APP_URL`; any other link keeps only its text. Messages are sent with `parse_mode: "HTML"` and link previews off; if Telegram rejects a chunk with `400`, it is resent as plain text (`stripTelegramHtml`). A `429` with `retry_after` of at most 5 s is waited out once, so long answers sent in several chunks are not left half-sent.
+`sendTelegramMessage` (`src/lib/server/telegram/api.ts`) splits the answer with `chunkMarkdown` (whole paragraphs, at most 3,500 characters, below Telegram's 4,096 limit; a single longer line is cut without splitting an emoji's surrogate pair) and converts each chunk with `markdownToTelegramHtml`: HTML-escapes the text, turns headings and `**bold**` into `<b>`, inline code into `<code>`, list markers into `•`, and internal Gridly links (validated with `resolveSafeGridlyHref`) into absolute links on the app's public origin; any other link keeps only its text. Messages are sent with `parse_mode: "HTML"` and link previews off; if Telegram rejects a chunk with `400`, it is resent as plain text (`stripTelegramHtml`). A `429` with `retry_after` of at most 5 s is waited out once, so long answers sent in several chunks are not left half-sent.
 
 ## Conversation history
 
@@ -78,4 +78,4 @@ Chats with Telegram bots are not end-to-end encrypted: messages pass through Tel
 
 ## Deploying
 
-Apply `drizzle/0011_telegram.sql`, set the three variables (and `NEXT_PUBLIC_APP_URL`) on the deployment, deploy, then run `npm run telegram:set-webhook` against the production URL.
+Apply `drizzle/0011_telegram.sql`, set the three variables on the deployment, deploy, then run `npm run telegram:set-webhook` with `NEXT_PUBLIC_APP_URL` set to the production URL.
