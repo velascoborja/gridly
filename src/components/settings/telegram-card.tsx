@@ -24,7 +24,7 @@ interface TelegramStatus {
   lastUsedAt: string | null;
 }
 
-/** Links the user's Telegram account to the read-only assistant bot. Hidden when the bot isn't configured. */
+/** Links the user's Telegram account to the assistant bot. Hidden when the bot isn't configured. */
 export function TelegramCard() {
   const t = useTranslations("Settings.telegram");
   const locale = useLocale();

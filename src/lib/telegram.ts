@@ -7,7 +7,8 @@ import type { ModelMessage } from "ai";
 import { resolveSafeGridlyHref } from "./ai-chat.ts";
 import type { ScopeGuardMessageLike } from "./ai-scope.ts";
 
-export interface TelegramIncoming {
+export interface TelegramMessageIncoming {
+  kind: "message";
   updateId: number;
   messageId: number;
   chatId: number;
@@ -17,28 +18,74 @@ export interface TelegramIncoming {
   text: string | null;
 }
 
+export interface TelegramCallbackIncoming {
+  kind: "callback_query";
+  updateId: number;
+  callbackQueryId: string;
+  messageId: number;
+  chatId: number;
+  fromId: number;
+  languageCode: string | null;
+  data: string;
+}
+
+export type TelegramIncoming = TelegramMessageIncoming | TelegramCallbackIncoming;
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-/** Returns the update when it is a message in a private chat from a person; null otherwise. */
+/**
+ * Returns the update when it is a message or inline button callback in a
+ * private chat from a person; null otherwise.
+ */
 export function parseTelegramUpdate(raw: unknown): TelegramIncoming | null {
   if (!isRecord(raw) || typeof raw.update_id !== "number") return null;
-  const message = raw.message;
-  if (!isRecord(message) || typeof message.message_id !== "number") return null;
-  const chat = message.chat;
-  const from = message.from;
-  if (!isRecord(chat) || chat.type !== "private" || typeof chat.id !== "number") return null;
-  if (!isRecord(from) || from.is_bot === true || typeof from.id !== "number") return null;
 
-  return {
-    updateId: raw.update_id,
-    messageId: message.message_id,
-    chatId: chat.id,
-    fromId: from.id,
-    languageCode: typeof from.language_code === "string" ? from.language_code : null,
-    text: typeof message.text === "string" ? message.text : null,
-  };
+  const message = raw.message;
+  if (isRecord(message) && typeof message.message_id === "number") {
+    const chat = message.chat;
+    const from = message.from;
+    if (!isRecord(chat) || chat.type !== "private" || typeof chat.id !== "number") return null;
+    if (!isRecord(from) || from.is_bot === true || typeof from.id !== "number") return null;
+
+    return {
+      kind: "message",
+      updateId: raw.update_id,
+      messageId: message.message_id,
+      chatId: chat.id,
+      fromId: from.id,
+      languageCode: typeof from.language_code === "string" ? from.language_code : null,
+      text: typeof message.text === "string" ? message.text : null,
+    };
+  }
+
+  const callbackQuery = raw.callback_query;
+  if (
+    isRecord(callbackQuery) &&
+    typeof callbackQuery.id === "string" &&
+    typeof callbackQuery.data === "string"
+  ) {
+    const from = callbackQuery.from;
+    const cbMessage = callbackQuery.message;
+    if (!isRecord(from) || from.is_bot === true || typeof from.id !== "number") return null;
+    if (!isRecord(cbMessage) || typeof cbMessage.message_id !== "number") return null;
+    const chat = cbMessage.chat;
+    if (!isRecord(chat) || chat.type !== "private" || typeof chat.id !== "number") return null;
+
+    return {
+      kind: "callback_query",
+      updateId: raw.update_id,
+      callbackQueryId: callbackQuery.id,
+      messageId: cbMessage.message_id,
+      chatId: chat.id,
+      fromId: from.id,
+      languageCode: typeof from.language_code === "string" ? from.language_code : null,
+      data: callbackQuery.data,
+    };
+  }
+
+  return null;
 }
 
 export type TelegramQueryCommand =
@@ -129,9 +176,34 @@ export function parseBotCommand(text: string): TelegramCommand | null {
 }
 
 export const TELEGRAM_LINK_TOKEN_TTL_MS = 10 * 60 * 1000;
+export const TELEGRAM_PENDING_ACTION_TTL_MS = 15 * 60 * 1000;
 
 export function isWellFormedTelegramLinkToken(token: string): boolean {
   return /^[A-Za-z0-9_-]{43}$/.test(token);
+}
+
+export type TelegramWriteDecision = "confirm" | "cancel";
+
+/**
+ * Encodes an inline-button callback payload within Telegram's 64-byte limit
+ * (`wr:c:<43-char token>` = 48 bytes).
+ */
+export function buildTelegramActionCallbackData(
+  decision: TelegramWriteDecision,
+  token: string
+): string {
+  return `wr:${decision === "confirm" ? "c" : "x"}:${token}`;
+}
+
+export function parseTelegramActionCallbackData(
+  data: string
+): { decision: TelegramWriteDecision; token: string } | null {
+  const match = /^wr:(c|x):([A-Za-z0-9_-]{43})$/.exec(data);
+  if (!match) return null;
+  return {
+    decision: match[1] === "c" ? "confirm" : "cancel",
+    token: match[2],
+  };
 }
 
 export function buildTelegramDeepLink(botUsername: string, token: string): string {

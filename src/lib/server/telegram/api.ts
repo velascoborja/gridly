@@ -63,29 +63,116 @@ async function callTelegramApiWithRetry(method: string, body: Record<string, unk
   }
 }
 
+export interface TelegramInlineKeyboardButton {
+  text: string;
+  callback_data: string;
+}
+
+export interface TelegramInlineKeyboardMarkup {
+  inline_keyboard: TelegramInlineKeyboardButton[][];
+}
+
 /**
  * Sends the assistant's Markdown as one or more HTML messages. A chunk that
- * Telegram refuses to parse (HTTP 400) is resent as plain text.
+ * Telegram refuses to parse (HTTP 400) is resent as plain text. When
+ * `replyMarkup` is given, it is attached to the final chunk.
  */
-export async function sendTelegramMessage(chatId: number, markdown: string): Promise<void> {
-  for (const chunk of chunkMarkdown(normalizeTelegramMarkdown(markdown))) {
-    const html = markdownToTelegramHtml(chunk, getAppUrl());
+export async function sendTelegramMessage(
+  chatId: number,
+  markdown: string,
+  options?: { replyMarkup?: TelegramInlineKeyboardMarkup }
+): Promise<number | null> {
+  const chunks = chunkMarkdown(normalizeTelegramMarkdown(markdown));
+  let lastMessageId: number | null = null;
+  for (let i = 0; i < chunks.length; i++) {
+    const html = markdownToTelegramHtml(chunks[i], getAppUrl());
+    const replyMarkup = i === chunks.length - 1 ? options?.replyMarkup : undefined;
+    let result: unknown;
     try {
-      await callTelegramApiWithRetry("sendMessage", {
+      result = await callTelegramApiWithRetry("sendMessage", {
         chat_id: chatId,
         text: html,
         parse_mode: "HTML",
         link_preview_options: { is_disabled: true },
+        ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
       });
     } catch (error) {
       if (!(error instanceof TelegramApiError) || error.status !== 400) throw error;
-      await callTelegramApiWithRetry("sendMessage", {
+      result = await callTelegramApiWithRetry("sendMessage", {
         chat_id: chatId,
         text: stripTelegramHtml(html),
         link_preview_options: { is_disabled: true },
+        ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
       });
     }
+    if (
+      result &&
+      typeof result === "object" &&
+      typeof (result as Record<string, unknown>).message_id === "number"
+    ) {
+      lastMessageId = (result as Record<string, unknown>).message_id as number;
+    }
   }
+  return lastMessageId;
+}
+
+/**
+ * Edits a previously sent Telegram message in place (used to replace a pending
+ * confirmation message with its applied/cancelled/failed state and remove buttons).
+ */
+export async function editTelegramMessage(
+  chatId: number,
+  messageId: number,
+  markdown: string,
+  options?: { replyMarkup?: TelegramInlineKeyboardMarkup }
+): Promise<void> {
+  const html = markdownToTelegramHtml(normalizeTelegramMarkdown(markdown), getAppUrl());
+  const replyMarkup = options?.replyMarkup ?? { inline_keyboard: [] };
+  try {
+    await callTelegramApiWithRetry("editMessageText", {
+      chat_id: chatId,
+      message_id: messageId,
+      text: html,
+      parse_mode: "HTML",
+      link_preview_options: { is_disabled: true },
+      reply_markup: replyMarkup,
+    });
+  } catch (error) {
+    if (!(error instanceof TelegramApiError) || error.status !== 400) throw error;
+    if (error.description.toLowerCase().includes("message is not modified")) return;
+    await callTelegramApiWithRetry("editMessageText", {
+      chat_id: chatId,
+      message_id: messageId,
+      text: stripTelegramHtml(html),
+      link_preview_options: { is_disabled: true },
+      reply_markup: replyMarkup,
+    });
+  }
+}
+
+/** Removes inline buttons from a message without changing its text (best-effort). */
+export async function clearTelegramMessageButtons(chatId: number, messageId: number): Promise<void> {
+  try {
+    await callTelegramApi("editMessageReplyMarkup", {
+      chat_id: chatId,
+      message_id: messageId,
+      reply_markup: { inline_keyboard: [] },
+    });
+  } catch (error) {
+    if (error instanceof TelegramApiError && error.status === 400) return;
+    throw error;
+  }
+}
+
+/** Acknowledges a callback query so Telegram clears the button's loading state. */
+export async function answerTelegramCallbackQuery(
+  callbackQueryId: string,
+  text?: string
+): Promise<void> {
+  await callTelegramApi("answerCallbackQuery", {
+    callback_query_id: callbackQueryId,
+    ...(text ? { text } : {}),
+  });
 }
 
 export async function sendTelegramTyping(chatId: number): Promise<void> {

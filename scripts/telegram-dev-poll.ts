@@ -32,7 +32,7 @@ async function main() {
     const updates = (await call("getUpdates", {
       offset,
       timeout: 30,
-      allowed_updates: ["message"],
+      allowed_updates: ["message", "callback_query"],
     })) as { update_id: number }[];
 
     for (const update of updates) {

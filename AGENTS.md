@@ -78,4 +78,4 @@ Personal finance tracker for income, expenses, savings, and balances across mont
 - [Help Page](docs/features/help.md): in-app feature reference.
 - [MCP Server](docs/features/mcp-server.md): `/api/mcp` endpoint, read/write-scoped personal access tokens, read and write tools.
 - [AI Assistant](docs/features/ai-assistant.md): in-app chat over Vercel AI Gateway, in-memory MCP bridge, write preview/confirmation, monthly EUR spend cap.
-- [Telegram Assistant](docs/features/telegram-assistant.md): read-only assistant over a Telegram bot, account linking from Settings, webhook, encrypted short history.
+- [Telegram Assistant](docs/features/telegram-assistant.md): assistant over a Telegram bot with read queries and inline-confirmed writes, account linking from Settings, webhook, encrypted short history.

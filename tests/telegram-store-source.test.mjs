@@ -5,6 +5,10 @@ import { readFileSync } from "node:fs";
 const store = readFileSync(new URL("../src/lib/server/telegram/store.ts", import.meta.url), "utf8");
 const schema = readFileSync(new URL("../src/db/schema.ts", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../drizzle/0011_telegram.sql", import.meta.url), "utf8");
+const pendingActionsMigration = readFileSync(
+  new URL("../drizzle/0012_telegram_pending_actions.sql", import.meta.url),
+  "utf8"
+);
 
 test("link tokens are consumed once and only before they expire", () => {
   assert.match(store, /delete\(telegramLinkTokens\)[\s\S]*gt\(telegramLinkTokens\.expiresAt, /);
@@ -34,9 +38,21 @@ test("conversation history is encrypted at rest and expires", () => {
   assert.match(store, /isTelegramConversationExpired\(/);
 });
 
-test("unlinking also deletes the stored conversation", () => {
+test("unlinking also deletes the stored conversation and pending write actions", () => {
   assert.match(store, /export async function deleteTelegramLink\([\s\S]*?delete\(telegramConversations\)/);
+  assert.match(store, /export async function deleteTelegramLink\([\s\S]*?delete\(telegramPendingActions\)/);
   assert.match(store, /export async function deleteTelegramLinkByTelegramUser\([\s\S]*?delete\(telegramConversations\)/);
+  assert.match(store, /export async function deleteTelegramLinkByTelegramUser\([\s\S]*?delete\(telegramPendingActions\)/);
+});
+
+test("pending write actions are encrypted, hashed, scoped to user/chat and consumed atomically", () => {
+  assert.match(store, /export async function createTelegramPendingAction\(/);
+  assert.match(store, /export async function consumeTelegramPendingAction\(/);
+  assert.match(store, /delete\(telegramPendingActions\)[\s\S]*eq\(telegramPendingActions\.tokenHash, hashTelegramLinkToken\(token\)\)[\s\S]*eq\(telegramPendingActions\.userId, userId\)[\s\S]*eq\(telegramPendingActions\.chatId, chatId\)[\s\S]*gt\(telegramPendingActions\.expiresAt, now\)/);
+  assert.match(store, /\.returning\(\{ payload: telegramPendingActions\.payload \}\)/);
+  assert.match(schema, /pgTable\("telegram_pending_actions"/);
+  assert.match(pendingActionsMigration, /CREATE TABLE "telegram_pending_actions"/);
+  assert.match(pendingActionsMigration, /ALTER TABLE "telegram_pending_actions" ADD CONSTRAINT [\s\S]*?ON DELETE cascade/);
 });
 
 test("telegram tables cascade on user deletion", () => {

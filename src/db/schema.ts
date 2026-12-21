@@ -267,8 +267,8 @@ export const aiMonthlyUsage = pgTable(
   (t) => [unique().on(t.userId, t.monthKey)]
 );
 
-// Telegram channel of the AI assistant (read-only). One Telegram account per
-// user; see docs/features/telegram-assistant.md.
+// Telegram channel of the AI assistant (queries and confirmed writes). One
+// Telegram account per user; see docs/features/telegram-assistant.md.
 export const telegramLinks = pgTable("telegram_links", {
   id: serial("id").primaryKey(),
   userId: text("user_id")
@@ -305,4 +305,18 @@ export const telegramConversations = pgTable("telegram_conversations", {
     .references(() => users.id, { onDelete: "cascade" }),
   messages: text("messages").notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// Pending write proposals awaiting an inline Confirm/Cancel tap in Telegram.
+// Only SHA-256 hashes of the callback token are stored; payload is encrypted
+// with encryptSecret and consumed atomically on tap.
+export const telegramPendingActions = pgTable("telegram_pending_actions", {
+  tokenHash: text("token_hash").primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  chatId: bigint("chat_id", { mode: "number" }).notNull(),
+  payload: text("payload").notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
 });

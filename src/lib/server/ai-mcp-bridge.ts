@@ -2,7 +2,7 @@ import { createMCPClient, type JSONRPCMessage, type MCPClient, type MCPTransport
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
-import { METRICS_TOOL_NAME } from "@/lib/ai-chat";
+import { isWriteMcpTool, METRICS_TOOL_NAME, type WriteMcpToolName } from "@/lib/ai-chat";
 import type { McpTokenScope } from "@/lib/mcp-tokens";
 import { createGridlyMcpServer } from "./mcp-server";
 
@@ -61,7 +61,7 @@ export interface GridlyChatMcpBridge {
  * MCP tools are wrapped with `needsApproval: true`.
  */
 export interface GridlyChatMcpBridgeOptions {
-  /** "read" registers only the read tools (used by the read-only Telegram channel). */
+  /** "read" registers only the read tools; "write" registers read + approval-gated write tools. */
   scope?: McpTokenScope;
   /** Registers the UI-only `show_metrics` tool. */
   includeMetricsTool?: boolean;
@@ -135,5 +135,37 @@ export async function createGridlyChatMcpBridge(
   } catch (error) {
     await close();
     throw error;
+  }
+}
+
+/**
+ * Executes a single user-confirmed MCP write tool in-process for `userId` and
+ * returns the raw MCP `CallToolResult` (to be parsed with `parseMcpToolOutput`).
+ * Used by Telegram callback confirmations after atomic approval consumption.
+ */
+export async function executeGridlyMcpWriteTool(
+  userId: string,
+  toolName: WriteMcpToolName,
+  input: Record<string, unknown>
+): Promise<unknown> {
+  if (!isWriteMcpTool(toolName)) {
+    throw new Error(`Unsupported write tool: ${String(toolName)}`);
+  }
+
+  const server = createGridlyMcpServer(userId, "write");
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  let mcpClient: MCPClient | null = null;
+
+  try {
+    await server.connect(serverTransport);
+    mcpClient = await createMCPClient({
+      transport: wrapInMemoryTransport(clientTransport),
+      protocolVersionDiscovery: false,
+      clientName: "gridly-assistant-telegram",
+      version: "1.0.0",
+    });
+    return await mcpClient.callTool({ name: toolName, arguments: input });
+  } finally {
+    await Promise.allSettled([mcpClient?.close(), server.close()]);
   }
 }

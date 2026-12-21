@@ -8,6 +8,7 @@ const handler = read("../src/lib/server/telegram/handle-update.ts");
 const api = read("../src/lib/server/telegram/api.ts");
 const config = read("../src/lib/server/telegram/config.ts");
 const setWebhookScript = read("../scripts/telegram-set-webhook.ts");
+const devPollScript = read("../scripts/telegram-dev-poll.ts");
 const es = JSON.parse(read("../messages/es.json"));
 const en = JSON.parse(read("../messages/en.json"));
 const envExample = read("../.env.example");
@@ -25,16 +26,20 @@ test("webhook checks enablement and secret before parsing, and answers before pr
   assert.doesNotMatch(route, /await handleTelegramUpdate/);
 });
 
-test("handler dedupes, gates and only opens a read-only bridge", () => {
+test("handler dedupes, gates, opens an approval-gated write bridge and confirms writes via callbacks", () => {
   const i = (s) => handler.indexOf(s);
   assert.ok(i("claimTelegramUpdate(incoming.updateId)") >= 0);
   assert.ok(i("claimTelegramUpdate(incoming.updateId)") < i("findTelegramLinkUserId("), "unlinked updates are deduped too");
   assert.ok(i("claimTelegramUpdate(incoming.updateId)") < i("gateAssistantTurn("));
   assert.ok(i("gateAssistantTurn(") < i("createGridlyChatMcpBridge("));
-  assert.match(handler, /createGridlyChatMcpBridge\(userId, \{ scope: "read", includeMetricsTool: false \}\)/);
+  assert.match(handler, /createGridlyChatMcpBridge\(userId, \{ scope: "write", includeMetricsTool: false \}\)/);
+  assert.match(handler, /part\.type !== "tool-approval-request"/);
+  assert.match(handler, /computeWriteActionPreview\(userId, proposal\.toolName, proposal\.input\)/);
+  assert.match(handler, /createTelegramPendingAction\(/);
+  assert.match(handler, /consumeTelegramPendingAction\(/);
+  assert.match(handler, /executeGridlyMcpWriteTool\(userId, pending\.toolName, pending\.input\)/);
   assert.match(handler, /channel: "telegram"/);
   assert.match(handler, /finally \{[\s\S]*bridge[\s\S]*close\(\)/);
-  assert.doesNotMatch(handler, /scope: "write"/);
   assert.match(handler, /createAssistantUsageRecorder\(userId, true\)/);
   assert.match(handler, /saveTelegramConversation\(/);
 });
@@ -60,6 +65,13 @@ test("Telegram messages exist in both locales", () => {
     "tooLong",
     "monthlyLimit",
     "error",
+    "actionConfirm",
+    "actionDeleteConfirm",
+    "actionCancel",
+    "actionConfirmingToast",
+    "actionCancelledToast",
+    "actionExpired",
+    "actionExpiresNote",
     "commandMonth",
     "commandSummary",
     "commandExpenses",
@@ -99,19 +111,24 @@ test("Telegram messages exist in both locales", () => {
   }
 });
 
-test("set-webhook script registers the full command menu from the shared helper", () => {
+test("set-webhook and dev-poll scripts subscribe to messages and callback queries", () => {
+  assert.match(setWebhookScript, /allowed_updates:\s*\["message",\s*"callback_query"\]/);
+  assert.match(devPollScript, /allowed_updates:\s*\["message",\s*"callback_query"\]/);
   assert.match(setWebhookScript, /buildTelegramMenuCommands\("es", es\)/);
   assert.match(setWebhookScript, /buildTelegramMenuCommands\("en", en\)/);
   assert.match(handler, /isTelegramQueryCommand\(command\.command\)/);
   assert.match(handler, /resolveQueryCommandPrompt\(locale, command\.command, command\.arg\)/);
 });
 
-test("Telegram API client never logs the bot token and falls back to plain text", () => {
+test("Telegram API client supports inline keyboards, message edits and callback answers", () => {
   assert.doesNotMatch(api, /console\.\w+\([^)]*TELEGRAM_BOT_TOKEN/);
   assert.doesNotMatch(api, /console\.\w+\([^)]*getTelegramBotToken/);
   assert.match(api, /stripTelegramHtml\(/);
   assert.match(api, /parse_mode: "HTML"/);
   assert.match(api, /chunkMarkdown\(normalizeTelegramMarkdown\(/);
+  assert.match(api, /callTelegramApiWithRetry\("editMessageText"/);
+  assert.match(api, /callTelegramApi\("editMessageReplyMarkup"/);
+  assert.match(api, /callTelegramApi\("answerCallbackQuery"/);
 });
 
 test("the channel needs the bot token, username, webhook secret and the assistant", () => {

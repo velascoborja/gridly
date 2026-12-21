@@ -69,17 +69,47 @@ test('telegram store keeps its guarantees on isolated Neon', { timeout: 120000 }
       assert.equal(await claim(base - 500_000_000), true, 'ids restarting lower after a quiet week are still answered');
     });
 
-    await t.test('unlinking removes the link, pending tokens and the conversation', async () => {
+    await t.test('pending write actions are single-use, scoped to owner/chat and expire', async () => {
+      const userId = await newUser();
+      const otherUser = await newUser();
+      const samplePayload = {
+        toolName: 'add_entry',
+        input: { year: 2026, month: 12, type: 'expense', label: 'Café', amount: 3.5 },
+        preview: { toolName: 'add_entry', valid: true, summary: { year: 2026, month: 12, label: 'Café', amount: 3.5 } },
+      };
+
+      const { token } = await store.createTelegramPendingAction(userId, base + 10, samplePayload);
+      assert.equal(await store.consumeTelegramPendingAction(token, otherUser, base + 10), null, 'wrong user rejected');
+      assert.equal(await store.consumeTelegramPendingAction(token, userId, base + 99), null, 'wrong chat rejected');
+      assert.deepEqual(await store.consumeTelegramPendingAction(token, userId, base + 10), samplePayload);
+      assert.equal(await store.consumeTelegramPendingAction(token, userId, base + 10), null, 'reused token rejected');
+
+      const expired = await store.createTelegramPendingAction(
+        userId,
+        base + 10,
+        samplePayload,
+        new Date(Date.now() - 16 * 60 * 1000)
+      );
+      assert.equal(await store.consumeTelegramPendingAction(expired.token, userId, base + 10), null, 'expired rejected');
+    });
+
+    await t.test('unlinking removes the link, pending tokens, pending actions and the conversation', async () => {
       const userId = await newUser();
       const { token } = await store.createTelegramLinkToken(userId);
       await store.consumeTelegramLinkToken(token, base + 3, base + 3);
       await store.saveTelegramConversation(userId, [{ role: 'user', text: 'hola' }]);
       assert.deepEqual(await store.loadTelegramConversation(userId), [{ role: 'user', text: 'hola' }]);
       await store.createTelegramLinkToken(userId);
+      await store.createTelegramPendingAction(userId, base + 3, {
+        toolName: 'add_entry',
+        input: { year: 2026, month: 12, type: 'expense', label: 'Test', amount: 10 },
+        preview: { toolName: 'add_entry', valid: true, summary: {} },
+      });
       await store.deleteTelegramLink(userId);
       assert.equal(await store.findTelegramLinkUserId(base + 3), null);
       assert.equal(await count('telegram_link_tokens', userId), 0);
       assert.equal(await count('telegram_conversations', userId), 0);
+      assert.equal(await count('telegram_pending_actions', userId), 0);
     });
 
     await t.test('a turn that finishes after unlinking does not store the conversation again', async () => {
@@ -97,8 +127,13 @@ test('telegram store keeps its guarantees on isolated Neon', { timeout: 120000 }
       await store.consumeTelegramLinkToken(token, base + 5, base + 5);
       await store.saveTelegramConversation(userId, [{ role: 'user', text: 'hola' }]);
       await store.createTelegramLinkToken(userId);
+      await store.createTelegramPendingAction(userId, base + 5, {
+        toolName: 'add_entry',
+        input: { year: 2026, month: 12, type: 'expense', label: 'Cascade', amount: 5 },
+        preview: { toolName: 'add_entry', valid: true, summary: {} },
+      });
       await fixture.query('delete from users where id = $1', [userId]);
-      for (const table of ['telegram_links', 'telegram_link_tokens', 'telegram_conversations']) {
+      for (const table of ['telegram_links', 'telegram_link_tokens', 'telegram_conversations', 'telegram_pending_actions']) {
         assert.equal(await count(table, userId), 0, table);
       }
     });

@@ -1,30 +1,59 @@
 import { generateText } from "ai";
 import { getTranslations } from "next-intl/server";
+import { isWriteMcpTool, parseMcpToolOutput, type WriteMcpToolName } from "@/lib/ai-chat";
 import {
   appendTelegramTurns,
+  buildTelegramActionCallbackData,
   isTelegramQueryCommand,
   isWellFormedTelegramLinkToken,
   parseBotCommand,
+  parseTelegramActionCallbackData,
   telegramLocaleFromLanguageCode,
   toModelMessages,
   toScopeGuardMessages,
+  type TelegramCallbackIncoming,
   type TelegramIncoming,
+  type TelegramMessageIncoming,
   type TelegramQueryCommand,
   type TelegramTurn,
 } from "@/lib/telegram";
-import { createGridlyChatMcpBridge, type GridlyChatMcpBridge } from "@/lib/server/ai-mcp-bridge";
+import {
+  formatTelegramWriteAppliedMarkdown,
+  formatTelegramWriteCancelledMarkdown,
+  formatTelegramWriteFailedMarkdown,
+  formatTelegramWritePreviewMarkdown,
+  summarizeTelegramWriteForHistory,
+  type ActionTranslator,
+} from "@/lib/telegram-write-format";
+import {
+  createGridlyChatMcpBridge,
+  executeGridlyMcpWriteTool,
+  type GridlyChatMcpBridge,
+} from "@/lib/server/ai-mcp-bridge";
+import { computeWriteActionPreview } from "@/lib/server/ai-write-preview";
 import {
   buildAssistantModelSettings,
   createAssistantUsageRecorder,
   gateAssistantTurn,
 } from "@/lib/server/assistant-engine";
-import { sendTelegramMessage, sendTelegramTyping, setTelegramMessageReaction } from "./api";
+import {
+  answerTelegramCallbackQuery,
+  clearTelegramMessageButtons,
+  editTelegramMessage,
+  sendTelegramMessage,
+  sendTelegramTyping,
+  setTelegramMessageReaction,
+  type TelegramInlineKeyboardMarkup,
+} from "./api";
 import { getAppUrl } from "./config";
 import {
   claimTelegramUpdate,
   clearTelegramConversation,
   consumeTelegramLinkToken,
+  consumeTelegramPendingAction,
+  createTelegramPendingAction,
   deleteTelegramLinkByTelegramUser,
+  deleteTelegramPendingActionByToken,
   findTelegramLinkUserId,
   getUserLocale,
   loadTelegramConversation,
@@ -32,8 +61,9 @@ import {
   saveTelegramConversation,
 } from "./store";
 
-// Handles one Telegram update end to end: account linking, bot commands and
-// read-only assistant turns. See docs/features/telegram-assistant.md.
+// Handles one Telegram update end to end: account linking, bot commands,
+// assistant turns (reads + write proposals) and inline confirmation callbacks.
+// See docs/features/telegram-assistant.md.
 
 type Locale = "es" | "en";
 
@@ -55,7 +85,14 @@ type TelegramMessageKey =
   | "onlyText"
   | "tooLong"
   | "monthlyLimit"
-  | "error";
+  | "error"
+  | "actionConfirm"
+  | "actionDeleteConfirm"
+  | "actionCancel"
+  | "actionConfirmingToast"
+  | "actionCancelledToast"
+  | "actionExpired"
+  | "actionExpiresNote";
 
 type TelegramPromptKey =
   | "promptMonth"
@@ -83,6 +120,11 @@ const QUERY_COMMAND_PROMPT_KEYS: Record<
   evolution: { base: "promptEvolution", withArg: "promptEvolutionWithArg" },
 };
 
+interface ProposedTelegramWrite {
+  toolName: WriteMcpToolName;
+  input: Record<string, unknown>;
+}
+
 async function resolveQueryCommandPrompt(
   locale: Locale,
   command: TelegramQueryCommand,
@@ -91,6 +133,11 @@ async function resolveQueryCommandPrompt(
   const t = await getTranslations({ locale, namespace: "Telegram" });
   const keys = QUERY_COMMAND_PROMPT_KEYS[command];
   return arg ? t(keys.withArg, { arg }) : t(keys.base);
+}
+
+async function getActionTranslator(locale: Locale): Promise<ActionTranslator> {
+  const t = (await getTranslations({ locale, namespace: "Assistant.actions" })) as unknown as ActionTranslator;
+  return (key, values) => (values ? t(key, values) : t(key));
 }
 
 async function reply(
@@ -113,20 +160,44 @@ export async function handleTelegramUpdate(incoming: TelegramIncoming): Promise<
 
     const userId = await findTelegramLinkUserId(incoming.fromId);
     if (!userId) {
+      if (incoming.kind === "callback_query") {
+        const t = await getTranslations({ locale, namespace: "Telegram" });
+        await Promise.all([
+          answerTelegramCallbackQuery(incoming.callbackQueryId, t("actionExpired")).catch(() => {}),
+          clearTelegramMessageButtons(incoming.chatId, incoming.messageId).catch(() => {}),
+        ]);
+        return;
+      }
       await handleUnlinkedUpdate(incoming, locale);
       return;
     }
 
     locale = await getUserLocale(userId);
     await markTelegramLinkUsed(incoming.fromId);
-    await handleLinkedUpdate(incoming, userId, locale, deadline);
+
+    if (incoming.kind === "callback_query") {
+      await handleCallbackQuery(incoming, userId, locale);
+      return;
+    }
+
+    await handleLinkedMessage(incoming, userId, locale, deadline);
   } catch (error) {
     console.error("Telegram update failed:", error instanceof Error ? error.message : error);
+    if (incoming.kind === "callback_query") {
+      const t = await getTranslations({ locale, namespace: "Telegram" }).catch(() => null);
+      await answerTelegramCallbackQuery(
+        incoming.callbackQueryId,
+        t ? t("error") : undefined
+      ).catch(() => {});
+    }
     await reply(incoming.chatId, locale, "error").catch(() => {});
   }
 }
 
-async function handleUnlinkedUpdate(incoming: TelegramIncoming, locale: Locale): Promise<void> {
+async function handleUnlinkedUpdate(
+  incoming: TelegramMessageIncoming,
+  locale: Locale
+): Promise<void> {
   const command = incoming.text ? parseBotCommand(incoming.text) : null;
   if (command?.command === "start" && command.arg && isWellFormedTelegramLinkToken(command.arg)) {
     const result = await consumeTelegramLinkToken(command.arg, incoming.fromId, incoming.chatId);
@@ -144,8 +215,123 @@ async function handleUnlinkedUpdate(incoming: TelegramIncoming, locale: Locale):
   await reply(incoming.chatId, locale, "notLinked", { url: `${getAppUrl()}/${locale}/settings` });
 }
 
-async function handleLinkedUpdate(
-  incoming: TelegramIncoming,
+async function handleCallbackQuery(
+  incoming: TelegramCallbackIncoming,
+  userId: string,
+  locale: Locale
+): Promise<void> {
+  const tTelegram = await getTranslations({ locale, namespace: "Telegram" });
+  const parsedCallback = parseTelegramActionCallbackData(incoming.data);
+  if (!parsedCallback) {
+    await answerTelegramCallbackQuery(incoming.callbackQueryId).catch(() => {});
+    return;
+  }
+
+  const pending = await consumeTelegramPendingAction(
+    parsedCallback.token,
+    userId,
+    incoming.chatId
+  );
+  if (!pending) {
+    await Promise.all([
+      answerTelegramCallbackQuery(incoming.callbackQueryId, tTelegram("actionExpired")).catch(() => {}),
+      clearTelegramMessageButtons(incoming.chatId, incoming.messageId).catch(() => {}),
+    ]);
+    return;
+  }
+
+  const tActions = await getActionTranslator(locale);
+
+  if (parsedCallback.decision === "cancel") {
+    await answerTelegramCallbackQuery(
+      incoming.callbackQueryId,
+      tTelegram("actionCancelledToast")
+    ).catch(() => {});
+
+    const markdown = formatTelegramWriteCancelledMarkdown({
+      preview: pending.preview,
+      rawInput: pending.input,
+      locale,
+      tActions,
+    });
+    await editTelegramMessage(incoming.chatId, incoming.messageId, markdown);
+
+    const history = await loadTelegramConversation(userId);
+    const summary = summarizeTelegramWriteForHistory({
+      status: "cancelled",
+      preview: pending.preview,
+      rawInput: pending.input,
+      locale,
+      tActions,
+    });
+    await saveTelegramConversation(
+      userId,
+      appendTelegramTurns(history, tActions("cancel"), summary)
+    ).catch(() => {});
+    return;
+  }
+
+  // Confirmed: acknowledge the tap right away so Telegram clears its spinner
+  // while the transactional write runs.
+  await answerTelegramCallbackQuery(
+    incoming.callbackQueryId,
+    tTelegram("actionConfirmingToast")
+  ).catch(() => {});
+
+  const rawOutput = await executeGridlyMcpWriteTool(userId, pending.toolName, pending.input);
+  const parsedOutput = parseMcpToolOutput(rawOutput);
+
+  if (parsedOutput.isError) {
+    const markdown = formatTelegramWriteFailedMarkdown({
+      preview: pending.preview,
+      rawInput: pending.input,
+      errorMessage: parsedOutput.errorText,
+      locale,
+      tActions,
+    });
+    await editTelegramMessage(incoming.chatId, incoming.messageId, markdown);
+
+    const history = await loadTelegramConversation(userId);
+    const summary = summarizeTelegramWriteForHistory({
+      status: "failed",
+      preview: pending.preview,
+      rawInput: pending.input,
+      locale,
+      tActions,
+      errorMessage: parsedOutput.errorText,
+    });
+    await saveTelegramConversation(
+      userId,
+      appendTelegramTurns(history, tActions("confirm"), summary)
+    ).catch(() => {});
+    return;
+  }
+
+  const markdown = formatTelegramWriteAppliedMarkdown({
+    preview: pending.preview,
+    rawInput: pending.input,
+    toolOutput: rawOutput,
+    locale,
+    tActions,
+  });
+  await editTelegramMessage(incoming.chatId, incoming.messageId, markdown);
+
+  const history = await loadTelegramConversation(userId);
+  const summary = summarizeTelegramWriteForHistory({
+    status: "applied",
+    preview: pending.preview,
+    rawInput: pending.input,
+    locale,
+    tActions,
+  });
+  await saveTelegramConversation(
+    userId,
+    appendTelegramTurns(history, tActions("confirm"), summary)
+  ).catch(() => {});
+}
+
+async function handleLinkedMessage(
+  incoming: TelegramMessageIncoming,
   userId: string,
   locale: Locale,
   deadline: number
@@ -203,13 +389,104 @@ async function handleLinkedUpdate(
     return;
   }
 
-  const answer = await answerWithAssistant(userId, locale, history, userPrompt, deadline);
-  if (!answer.trim()) {
-    await reply(chatId, locale, "error");
+  const { text: answer, proposals } = await answerWithAssistant(
+    userId,
+    locale,
+    history,
+    userPrompt,
+    deadline
+  );
+
+  if (proposals.length === 0) {
+    if (!answer.trim()) {
+      await reply(chatId, locale, "error");
+      return;
+    }
+    await sendTelegramMessage(chatId, answer);
+    await saveTelegramConversation(userId, appendTelegramTurns(history, userPrompt, answer));
     return;
   }
-  await sendTelegramMessage(chatId, answer);
-  await saveTelegramConversation(userId, appendTelegramTurns(history, userPrompt, answer));
+
+  const historyNotes: string[] = [];
+  if (answer.trim()) {
+    await sendTelegramMessage(chatId, answer);
+    historyNotes.push(answer.trim());
+  }
+
+  const tTelegram = await getTranslations({ locale, namespace: "Telegram" });
+  const tActions = await getActionTranslator(locale);
+
+  for (const proposal of proposals) {
+    const preview = await computeWriteActionPreview(userId, proposal.toolName, proposal.input);
+    const previewMarkdown = formatTelegramWritePreviewMarkdown({
+      preview,
+      rawInput: proposal.input,
+      locale,
+      tActions,
+      expiresNote: preview.valid ? tTelegram("actionExpiresNote") : undefined,
+    });
+
+    if (!preview.valid) {
+      await sendTelegramMessage(chatId, previewMarkdown);
+      historyNotes.push(
+        summarizeTelegramWriteForHistory({
+          status: "failed",
+          preview,
+          rawInput: proposal.input,
+          locale,
+          tActions,
+          errorMessage: preview.validationError,
+        })
+      );
+      continue;
+    }
+
+    const { token } = await createTelegramPendingAction(userId, chatId, {
+      toolName: proposal.toolName,
+      input: proposal.input,
+      preview,
+    });
+    const confirmLabel =
+      proposal.toolName === "delete_entry"
+        ? tTelegram("actionDeleteConfirm")
+        : tTelegram("actionConfirm");
+    const replyMarkup: TelegramInlineKeyboardMarkup = {
+      inline_keyboard: [
+        [
+          {
+            text: confirmLabel,
+            callback_data: buildTelegramActionCallbackData("confirm", token),
+          },
+          {
+            text: tTelegram("actionCancel"),
+            callback_data: buildTelegramActionCallbackData("cancel", token),
+          },
+        ],
+      ],
+    };
+
+    try {
+      await sendTelegramMessage(chatId, previewMarkdown, { replyMarkup });
+    } catch (error) {
+      await deleteTelegramPendingActionByToken(token).catch(() => {});
+      throw error;
+    }
+
+    historyNotes.push(
+      summarizeTelegramWriteForHistory({
+        status: "proposed",
+        preview,
+        rawInput: proposal.input,
+        locale,
+        tActions,
+      })
+    );
+  }
+
+  await saveTelegramConversation(
+    userId,
+    appendTelegramTurns(history, userPrompt, historyNotes.join("\n"))
+  );
 }
 
 async function answerWithAssistant(
@@ -218,11 +495,13 @@ async function answerWithAssistant(
   history: TelegramTurn[],
   text: string,
   deadline: number
-): Promise<string> {
+): Promise<{ text: string; proposals: ProposedTelegramWrite[] }> {
   let bridge: GridlyChatMcpBridge | null = null;
   try {
-    // Read scope: write tools are never registered, so nothing can be changed from Telegram.
-    bridge = await createGridlyChatMcpBridge(userId, { scope: "read", includeMetricsTool: false });
+    // Write scope with fail-safe approval gating: every write tool carries
+    // `needsApproval: true`, so generateText never mutates data directly and
+    // returns `tool-approval-request` parts for user confirmation.
+    bridge = await createGridlyChatMcpBridge(userId, { scope: "write", includeMetricsTool: false });
     const result = await generateText({
       ...buildAssistantModelSettings({
         channel: "telegram",
@@ -233,7 +512,20 @@ async function answerWithAssistant(
       abortSignal: AbortSignal.timeout(Math.max(1_000, deadline - Date.now())),
       onStepEnd: createAssistantUsageRecorder(userId, true),
     });
-    return result.text;
+
+    const proposals: ProposedTelegramWrite[] = [];
+    for (const part of result.content) {
+      if (part.type !== "tool-approval-request") continue;
+      const { toolName, input } = part.toolCall;
+      if (!isWriteMcpTool(toolName)) continue;
+      const normalizedInput =
+        input && typeof input === "object" && !Array.isArray(input)
+          ? (input as Record<string, unknown>)
+          : {};
+      proposals.push({ toolName, input: normalizedInput });
+    }
+
+    return { text: result.text, proposals };
   } finally {
     await bridge?.close();
   }

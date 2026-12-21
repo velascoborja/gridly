@@ -4,12 +4,15 @@ import {
   telegramConversations,
   telegramLinks,
   telegramLinkTokens,
+  telegramPendingActions,
   telegramProcessedUpdates,
   users,
 } from "@/db/schema";
+import { isWriteMcpTool, type WriteActionPreview, type WriteMcpToolName } from "@/lib/ai-chat";
 import {
   isTelegramConversationExpired,
   TELEGRAM_LINK_TOKEN_TTL_MS,
+  TELEGRAM_PENDING_ACTION_TTL_MS,
   type TelegramTurn,
 } from "@/lib/telegram";
 import { decryptField, encryptSecret } from "@/lib/server/encryption";
@@ -77,6 +80,7 @@ export async function consumeTelegramLinkToken(
       set: { telegramUserId, chatId, createdAt: now, lastUsedAt: null },
     });
   await db.delete(telegramConversations).where(eq(telegramConversations.userId, consumed.userId));
+  await db.delete(telegramPendingActions).where(eq(telegramPendingActions.userId, consumed.userId));
 
   return { status: "linked", userId: consumed.userId };
 }
@@ -138,6 +142,7 @@ export async function deleteTelegramLink(userId: string): Promise<void> {
   await db.delete(telegramLinks).where(eq(telegramLinks.userId, userId));
   await db.delete(telegramLinkTokens).where(eq(telegramLinkTokens.userId, userId));
   await db.delete(telegramConversations).where(eq(telegramConversations.userId, userId));
+  await db.delete(telegramPendingActions).where(eq(telegramPendingActions.userId, userId));
 }
 
 export async function deleteTelegramLinkByTelegramUser(telegramUserId: number): Promise<void> {
@@ -147,6 +152,7 @@ export async function deleteTelegramLinkByTelegramUser(telegramUserId: number): 
     .returning({ userId: telegramLinks.userId });
   if (row) {
     await db.delete(telegramConversations).where(eq(telegramConversations.userId, row.userId));
+    await db.delete(telegramPendingActions).where(eq(telegramPendingActions.userId, row.userId));
   }
 }
 
@@ -196,6 +202,87 @@ export async function saveTelegramConversation(userId: string, history: Telegram
 
 export async function clearTelegramConversation(userId: string): Promise<void> {
   await db.delete(telegramConversations).where(eq(telegramConversations.userId, userId));
+}
+
+export interface TelegramPendingActionPayload {
+  toolName: WriteMcpToolName;
+  input: Record<string, unknown>;
+  preview: WriteActionPreview;
+}
+
+function parsePendingActionPayload(value: unknown): TelegramPendingActionPayload | null {
+  if (!value || typeof value !== "object") return null;
+  const obj = value as Record<string, unknown>;
+  if (typeof obj.toolName !== "string" || !isWriteMcpTool(obj.toolName)) return null;
+  if (!obj.input || typeof obj.input !== "object" || Array.isArray(obj.input)) return null;
+  if (!obj.preview || typeof obj.preview !== "object" || Array.isArray(obj.preview)) return null;
+  return {
+    toolName: obj.toolName,
+    input: obj.input as Record<string, unknown>,
+    preview: obj.preview as WriteActionPreview,
+  };
+}
+
+/**
+ * Stores a pending write proposal encrypted at rest with a short TTL. Only the
+ * SHA-256 hash of the callback token is persisted.
+ */
+export async function createTelegramPendingAction(
+  userId: string,
+  chatId: number,
+  payload: TelegramPendingActionPayload,
+  now: Date = new Date()
+): Promise<{ token: string; expiresAt: Date }> {
+  await db.delete(telegramPendingActions).where(lt(telegramPendingActions.expiresAt, now));
+
+  const token = generateTelegramLinkToken();
+  const expiresAt = new Date(now.getTime() + TELEGRAM_PENDING_ACTION_TTL_MS);
+  await db.insert(telegramPendingActions).values({
+    tokenHash: hashTelegramLinkToken(token),
+    userId,
+    chatId,
+    payload: encryptSecret(JSON.stringify(payload)),
+    expiresAt,
+  });
+  return { token, expiresAt };
+}
+
+/**
+ * Atomically consumes a pending write proposal for its owning user and chat
+ * before expiry (`DELETE … RETURNING`), so a double-tap can never execute a
+ * write twice.
+ */
+export async function consumeTelegramPendingAction(
+  token: string,
+  userId: string,
+  chatId: number,
+  now: Date = new Date()
+): Promise<TelegramPendingActionPayload | null> {
+  const [consumed] = await db
+    .delete(telegramPendingActions)
+    .where(
+      and(
+        eq(telegramPendingActions.tokenHash, hashTelegramLinkToken(token)),
+        eq(telegramPendingActions.userId, userId),
+        eq(telegramPendingActions.chatId, chatId),
+        gt(telegramPendingActions.expiresAt, now)
+      )
+    )
+    .returning({ payload: telegramPendingActions.payload });
+  if (!consumed) return null;
+
+  try {
+    return parsePendingActionPayload(JSON.parse(decryptField(consumed.payload)));
+  } catch (error) {
+    console.error("Failed to decrypt Telegram pending action:", error);
+    return null;
+  }
+}
+
+export async function deleteTelegramPendingActionByToken(token: string): Promise<void> {
+  await db
+    .delete(telegramPendingActions)
+    .where(eq(telegramPendingActions.tokenHash, hashTelegramLinkToken(token)));
 }
 
 export async function getUserLocale(userId: string): Promise<"es" | "en"> {

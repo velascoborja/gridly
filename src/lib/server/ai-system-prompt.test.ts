@@ -54,14 +54,15 @@ test("web prompt is unchanged when channel is omitted and keeps web-only rules",
   assert.doesNotMatch(webPrompt, /narrow mobile chat/);
 });
 
-test("telegram prompt is read-only, has no screen, no UI-only tools, and enforces Telegram-safe formatting", () => {
+test("telegram prompt supports confirmed writes, has no screen, no UI-only tools, and enforces Telegram-safe formatting", () => {
   const esPrompt = buildAssistantSystemPrompt({ ...channelCtx, availableYears: [] }, channelNow, "telegram");
   assert.match(esPrompt, /Telegram/);
-  assert.match(esPrompt, /read-only: you cannot create, edit or delete data here/);
-  assert.match(esPrompt, /link to the relevant Gridly screen/);
+  assert.match(esPrompt, /Telegram automatically intercepts EVERY write tool call/);
+  assert.match(esPrompt, /Confirm\/Cancel buttons/);
   assert.match(esPrompt, /Do not use Markdown tables/);
   assert.match(esPrompt, /horizontal rules/);
   assert.match(esPrompt, /Ejemplo de formato:/);
+  assert.doesNotMatch(esPrompt, /read-only: you cannot create, edit or delete data here/);
   assert.doesNotMatch(esPrompt, /show_metrics/);
   assert.doesNotMatch(esPrompt, /confirmation card/);
   assert.doesNotMatch(esPrompt, /User's current screen/);

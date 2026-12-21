@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   appendTelegramTurns,
+  buildTelegramActionCallbackData,
   buildTelegramDeepLink,
   buildTelegramMenuCommands,
   chunkMarkdown,
@@ -11,6 +12,7 @@ import {
   markdownToTelegramHtml,
   normalizeTelegramMarkdown,
   parseBotCommand,
+  parseTelegramActionCallbackData,
   parseTelegramUpdate,
   stripTelegramHtml,
   TELEGRAM_BOT_MENU_COMMANDS,
@@ -31,8 +33,23 @@ const msg = (over: Record<string, unknown> = {}) => ({
   },
 });
 
-test("parseTelegramUpdate accepts private text messages only", () => {
+const cb = (over: Record<string, unknown> = {}) => ({
+  update_id: 11,
+  callback_query: {
+    id: "cbq-1",
+    from: { id: 7, is_bot: false, language_code: "es" },
+    message: {
+      message_id: 99,
+      chat: { id: 5, type: "private" },
+    },
+    data: `wr:c:${"a".repeat(43)}`,
+    ...over,
+  },
+});
+
+test("parseTelegramUpdate accepts private messages and callback queries only", () => {
   assert.deepEqual(parseTelegramUpdate(msg()), {
+    kind: "message",
     updateId: 10,
     messageId: 42,
     chatId: 5,
@@ -45,7 +62,40 @@ test("parseTelegramUpdate accepts private text messages only", () => {
   assert.equal(parseTelegramUpdate(msg({ from: { id: 7, is_bot: true } })), null);
   assert.equal(parseTelegramUpdate({ update_id: 1, edited_message: {} }), null);
   assert.equal(parseTelegramUpdate("nope"), null);
-  assert.equal(parseTelegramUpdate(msg({ text: undefined, photo: [{}] }))?.text, null);
+  const nonText = parseTelegramUpdate(msg({ text: undefined, photo: [{}] }));
+  assert.equal(nonText?.kind, "message");
+  if (nonText?.kind === "message") assert.equal(nonText.text, null);
+
+  assert.deepEqual(parseTelegramUpdate(cb()), {
+    kind: "callback_query",
+    updateId: 11,
+    callbackQueryId: "cbq-1",
+    messageId: 99,
+    chatId: 5,
+    fromId: 7,
+    languageCode: "es",
+    data: `wr:c:${"a".repeat(43)}`,
+  });
+  assert.equal(parseTelegramUpdate(cb({ from: { id: 7, is_bot: true } })), null);
+  assert.equal(parseTelegramUpdate(cb({ message: { message_id: 99, chat: { id: 5, type: "group" } } })), null);
+  assert.equal(parseTelegramUpdate(cb({ message: undefined })), null);
+  assert.equal(parseTelegramUpdate(cb({ data: undefined })), null);
+});
+
+test("action callback data encodes/decodes within Telegram's 64-byte limit", () => {
+  const token = "AbCdEf0123456789_-AbCdEf0123456789_-AbCdEf0";
+  assert.equal(token.length, 43);
+
+  const confirm = buildTelegramActionCallbackData("confirm", token);
+  const cancel = buildTelegramActionCallbackData("cancel", token);
+  assert.ok(Buffer.byteLength(confirm, "utf8") <= 64);
+  assert.ok(Buffer.byteLength(cancel, "utf8") <= 64);
+  assert.deepEqual(parseTelegramActionCallbackData(confirm), { decision: "confirm", token });
+  assert.deepEqual(parseTelegramActionCallbackData(cancel), { decision: "cancel", token });
+
+  assert.equal(parseTelegramActionCallbackData("wr:z:" + token), null);
+  assert.equal(parseTelegramActionCallbackData("wr:c:short"), null);
+  assert.equal(parseTelegramActionCallbackData("other:c:" + token), null);
 });
 
 test("parseBotCommand handles aliases, bot mentions and arguments", () => {
