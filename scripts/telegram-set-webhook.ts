@@ -4,6 +4,7 @@
 // and NEXT_PUBLIC_APP_URL from .env). See docs/features/telegram-assistant.md.
 
 import { readFileSync } from "node:fs";
+import { buildTelegramMenuCommands } from "../src/lib/telegram.ts";
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
@@ -42,19 +43,11 @@ async function main() {
   const es = readMessages("es");
   const en = readMessages("en");
   await call("setMyCommands", {
-    commands: [
-      { command: "nuevo", description: es.commandNew },
-      { command: "ayuda", description: es.commandHelp },
-      { command: "desvincular", description: es.commandUnlink },
-    ],
+    commands: buildTelegramMenuCommands("es", es),
   });
   await call("setMyCommands", {
     language_code: "en",
-    commands: [
-      { command: "new", description: en.commandNew },
-      { command: "help", description: en.commandHelp },
-      { command: "unlink", description: en.commandUnlink },
-    ],
+    commands: buildTelegramMenuCommands("en", en),
   });
 
   console.log(`Webhook set to ${url} and bot commands registered.`);

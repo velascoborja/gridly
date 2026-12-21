@@ -43,23 +43,36 @@ test("buildAssistantSystemPrompt includes locale, active screen context, and con
 const channelCtx = { locale: "es", currentYear: null, currentMonth: null, view: "overview", availableYears: [] } as const;
 const channelNow = new Date("2026-12-18T10:00:00Z");
 
-test("web prompt is unchanged when channel is omitted", () => {
+test("web prompt is unchanged when channel is omitted and keeps web-only rules", () => {
+  const webPrompt = buildAssistantSystemPrompt({ ...channelCtx, availableYears: [] }, channelNow);
   assert.equal(
-    buildAssistantSystemPrompt({ ...channelCtx, availableYears: [] }, channelNow),
+    webPrompt,
     buildAssistantSystemPrompt({ ...channelCtx, availableYears: [] }, channelNow, "web")
   );
-  assert.match(buildAssistantSystemPrompt({ ...channelCtx, availableYears: [] }, channelNow), /confirmation card/);
+  assert.match(webPrompt, /confirmation card/);
+  assert.doesNotMatch(webPrompt, /Do not use Markdown tables/);
+  assert.doesNotMatch(webPrompt, /narrow mobile chat/);
 });
 
-test("telegram prompt is read-only, has no screen and no UI-only tools", () => {
-  const prompt = buildAssistantSystemPrompt({ ...channelCtx, availableYears: [] }, channelNow, "telegram");
-  assert.match(prompt, /Telegram/);
-  assert.match(prompt, /read-only: you cannot create, edit or delete data here/);
-  assert.match(prompt, /link to the relevant Gridly screen/);
-  assert.match(prompt, /Do not use Markdown tables/);
-  assert.doesNotMatch(prompt, /show_metrics/);
-  assert.doesNotMatch(prompt, /confirmation card/);
-  assert.doesNotMatch(prompt, /User's current screen/);
-  assert.match(prompt, /## Scope/);
-  assert.match(prompt, /Never output external URLs/);
+test("telegram prompt is read-only, has no screen, no UI-only tools, and enforces Telegram-safe formatting", () => {
+  const esPrompt = buildAssistantSystemPrompt({ ...channelCtx, availableYears: [] }, channelNow, "telegram");
+  assert.match(esPrompt, /Telegram/);
+  assert.match(esPrompt, /read-only: you cannot create, edit or delete data here/);
+  assert.match(esPrompt, /link to the relevant Gridly screen/);
+  assert.match(esPrompt, /Do not use Markdown tables/);
+  assert.match(esPrompt, /horizontal rules/);
+  assert.match(esPrompt, /Ejemplo de formato:/);
+  assert.doesNotMatch(esPrompt, /show_metrics/);
+  assert.doesNotMatch(esPrompt, /confirmation card/);
+  assert.doesNotMatch(esPrompt, /User's current screen/);
+  assert.match(esPrompt, /## Scope/);
+  assert.match(esPrompt, /Never output external URLs/);
+
+  const enPrompt = buildAssistantSystemPrompt(
+    { ...channelCtx, locale: "en", availableYears: [] },
+    channelNow,
+    "telegram"
+  );
+  assert.match(enPrompt, /Format example:/);
+  assert.match(enPrompt, /Do not use Markdown tables/);
 });

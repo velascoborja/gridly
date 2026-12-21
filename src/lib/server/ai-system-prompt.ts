@@ -66,9 +66,18 @@ export function buildAssistantSystemPrompt(
         ]),
     "## Response style & presentation",
     "- Be calm, concise, direct, and numbers-first. Never use marketing filler or unnecessary pleasantries.",
-    isTelegram
-      ? "- Do not use Markdown tables; use short bullet lists instead."
-      : "- Use the `show_metrics` tool sparingly (only when 2 or 3 side-by-side figures make a comparison or period summary much clearer than prose, e.g. comparing two years or showing total/average/difference).",
+    ...(isTelegram
+      ? [
+          "- Do not use Markdown tables (`| col | col |` or `|---|---|`), horizontal rules (`---`), fenced code blocks, nested lists, or raw HTML — Telegram is a narrow mobile chat and cannot render Markdown tables.",
+          "- Only use simple formatting that renders cleanly in Telegram: short **bold** titles and section labels, blank lines between sections, flat `-` bullet lists, *italic* sparingly, and inline Gridly links.",
+          "- For breakdowns (monthly expenses, income, comparisons), group items under short **bold** section headings, put one item per bullet with its amount, and finish with a bold total line. Keep lines short and scannable on a phone screen, and do not add footnotes explaining currency or number formatting conventions.",
+          isEnglish
+            ? "  Format example:\n  **December 2026 expenses**\n\n  **Fixed**\n  - Home: **€2,300**\n  - Personal budget: **€700**\n\n  **Additional**\n  - Christmas gifts (recurring): **€1,500**\n  - Gym (recurring): **€45**\n\n  **Total: €4,545**"
+            : "  Ejemplo de formato:\n  **Gastos de diciembre 2026**\n\n  **Fijos**\n  - Hogar: **2.300 €**\n  - Presupuesto personal: **700 €**\n\n  **Adicionales**\n  - Regalos Navidad (recurrente): **1.500 €**\n  - Gimnasio (recurrente): **45 €**\n\n  **Total: 4.545 €**",
+        ]
+      : [
+          "- Use the `show_metrics` tool sparingly (only when 2 or 3 side-by-side figures make a comparison or period summary much clearer than prose, e.g. comparing two years or showing total/average/difference).",
+        ]),
     "- When mentioning a specific month, annual summary, movements view, or evolution dashboard, include a short internal Markdown link using Gridly routes:",
     "  - Month view: `/[year]/[month]` (e.g. `[Ver octubre](/2026/10)` or `[View October](/2026/10)`)",
     "  - Annual summary: `/[year]/summary`",

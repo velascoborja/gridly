@@ -41,9 +41,18 @@ export function parseTelegramUpdate(raw: unknown): TelegramIncoming | null {
   };
 }
 
-export type TelegramCommand = { command: "start" | "new" | "help" | "unlink"; arg: string | null };
+export type TelegramQueryCommand =
+  | "month"
+  | "summary"
+  | "expenses"
+  | "balance"
+  | "recurring"
+  | "evolution";
 
-const COMMAND_ALIASES: Record<string, TelegramCommand["command"]> = {
+export type TelegramCommandName = "start" | "new" | "help" | "unlink" | TelegramQueryCommand;
+export type TelegramCommand = { command: TelegramCommandName; arg: string | null };
+
+const COMMAND_ALIASES: Record<string, TelegramCommandName> = {
   start: "start",
   new: "new",
   nuevo: "new",
@@ -51,7 +60,64 @@ const COMMAND_ALIASES: Record<string, TelegramCommand["command"]> = {
   ayuda: "help",
   unlink: "unlink",
   desvincular: "unlink",
+  month: "month",
+  mes: "month",
+  summary: "summary",
+  resumen: "summary",
+  expenses: "expenses",
+  gastos: "expenses",
+  balance: "balance",
+  saldo: "balance",
+  recurring: "recurring",
+  recurrentes: "recurring",
+  evolution: "evolution",
+  evolucion: "evolution",
 };
+
+const QUERY_COMMAND_SET: ReadonlySet<TelegramCommandName> = new Set<TelegramQueryCommand>([
+  "month",
+  "summary",
+  "expenses",
+  "balance",
+  "recurring",
+  "evolution",
+]);
+
+export function isTelegramQueryCommand(command: TelegramCommandName): command is TelegramQueryCommand {
+  return QUERY_COMMAND_SET.has(command);
+}
+
+export interface TelegramMenuCommandSpec {
+  es: string;
+  en: string;
+  descriptionKey: string;
+}
+
+/** Ordered list of user-facing commands registered with Telegram's setMyCommands. */
+export const TELEGRAM_BOT_MENU_COMMANDS: readonly TelegramMenuCommandSpec[] = [
+  { es: "mes", en: "month", descriptionKey: "commandMonth" },
+  { es: "resumen", en: "summary", descriptionKey: "commandSummary" },
+  { es: "gastos", en: "expenses", descriptionKey: "commandExpenses" },
+  { es: "saldo", en: "balance", descriptionKey: "commandBalance" },
+  { es: "recurrentes", en: "recurring", descriptionKey: "commandRecurring" },
+  { es: "evolucion", en: "evolution", descriptionKey: "commandEvolution" },
+  { es: "nuevo", en: "new", descriptionKey: "commandNew" },
+  { es: "ayuda", en: "help", descriptionKey: "commandHelp" },
+  { es: "desvincular", en: "unlink", descriptionKey: "commandUnlink" },
+];
+
+export function buildTelegramMenuCommands(
+  locale: "es" | "en",
+  messages: Record<string, string>
+): Array<{ command: string; description: string }> {
+  return TELEGRAM_BOT_MENU_COMMANDS.map((spec) => {
+    const description = messages[spec.descriptionKey];
+    if (!description) {
+      throw new Error(`Missing Telegram.${spec.descriptionKey} message for locale "${locale}"`);
+    }
+    return { command: spec[locale], description };
+  });
+}
 
 /** Null when the text is not a command; unknown commands map to "help". */
 export function parseBotCommand(text: string): TelegramCommand | null {
@@ -80,41 +146,309 @@ function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-function formatInline(text: string, appUrl: string): string {
+function isWrappedInBold(text: string): boolean {
+  if (!text.startsWith("**") || !text.endsWith("**") || text.length <= 4) return false;
+  return !text.slice(2, -2).includes("**");
+}
+
+function ensureBold(text: string): string {
+  const trimmed = text.trim();
+  if (!trimmed) return "";
+  return isWrappedInBold(trimmed) ? trimmed : `**${trimmed.replace(/\*\*/g, "")}**`;
+}
+
+function isPlaceholderCell(cell: string): boolean {
+  const trimmed = cell.trim();
+  return trimmed === "" || /^[-–—]+$/.test(trimmed);
+}
+
+function splitTableRow(line: string): string[] {
+  let trimmed = line.trim();
+  if (trimmed.startsWith("|")) trimmed = trimmed.slice(1);
+  if (trimmed.endsWith("|") && !trimmed.endsWith("\\|")) trimmed = trimmed.slice(0, -1);
+
+  const cells: string[] = [];
+  let current = "";
+  for (let i = 0; i < trimmed.length; i++) {
+    if (trimmed[i] === "\\" && trimmed[i + 1] === "|") {
+      current += "|";
+      i += 1;
+    } else if (trimmed[i] === "|") {
+      cells.push(current.trim());
+      current = "";
+    } else {
+      current += trimmed[i];
+    }
+  }
+  cells.push(current.trim());
+  return cells;
+}
+
+function isTableSeparatorRow(line: string): boolean {
+  if (!line.includes("|") || !line.includes("-")) return false;
+  const cells = splitTableRow(line);
+  return cells.length >= 2 && cells.every((cell) => /^:?-{1,}:?$/.test(cell));
+}
+
+function formatTableRestItems(values: string[], headers: string[]): string {
+  if (values.length === 2) {
+    const [label, amount] = values;
+    if (!isPlaceholderCell(label) && !isPlaceholderCell(amount)) return `${label}: ${amount}`;
+    const single = !isPlaceholderCell(label) ? label : !isPlaceholderCell(amount) ? amount : "";
+    return single;
+  }
+
+  const parts: string[] = [];
+  for (let i = 0; i < values.length; i++) {
+    const value = values[i];
+    if (isPlaceholderCell(value)) continue;
+    const header = headers[i];
+    parts.push(header ? `${header} ${value}` : value);
+  }
+  return parts.join(" · ");
+}
+
+function convertParsedTable(headers: string[], rawRows: string[][]): string[] {
+  const colCount = Math.max(headers.length, ...rawRows.map((row) => row.length));
+  const cleanHeaders = Array.from({ length: colCount }, (_, i) =>
+    (headers[i] ?? "").replace(/\*\*/g, "").trim()
+  );
+  const rows = rawRows.map((row) =>
+    Array.from({ length: colCount }, (_, i) => (row[i] ?? "").trim())
+  );
+
+  // Two-column tables become simple key: value bullets.
+  if (colCount === 2) {
+    const out: string[] = [];
+    for (const [first, second] of rows) {
+      if (isPlaceholderCell(first) && isPlaceholderCell(second)) continue;
+      if (isPlaceholderCell(first)) out.push(`- ${second}`);
+      else if (isPlaceholderCell(second)) out.push(`- ${first}`);
+      else out.push(`- ${first}: ${second}`);
+    }
+    return out;
+  }
+
+  // Grouped 3+ column tables (category in col 0 with blank continuation rows).
+  const isGrouped = rows.some((row) => row[0] === "" && row.slice(1).some((c) => !isPlaceholderCell(c)));
+  if (isGrouped) {
+    const out: string[] = [];
+    let inGroup = false;
+
+    for (const row of rows) {
+      const [first, ...rest] = row;
+      const nonPlaceholderRest = rest.filter((c) => !isPlaceholderCell(c));
+
+      if (first === "") {
+        const formatted = formatTableRestItems(rest, cleanHeaders.slice(1));
+        if (formatted) out.push(`- ${formatted}`);
+        continue;
+      }
+
+      if (nonPlaceholderRest.length === 0) {
+        if (out.length > 0 && out[out.length - 1] !== "") out.push("");
+        out.push(ensureBold(first));
+        inGroup = true;
+        continue;
+      }
+
+      // Summary/total row inside a grouped table (e.g. "| **Total del mes** | – | 7 177 € |").
+      const isSummaryRow = isPlaceholderCell(rest[0]) || (rest.length >= 2 && nonPlaceholderRest.length === 1);
+      if (isSummaryRow) {
+        if (inGroup && out.length > 0 && out[out.length - 1] !== "") out.push("");
+        inGroup = false;
+        out.push(`${ensureBold(first)}: ${nonPlaceholderRest.join(" · ")}`);
+        continue;
+      }
+
+      if (out.length > 0 && out[out.length - 1] !== "") out.push("");
+      out.push(ensureBold(first));
+      const formatted = formatTableRestItems(rest, cleanHeaders.slice(1));
+      if (formatted) out.push(`- ${formatted}`);
+      inGroup = true;
+    }
+
+    return out;
+  }
+
+  // General 3+ column tables: "- **RowLabel**: Col2 Val2 · Col3 Val3".
+  const out: string[] = [];
+  for (const row of rows) {
+    const [first, ...rest] = row;
+    const details: string[] = [];
+    for (let i = 0; i < rest.length; i++) {
+      if (isPlaceholderCell(rest[i])) continue;
+      const header = cleanHeaders[i + 1];
+      details.push(header ? `${header} ${rest[i]}` : rest[i]);
+    }
+    if (isPlaceholderCell(first) && details.length === 0) continue;
+    if (isPlaceholderCell(first)) out.push(`- ${details.join(" · ")}`);
+    else if (details.length === 0) out.push(`- ${ensureBold(first)}`);
+    else out.push(`- ${ensureBold(first)}: ${details.join(" · ")}`);
+  }
+  return out;
+}
+
+/**
+ * Rewrites Markdown pipe tables into mobile-friendly Telegram sections and
+ * bullet lists before chunking or HTML conversion. Idempotent and skips fenced
+ * code blocks.
+ */
+export function normalizeTelegramMarkdown(markdown: string): string {
+  const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
+  const out: string[] = [];
+  let inCodeFence = false;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^\s*```/.test(line)) {
+      inCodeFence = !inCodeFence;
+      out.push(line);
+      continue;
+    }
+
+    if (
+      !inCodeFence &&
+      line.includes("|") &&
+      i + 1 < lines.length &&
+      isTableSeparatorRow(lines[i + 1])
+    ) {
+      const headers = splitTableRow(line);
+      if (headers.length >= 2) {
+        const bodyRows: string[][] = [];
+        let j = i + 2;
+        while (j < lines.length) {
+          const rowLine = lines[j];
+          if (!rowLine.trim() || !rowLine.includes("|") || /^\s*```/.test(rowLine)) break;
+          if (!isTableSeparatorRow(rowLine)) {
+            bodyRows.push(splitTableRow(rowLine));
+          }
+          j += 1;
+        }
+
+        if (bodyRows.length > 0) {
+          out.push(...convertParsedTable(headers, bodyRows));
+          i = j - 1;
+          continue;
+        }
+      }
+    }
+
+    out.push(line);
+  }
+
+  return out.join("\n");
+}
+
+function formatEmphasis(text: string): string {
+  let result = text;
+  // Bold + italic (***text***).
+  result = result.replace(/(?<!\*)\*\*\*(?!\s)([^*\n]+?)(?<!\s)\*\*\*(?!\*)/g, "<b><i>$1</i></b>");
+  // Bold (**text** and word-boundary __text__).
+  result = result.replace(/(?<!\*)\*\*(?!\s)((?:(?!\*\*)[^\n])+?)(?<!\s)\*\*(?!\*)/g, "<b>$1</b>");
+  result = result.replace(
+    /(^|[^\p{L}\p{N}_])__(?!\s)([^_<>\n]+?)(?<!\s)__(?=$|[^\p{L}\p{N}_])/gu,
+    "$1<b>$2</b>"
+  );
+  // Strikethrough (~~text~~), never crossing an existing HTML tag.
+  result = result.replace(/~~(?!\s)([^~<>\n]+?)(?<!\s)~~/g, "<s>$1</s>");
+  // Italic (*text* and word-boundary _text_), never crossing an existing HTML tag.
+  result = result.replace(/(?<!\*)\*(?!\s)([^*\n<>]+?)(?<!\s)\*(?!\*)/g, "<i>$1</i>");
+  result = result.replace(
+    /(^|[^\p{L}\p{N}_])_(?!\s)([^_<>\n]+?)(?<!\s)_(?=$|[^\p{L}\p{N}_])/gu,
+    "$1<i>$2</i>"
+  );
+  return result;
+}
+
+function formatInline(escapedText: string, appUrl: string): string {
   const codeSpans: string[] = [];
-  let result = text.replace(/`([^`\n]+)`/g, (_, code: string) => {
+  let result = escapedText.replace(/`([^`\n]+)`/g, (_, code: string) => {
     codeSpans.push(`<code>${code}</code>`);
-    return `\u0000${codeSpans.length - 1}\u0000`;
+    return `\u0000C${codeSpans.length - 1}\u0000`;
   });
 
-  result = result.replace(/\*\*([^*\n]+?)\*\*/g, "<b>$1</b>");
-  result = result.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (_, label: string, href: string) => {
+  const linkTokens: string[] = [];
+  result = result.replace(/!?\[([^\]\n]+)\]\(([^)\s]+)\)/g, (_, label: string, href: string) => {
+    const formattedLabel = formatEmphasis(label);
     const resolved = resolveSafeGridlyHref(href);
-    return resolved ? `<a href="${appUrl}${resolved.href}">${label}</a>` : label;
+    linkTokens.push(resolved ? `<a href="${appUrl}${resolved.href}">${formattedLabel}</a>` : formattedLabel);
+    return `\u0000L${linkTokens.length - 1}\u0000`;
   });
 
-  return result.replace(/\u0000(\d+)\u0000/g, (_, index: string) => codeSpans[Number(index)]);
+  result = formatEmphasis(result);
+  result = result.replace(/\u0000L(\d+)\u0000/g, (_, index: string) => linkTokens[Number(index)]);
+  return result.replace(/\u0000C(\d+)\u0000/g, (_, index: string) => codeSpans[Number(index)]);
+}
+
+function formatContentLine(rawLine: string, baseUrl: string): string {
+  const escaped = escapeHtml(rawLine);
+  const heading = /^#{1,6}\s+(.*)$/.exec(escaped);
+  if (heading) {
+    const inner = formatInline(heading[1], baseUrl).replace(/<\/?b>/g, "");
+    return `<b>${inner}</b>`;
+  }
+  const bulleted = escaped.replace(/^(\s*)[-*+]\s+/, "$1• ");
+  return formatInline(bulleted, baseUrl);
 }
 
 /**
  * Converts the assistant's Markdown to the HTML subset Telegram accepts:
- * headings and **bold** → <b>, `code` → <code>, list markers → "•", and
- * internal Gridly links → absolute links on `appUrl`. Other links keep only
- * their text. Unmatched markers are left as plain text.
+ * tables → structured bullet lists, headings and **bold** → <b>, *italic* → <i>,
+ * ~~strike~~ → <s>, `code` → <code>, fenced code → <pre>, blockquotes → <blockquote>,
+ * horizontal rules → spacing, list markers → "•", and internal Gridly links →
+ * absolute links on `appUrl`. Other links keep only their text. Unmatched
+ * markers are left as plain text.
  */
 export function markdownToTelegramHtml(markdown: string, appUrl: string): string {
   const baseUrl = appUrl.replace(/\/+$/, "");
-  return escapeHtml(markdown)
-    .split("\n")
-    .map((line) => {
-      const heading = /^#{1,6}\s+(.*)$/.exec(line);
-      if (heading) {
-        return `<b>${formatInline(heading[1].replace(/\*\*/g, ""), baseUrl)}</b>`;
+  const lines = normalizeTelegramMarkdown(markdown).split("\n");
+  const out: string[] = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+
+    // Fenced code block (```lang ... ```).
+    if (/^\s*```/.test(line)) {
+      const codeLines: string[] = [];
+      let j = i + 1;
+      while (j < lines.length && !/^\s*```\s*$/.test(lines[j])) {
+        codeLines.push(lines[j]);
+        j += 1;
       }
-      const bulleted = line.replace(/^(\s*)[-*]\s+/, "$1• ");
-      return formatInline(bulleted, baseUrl);
-    })
-    .join("\n");
+      out.push(`<pre>${escapeHtml(codeLines.join("\n"))}</pre>`);
+      i = j;
+      continue;
+    }
+
+    // Horizontal rule (---, ***, ___): replace with clean spacing, never literal dashes.
+    if (/^\s*(?:([-*_])\s*){3,}$/.test(line) && new Set(line.replace(/\s+/g, "")).size === 1) {
+      while (i + 1 < lines.length && lines[i + 1].trim() === "") i += 1;
+      if (i + 1 >= lines.length) {
+        if (out[out.length - 1] === "") out.pop();
+      } else if (out.length > 0 && out[out.length - 1] !== "") {
+        out.push("");
+      }
+      continue;
+    }
+
+    // Blockquote (> ...): merge consecutive quote lines into one <blockquote>.
+    if (/^\s*>\s?/.test(line)) {
+      const quoteLines: string[] = [];
+      let j = i;
+      while (j < lines.length && /^\s*>\s?/.test(lines[j])) {
+        quoteLines.push(formatContentLine(lines[j].replace(/^\s*>\s?/, ""), baseUrl));
+        j += 1;
+      }
+      out.push(`<blockquote>${quoteLines.join("\n")}</blockquote>`);
+      i = j - 1;
+      continue;
+    }
+
+    out.push(formatContentLine(line, baseUrl));
+  }
+
+  return out.join("\n");
 }
 
 /** Plain-text fallback for a message Telegram refused to parse as HTML. */

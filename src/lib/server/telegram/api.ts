@@ -1,4 +1,9 @@
-import { chunkMarkdown, markdownToTelegramHtml, stripTelegramHtml } from "@/lib/telegram";
+import {
+  chunkMarkdown,
+  markdownToTelegramHtml,
+  normalizeTelegramMarkdown,
+  stripTelegramHtml,
+} from "@/lib/telegram";
 import { getAppUrl, getTelegramBotToken } from "./config";
 
 const TELEGRAM_API_URL = "https://api.telegram.org";
@@ -63,7 +68,7 @@ async function callTelegramApiWithRetry(method: string, body: Record<string, unk
  * Telegram refuses to parse (HTTP 400) is resent as plain text.
  */
 export async function sendTelegramMessage(chatId: number, markdown: string): Promise<void> {
-  for (const chunk of chunkMarkdown(markdown)) {
+  for (const chunk of chunkMarkdown(normalizeTelegramMarkdown(markdown))) {
     const html = markdownToTelegramHtml(chunk, getAppUrl());
     try {
       await callTelegramApiWithRetry("sendMessage", {

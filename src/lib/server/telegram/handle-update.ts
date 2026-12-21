@@ -2,12 +2,14 @@ import { generateText } from "ai";
 import { getTranslations } from "next-intl/server";
 import {
   appendTelegramTurns,
+  isTelegramQueryCommand,
   isWellFormedTelegramLinkToken,
   parseBotCommand,
   telegramLocaleFromLanguageCode,
   toModelMessages,
   toScopeGuardMessages,
   type TelegramIncoming,
+  type TelegramQueryCommand,
   type TelegramTurn,
 } from "@/lib/telegram";
 import { createGridlyChatMcpBridge, type GridlyChatMcpBridge } from "@/lib/server/ai-mcp-bridge";
@@ -54,6 +56,42 @@ type TelegramMessageKey =
   | "tooLong"
   | "monthlyLimit"
   | "error";
+
+type TelegramPromptKey =
+  | "promptMonth"
+  | "promptMonthWithArg"
+  | "promptSummary"
+  | "promptSummaryWithArg"
+  | "promptExpenses"
+  | "promptExpensesWithArg"
+  | "promptBalance"
+  | "promptBalanceWithArg"
+  | "promptRecurring"
+  | "promptRecurringWithArg"
+  | "promptEvolution"
+  | "promptEvolutionWithArg";
+
+const QUERY_COMMAND_PROMPT_KEYS: Record<
+  TelegramQueryCommand,
+  { base: TelegramPromptKey; withArg: TelegramPromptKey }
+> = {
+  month: { base: "promptMonth", withArg: "promptMonthWithArg" },
+  summary: { base: "promptSummary", withArg: "promptSummaryWithArg" },
+  expenses: { base: "promptExpenses", withArg: "promptExpensesWithArg" },
+  balance: { base: "promptBalance", withArg: "promptBalanceWithArg" },
+  recurring: { base: "promptRecurring", withArg: "promptRecurringWithArg" },
+  evolution: { base: "promptEvolution", withArg: "promptEvolutionWithArg" },
+};
+
+async function resolveQueryCommandPrompt(
+  locale: Locale,
+  command: TelegramQueryCommand,
+  arg: string | null
+): Promise<string> {
+  const t = await getTranslations({ locale, namespace: "Telegram" });
+  const keys = QUERY_COMMAND_PROMPT_KEYS[command];
+  return arg ? t(keys.withArg, { arg }) : t(keys.base);
+}
 
 async function reply(
   chatId: number,
@@ -118,29 +156,34 @@ async function handleLinkedUpdate(
     return;
   }
 
-  const command = parseBotCommand(text);
-  if (command) {
-    switch (command.command) {
-      case "start":
-        await reply(chatId, locale, "alreadyLinked");
-        return;
-      case "new":
-        await clearTelegramConversation(userId);
-        await reply(chatId, locale, "historyCleared");
-        return;
-      case "unlink":
-        await deleteTelegramLinkByTelegramUser(incoming.fromId);
-        await reply(chatId, locale, "unlinked");
-        return;
-      case "help":
-        await reply(chatId, locale, "help");
-        return;
-    }
-  }
-
   if (text.length > MAX_USER_MESSAGE_CHARS) {
     await reply(chatId, locale, "tooLong");
     return;
+  }
+
+  let userPrompt = text;
+  const command = parseBotCommand(text);
+  if (command) {
+    if (isTelegramQueryCommand(command.command)) {
+      userPrompt = await resolveQueryCommandPrompt(locale, command.command, command.arg);
+    } else {
+      switch (command.command) {
+        case "start":
+          await reply(chatId, locale, "alreadyLinked");
+          return;
+        case "new":
+          await clearTelegramConversation(userId);
+          await reply(chatId, locale, "historyCleared");
+          return;
+        case "unlink":
+          await deleteTelegramLinkByTelegramUser(incoming.fromId);
+          await reply(chatId, locale, "unlinked");
+          return;
+        case "help":
+          await reply(chatId, locale, "help");
+          return;
+      }
+    }
   }
 
   await Promise.all([
@@ -149,7 +192,7 @@ async function handleLinkedUpdate(
   ]);
   const history = await loadTelegramConversation(userId);
 
-  const gate = await gateAssistantTurn(userId, toScopeGuardMessages(history, text));
+  const gate = await gateAssistantTurn(userId, toScopeGuardMessages(history, userPrompt));
   if (gate.status === "limit_reached") {
     await reply(chatId, locale, "monthlyLimit");
     return;
@@ -160,13 +203,13 @@ async function handleLinkedUpdate(
     return;
   }
 
-  const answer = await answerWithAssistant(userId, locale, history, text, deadline);
+  const answer = await answerWithAssistant(userId, locale, history, userPrompt, deadline);
   if (!answer.trim()) {
     await reply(chatId, locale, "error");
     return;
   }
   await sendTelegramMessage(chatId, answer);
-  await saveTelegramConversation(userId, appendTelegramTurns(history, text, answer));
+  await saveTelegramConversation(userId, appendTelegramTurns(history, userPrompt, answer));
 }
 
 async function answerWithAssistant(

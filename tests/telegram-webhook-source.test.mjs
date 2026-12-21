@@ -7,6 +7,7 @@ const route = read("../src/app/api/telegram/webhook/route.ts");
 const handler = read("../src/lib/server/telegram/handle-update.ts");
 const api = read("../src/lib/server/telegram/api.ts");
 const config = read("../src/lib/server/telegram/config.ts");
+const setWebhookScript = read("../scripts/telegram-set-webhook.ts");
 const es = JSON.parse(read("../messages/es.json"));
 const en = JSON.parse(read("../messages/en.json"));
 const envExample = read("../.env.example");
@@ -46,11 +47,63 @@ test("the whole turn shares one time budget that ends before the route's max dur
 });
 
 test("Telegram messages exist in both locales", () => {
-  for (const key of ["notLinked", "linked", "alreadyLinked", "linkInvalid", "accountInUse", "unlinked", "historyCleared", "help", "onlyText", "tooLong", "monthlyLimit", "error"]) {
+  for (const key of [
+    "notLinked",
+    "linked",
+    "alreadyLinked",
+    "linkInvalid",
+    "accountInUse",
+    "unlinked",
+    "historyCleared",
+    "help",
+    "onlyText",
+    "tooLong",
+    "monthlyLimit",
+    "error",
+    "commandMonth",
+    "commandSummary",
+    "commandExpenses",
+    "commandBalance",
+    "commandRecurring",
+    "commandEvolution",
+    "commandNew",
+    "commandHelp",
+    "commandUnlink",
+    "promptMonth",
+    "promptMonthWithArg",
+    "promptSummary",
+    "promptSummaryWithArg",
+    "promptExpenses",
+    "promptExpensesWithArg",
+    "promptBalance",
+    "promptBalanceWithArg",
+    "promptRecurring",
+    "promptRecurringWithArg",
+    "promptEvolution",
+    "promptEvolutionWithArg",
+  ]) {
     assert.ok(es.Telegram?.[key] && en.Telegram?.[key], key);
   }
   assert.match(es.Telegram.notLinked, /\{url\}/);
   assert.match(en.Telegram.notLinked, /\{url\}/);
+  for (const key of [
+    "promptMonthWithArg",
+    "promptSummaryWithArg",
+    "promptExpensesWithArg",
+    "promptBalanceWithArg",
+    "promptRecurringWithArg",
+    "promptEvolutionWithArg",
+  ]) {
+    assert.match(es.Telegram[key], /\{arg\}/, `es ${key}`);
+    assert.match(en.Telegram[key], /\{arg\}/, `en ${key}`);
+  }
+});
+
+test("set-webhook script registers the full command menu from the shared helper", () => {
+  assert.match(setWebhookScript, /buildTelegramMenuCommands\("es", es\)/);
+  assert.match(setWebhookScript, /buildTelegramMenuCommands\("en", en\)/);
+  assert.match(handler, /isTelegramQueryCommand\(command\.command\)/);
+  assert.match(handler, /resolveQueryCommandPrompt\(locale, command\.command, command\.arg\)/);
 });
 
 test("Telegram API client never logs the bot token and falls back to plain text", () => {
@@ -58,7 +111,7 @@ test("Telegram API client never logs the bot token and falls back to plain text"
   assert.doesNotMatch(api, /console\.\w+\([^)]*getTelegramBotToken/);
   assert.match(api, /stripTelegramHtml\(/);
   assert.match(api, /parse_mode: "HTML"/);
-  assert.match(api, /chunkMarkdown\(/);
+  assert.match(api, /chunkMarkdown\(normalizeTelegramMarkdown\(/);
 });
 
 test("the channel needs the bot token, username, webhook secret and the assistant", () => {
