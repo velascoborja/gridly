@@ -19,6 +19,7 @@ import {
 const msg = (over: Record<string, unknown> = {}) => ({
   update_id: 10,
   message: {
+    message_id: 42,
     chat: { id: 5, type: "private" },
     from: { id: 7, is_bot: false, language_code: "en-GB" },
     text: "hola",
@@ -29,11 +30,13 @@ const msg = (over: Record<string, unknown> = {}) => ({
 test("parseTelegramUpdate accepts private text messages only", () => {
   assert.deepEqual(parseTelegramUpdate(msg()), {
     updateId: 10,
+    messageId: 42,
     chatId: 5,
     fromId: 7,
     languageCode: "en-GB",
     text: "hola",
   });
+  assert.equal(parseTelegramUpdate(msg({ message_id: undefined })), null);
   assert.equal(parseTelegramUpdate(msg({ chat: { id: 5, type: "group" } })), null);
   assert.equal(parseTelegramUpdate(msg({ from: { id: 7, is_bot: true } })), null);
   assert.equal(parseTelegramUpdate({ update_id: 1, edited_message: {} }), null);

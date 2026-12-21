@@ -84,3 +84,8 @@ test("bot links use the same public origin as the rest of the app, also without 
   assert.match(config, /import \{ getPublicSiteOrigin \} from "@\/lib\/public-seo";/);
   assert.match(config, /return getPublicSiteOrigin\(process\.env\);/);
 });
+
+test("assistant turns acknowledge the incoming message with an eyes reaction without failing the turn", () => {
+  assert.match(api, /callTelegramApi\("setMessageReaction"/);
+  assert.match(handler, /setTelegramMessageReaction\(chatId, incoming\.messageId, "👀"\)\.catch\(\(\) => \{\}\)/);
+});

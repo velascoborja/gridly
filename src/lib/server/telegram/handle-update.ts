@@ -16,7 +16,7 @@ import {
   createAssistantUsageRecorder,
   gateAssistantTurn,
 } from "@/lib/server/assistant-engine";
-import { sendTelegramMessage, sendTelegramTyping } from "./api";
+import { sendTelegramMessage, sendTelegramTyping, setTelegramMessageReaction } from "./api";
 import { getAppUrl } from "./config";
 import {
   claimTelegramUpdate,
@@ -143,7 +143,10 @@ async function handleLinkedUpdate(
     return;
   }
 
-  await sendTelegramTyping(chatId).catch(() => {});
+  await Promise.all([
+    sendTelegramTyping(chatId).catch(() => {}),
+    setTelegramMessageReaction(chatId, incoming.messageId, "👀").catch(() => {}),
+  ]);
   const history = await loadTelegramConversation(userId);
 
   const gate = await gateAssistantTurn(userId, toScopeGuardMessages(history, text));

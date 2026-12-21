@@ -86,3 +86,15 @@ export async function sendTelegramMessage(chatId: number, markdown: string): Pro
 export async function sendTelegramTyping(chatId: number): Promise<void> {
   await callTelegramApi("sendChatAction", { chat_id: chatId, action: "typing" });
 }
+
+export async function setTelegramMessageReaction(
+  chatId: number,
+  messageId: number,
+  emoji: string | null
+): Promise<void> {
+  await callTelegramApi("setMessageReaction", {
+    chat_id: chatId,
+    message_id: messageId,
+    reaction: emoji ? [{ type: "emoji", emoji }] : [],
+  });
+}

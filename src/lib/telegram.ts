@@ -9,6 +9,7 @@ import type { ScopeGuardMessageLike } from "./ai-scope.ts";
 
 export interface TelegramIncoming {
   updateId: number;
+  messageId: number;
   chatId: number;
   fromId: number;
   languageCode: string | null;
@@ -24,7 +25,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function parseTelegramUpdate(raw: unknown): TelegramIncoming | null {
   if (!isRecord(raw) || typeof raw.update_id !== "number") return null;
   const message = raw.message;
-  if (!isRecord(message)) return null;
+  if (!isRecord(message) || typeof message.message_id !== "number") return null;
   const chat = message.chat;
   const from = message.from;
   if (!isRecord(chat) || chat.type !== "private" || typeof chat.id !== "number") return null;
@@ -32,6 +33,7 @@ export function parseTelegramUpdate(raw: unknown): TelegramIncoming | null {
 
   return {
     updateId: raw.update_id,
+    messageId: message.message_id,
     chatId: chat.id,
     fromId: from.id,
     languageCode: typeof from.language_code === "string" ? from.language_code : null,
