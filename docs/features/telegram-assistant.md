@@ -34,7 +34,7 @@ Users unlink from Settings (`DELETE /api/user/telegram`) or with `/desvincular` 
 
 Every update is first claimed with `claimTelegramUpdate(updateId)`: an `INSERT … ON CONFLICT DO NOTHING` into `telegram_processed_updates`. An id already there is a webhook retry and is dropped, so each message or button tap is handled (and billed) once. Dedupe is by exact id, not by ordering, because Telegram may restart update ids at a random value after a week without updates and `after` callbacks can run out of order. Rows older than 48 h are pruned on every 100th update id.
 
-- **Not linked:** `/start <token>` links the account; anything else gets `Telegram.notLinked` with a link to Settings (`/{locale}/settings`). Callback queries from unlinked accounts clear the inline buttons and answer `Telegram.actionExpired`. Locale comes from Telegram's `language_code` (`en*` → English, else Spanish).
+- **Not linked:** `/start <token>` links the account; anything else gets `Telegram.notLinked` with a link to Settings (`/{locale}/settings?section=integrations`). Callback queries from unlinked accounts clear the inline buttons and answer `Telegram.actionExpired`. Locale comes from Telegram's `language_code` (`en*` → English, else Spanish).
 - **Linked:** locale comes from `users.language`, and `telegram_links.last_used_at` is updated.
 - **Commands:**
   - Control commands: `/nuevo` (`/new`) clears the history, `/ayuda` (`/help`) and unknown commands show help, `/desvincular` (`/unlink`) unlinks, `/start` says the account is already linked.
@@ -85,7 +85,7 @@ Chats with Telegram bots are not end-to-end encrypted: messages pass through Tel
 
 ## Settings & Help
 
-`TelegramCard` (`src/components/settings/telegram-card.tsx`) sits below the AI usage card. It reads `GET /api/user/telegram` (`{ enabled, linked, linkedAt, lastUsedAt }`), hides itself when `enabled` is false and there is no link (with the bot disabled, an existing link still shows so it can be removed; deployments without the Telegram tables report no link), and offers connect (opens the deep link and shows the 10-minute notice), reopen and disconnect (with confirmation). When the deep link expires, the card goes back to the Connect button so the user can create a new one. Strings live under `Settings.telegram`, bot messages under `Telegram` (write action labels are shared with `Assistant.actions`), and the Help page mentions the channel in `Help.aiAssistantTelegram` only when `isTelegramEnabled()` (passed from the server page as `telegramEnabled`).
+`TelegramCard` (`src/components/settings/telegram-card.tsx`) sits in the **AI & integrations** (`?section=integrations`) section of Settings, below the AI usage card. It reads `GET /api/user/telegram` (`{ enabled, linked, linkedAt, lastUsedAt }`), hides itself when `enabled` is false and there is no link (with the bot disabled, an existing link still shows so it can be removed; deployments without the Telegram tables report no link), and offers connect (opens the deep link and shows the 10-minute notice), reopen and disconnect (with confirmation). When the deep link expires, the card goes back to the Connect button so the user can create a new one. Strings live under `Settings.telegram`, bot messages under `Telegram` (write action labels are shared with `Assistant.actions`), and the Help page mentions the channel in `Help.aiAssistantTelegram` only when `isTelegramEnabled()` (passed from the server page as `telegramEnabled`).
 
 ## Testing
 

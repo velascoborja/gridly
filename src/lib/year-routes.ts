@@ -1,3 +1,8 @@
+import {
+  DEFAULT_SETTINGS_SECTION,
+  type SettingsSectionId,
+} from "./settings-sections.ts";
+
 export type YearRouteView = "overview" | "summary" | "movements" | "settings" | "evolution";
 
 export function parseYearRoutePathname(pathname: string): { year: number | null; view: YearRouteView; month: number | null } | null {
@@ -52,8 +57,10 @@ export function buildYearMovementsHref(prefix: string | undefined, year: number)
   return `${prefix ?? ""}/${year}/movements`;
 }
 
-export function buildSettingsHref(prefix: string): string {
-  return prefix ? `${prefix}/settings` : "/settings";
+export function buildSettingsHref(prefix: string, section?: SettingsSectionId): string {
+  const base = prefix ? `${prefix}/settings` : "/settings";
+  if (!section || section === DEFAULT_SETTINGS_SECTION) return base;
+  return `${base}?section=${section}`;
 }
 
 export function buildEvolutionHref(prefix: string | undefined): string {

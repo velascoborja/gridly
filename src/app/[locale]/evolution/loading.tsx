@@ -36,8 +36,8 @@ export default function EvolutionLoading() {
             <Skeleton className="mt-3 h-3 w-80 max-w-full rounded bg-muted/45" />
           </div>
 
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
-            {Array.from({ length: 6 }, (_, index) => (
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+            {Array.from({ length: 5 }, (_, index) => (
               <div
                 key={index}
                 className="rounded-lg border border-border/70 bg-card/90 p-4 shadow-sm"

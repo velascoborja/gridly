@@ -58,7 +58,7 @@ Releasing `Cmd`/`Ctrl` closes the overlay immediately. Pressing any other key be
 
 ## Settings reference card
 
-The Settings page (`/settings`) displays a read-only reference card listing all shortcuts grouped by context. It lives in `src/components/settings/shortcuts-card.tsx` and detects the user's OS from `navigator.userAgent` through a hydration-safe client snapshot to display `⌘` (macOS) or `Ctrl` (Windows/Linux). All strings are under the `KeyboardShortcuts` i18n namespace.
+The **Help & shortcuts** (`?section=help`) section of the Settings page (`/settings`) displays a read-only reference card listing all shortcuts grouped by context. It lives in `src/components/settings/shortcuts-card.tsx` and detects the user's OS from `navigator.userAgent` through a hydration-safe client snapshot to display `⌘` (macOS) or `Ctrl` (Windows/Linux). All strings are under the `KeyboardShortcuts` i18n namespace.
 
 ## Implementation
 

@@ -66,7 +66,7 @@ Evolution can include both full Gridly years and summary-only historical imports
 | Component | File | Role |
 |---|---|---|
 | `EvolutionDashboard` | `evolution-dashboard.tsx` | Root client component; owns layout and calls `summarizeEvolutionMetrics` |
-| `EvolutionKpiCards` | `evolution-kpi-cards.tsx` | Six summary KPI cards |
+| `EvolutionKpiCards` | `evolution-kpi-cards.tsx` | Five summary KPI cards |
 | `EvolutionCharts` | `evolution-charts.tsx` | Four charts |
 | `EvolutionDetailTable` | `evolution-detail-table.tsx` | Full year-by-year data table with historical row actions |
 | `HistoricalYearDialog` | `historical-year-dialog.tsx` | Add/edit form for summary-only historical imports |
@@ -97,14 +97,13 @@ The set of years in the pager respects the `includeFuture` toggle. Historical su
 
 ### KPI Cards
 
-Six cards derived from `EvolutionSummary`:
+Five cards derived from `EvolutionSummary`:
 
 1. **Latest Balance** (`latestFinalBalance`) — December ending balance of the most recent eligible year.
-2. **Total Saved** (`totalSaved`) — Cumulative savings across eligible years. Value is colored green when ≥ 0, red when negative.
-3. **Accumulated Investment / Estimated Portfolio** — Without a return rate: shows raw `accumulatedInvested`. When a return rate is set: shows `estimatedPortfolioValue` (compounded estimate) as the primary value, with the raw invested amount shown as a tag underneath.
-4. **Average Annual Savings** (`averageSavingsPerYear`) — Mean savings across eligible years.
-5. **Best Year** (`bestYear`) — The year with the highest `savedAmount`. Shows the year number as the primary value and the saved amount in the note. Displays "N/A" when undefined.
-6. **Total Interest** (`totalInterestsEarned`) — Total interest earned across all eligible years.
+2. **Accumulated Investment / Estimated Portfolio** — Without a return rate: shows raw `accumulatedInvested`. When a return rate is set: shows `estimatedPortfolioValue` (compounded estimate) as the primary value, with the raw invested amount shown as a tag underneath.
+3. **Average Annual Savings** (`averageSavingsPerYear`) — Mean savings across eligible years.
+4. **Best Year** (`bestYear`) — The year with the highest `savedAmount`. Shows the year number as the primary value and the saved amount in the note. Displays "N/A" when undefined.
+5. **Total Interest** (`totalInterestsEarned`) — Total interest earned across all eligible years.
 
 ### Investment Return Rate
 
@@ -112,7 +111,7 @@ The user can enter an annual return rate (%) directly in the Total Wealth box. T
 
 - The Total Wealth figure updates to `latestFinalBalance + estimatedPortfolioValue` (instead of raw `accumulatedInvested`).
 - The wealth note changes to describe the assumed rate.
-- Card 3 shows the estimated portfolio value.
+- Card 2 shows the estimated portfolio value.
 - The balance chart swaps its accumulated-investment and wealth lines for estimated equivalents.
 
 ### Charts
@@ -138,7 +137,7 @@ When there are fewer than two metric rows, `EvolutionDashboard` replaces the cha
 
 The Tags and Fixed Expenses dialogs share `DrilldownLoading` while fetching an uncached page. Its three placeholder rows mirror the label, amount, bar, and metadata of the final rows, with a repeating shimmer using the global `shimmer-slide` animation. The decorative shimmer is hidden for `prefers-reduced-motion`; the localized accessible loading status remains available.
 
-`loading.tsx` renders inside `BaseAppShell` so the app background, sticky header, wordmark, and navigation area remain stable while the server loads all years. The skeleton mirrors the final dashboard structure: hero/header copy, total wealth stripe, six KPI cards, the primary balance chart, three secondary charts, and the detail table grid. The three secondary chart placeholders stack in one column on phones and fit within the page gutters.
+`loading.tsx` renders inside `BaseAppShell` so the app background, sticky header, wordmark, and navigation area remain stable while the server loads all years. The skeleton mirrors the final dashboard structure: hero/header copy, total wealth stripe, five KPI cards, the primary balance chart, three secondary charts, and the detail table grid. The three secondary chart placeholders stack in one column on phones and fit within the page gutters.
 
 ## Out Of Scope
 

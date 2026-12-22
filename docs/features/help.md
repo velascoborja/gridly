@@ -4,7 +4,7 @@ The Help page (`/help`) is a static, tabbed reference guide that explains every 
 
 ## Entry Point
 
-A `HelpCard` in `src/components/settings/settings-form.tsx` (rendered above the `ShortcutsCard`) contains a button that navigates to `/help`.
+A `HelpCard` in `src/components/settings/settings-form.tsx` (rendered inside the **Help & shortcuts** / `?section=help` section above `ShortcutsCard`) contains a button that navigates to `/help`.
 
 ## Structure
 

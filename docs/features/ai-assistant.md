@@ -84,7 +84,7 @@ Step costs prefer AI Gateway `providerMetadata.gateway.cost` (then `marketCost`)
 
 ### Settings usage card
 
-`AiAssistantUsageCard` (`src/components/settings/ai-assistant-usage-card.tsx`) renders on `/settings` directly above `McpTokensCard`. It fetches `GET /api/chat/usage`, hides itself when `usage.enabled === false`, and displays the OS-aware shortcut (`⌘J` / `Ctrl+J`), current EUR spend vs. monthly limit with a progress bar (`bg-primary`, `bg-warning` at >=80%, `bg-destructive` at >=100%), monthly request count, and localized reset date.
+`AiAssistantUsageCard` (`src/components/settings/ai-assistant-usage-card.tsx`) renders in the **AI & integrations** (`?section=integrations`) section of `/settings`, above `TelegramCard` and `McpTokensCard`. It fetches `GET /api/chat/usage`, hides itself when `usage.enabled === false`, and displays the OS-aware shortcut (`⌘J` / `Ctrl+J`), current EUR spend vs. monthly limit with a progress bar (`bg-primary`, `bg-warning` at >=80%, `bg-destructive` at >=100%), monthly request count, and localized reset date.
 
 ## UI & client architecture
 

@@ -212,7 +212,9 @@ async function handleUnlinkedUpdate(
     await reply(incoming.chatId, locale, "linkInvalid");
     return;
   }
-  await reply(incoming.chatId, locale, "notLinked", { url: `${getAppUrl()}/${locale}/settings` });
+  await reply(incoming.chatId, locale, "notLinked", {
+    url: `${getAppUrl()}/${locale}/settings?section=integrations`,
+  });
 }
 
 async function handleCallbackQuery(

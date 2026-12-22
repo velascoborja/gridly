@@ -6,7 +6,7 @@ Signed-in users can permanently delete their Gridly account from the Settings da
 
 ## Key Components
 
-- `src/components/settings/settings-form.tsx`: renders the danger zone and owns the delete confirmation state.
+- `src/components/settings/settings-form.tsx`: renders the danger zone inside the **General** section of Settings and owns the delete confirmation state.
 - `src/app/api/user/settings/route.ts`: exposes `DELETE /api/user/settings`, validates the active session, and deletes the authenticated user row.
 - `messages/es.json` and `messages/en.json`: contain all user-facing confirmation, pending, and error copy.
 

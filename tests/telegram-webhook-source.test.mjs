@@ -146,8 +146,8 @@ test("a rate-limited send waits Telegram's retry_after once instead of leaving a
   assert.match(api, /MAX_RETRY_AFTER_SECONDS = 5/);
 });
 
-test("the bot's Settings link carries the locale, like every app route", () => {
-  assert.match(handler, /url: `\$\{getAppUrl\(\)\}\/\$\{locale\}\/settings`/);
+test("the bot's Settings link carries the locale and opens the integrations section", () => {
+  assert.match(handler, /url: `\$\{getAppUrl\(\)\}\/\$\{locale\}\/settings\?section=integrations`/);
 });
 
 test("bot links use the same public origin as the rest of the app, also without NEXT_PUBLIC_APP_URL", () => {

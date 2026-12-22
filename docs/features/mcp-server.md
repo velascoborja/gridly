@@ -49,7 +49,7 @@ MCP clients can't use the NextAuth session cookie, so the endpoint authenticates
 
 ### Settings UI
 
-`McpTokensCard` (`src/components/settings/mcp-tokens-card.tsx`) sits on the Settings page between Tags and Help. It shows the endpoint URL (built from `window.location.origin`) with a copy button, a form to create a named token with an "Allow changes" checkbox (unchecked creates a read-only token), a one-time panel with the new plaintext token, and the token list with a scope badge and created and last-used dates. Revoking confirms through `AlertDialog`. Strings live under `Settings.mcp` in `messages/es.json` and `messages/en.json`.
+`McpTokensCard` (`src/components/settings/mcp-tokens-card.tsx`) sits in the **AI & integrations** (`?section=integrations`) section of the Settings page, below `AiAssistantUsageCard` and `TelegramCard`. It shows the endpoint URL (built from `window.location.origin`) with a copy button, a form to create a named token with an "Allow changes" checkbox (unchecked creates a read-only token), a one-time panel with the new plaintext token, and the token list with a scope badge and created and last-used dates. Revoking confirms through `AlertDialog`. Strings live under `Settings.mcp` in `messages/es.json` and `messages/en.json`.
 
 ## Authentication: OAuth 2.1
 

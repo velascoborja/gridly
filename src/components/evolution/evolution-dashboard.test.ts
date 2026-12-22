@@ -17,7 +17,8 @@ test("evolution loading state keeps the app shell and mirrors dashboard sections
   assert.match(source, /BaseAppShell/);
   assert.match(source, /aria-busy="true"/);
   assert.match(source, /surface-depth-floating/);
-  assert.match(source, /xl:grid-cols-6/);
+  assert.match(source, /xl:grid-cols-5/);
+  assert.match(source, /length: 5/);
   assert.match(source, /md:grid-cols-2/);
   assert.match(source, /min-w-\[1040px\]/);
 });
@@ -219,4 +220,27 @@ test("evolution charts savings bar includes savings and investment rate lines wi
   assert.match(source, /savingsRateLabel/);
   assert.match(source, /investmentRateLabel/);
   assert.match(source, /ComposedChart/);
+});
+
+test("evolution KPI cards render five cards without total saved", () => {
+  const source = readFileSync(new URL("./evolution-kpi-cards.tsx", import.meta.url), "utf8");
+  const spanish = JSON.parse(readFileSync(new URL("../../../messages/es.json", import.meta.url), "utf8"));
+  const english = JSON.parse(readFileSync(new URL("../../../messages/en.json", import.meta.url), "utf8"));
+
+  assert.match(source, /t\("latestFinalBalance"\)/);
+  assert.match(source, /t\("accumulatedInvested"\)/);
+  assert.match(source, /t\("estimatedPortfolioValue"\)/);
+  assert.match(source, /t\("averageSavingsPerYear"\)/);
+  assert.match(source, /t\("bestYear"\)/);
+  assert.match(source, /t\("totalInterestEarned"\)/);
+  assert.match(source, /xl:w-\[calc\(20%-9\.6px\)\]/);
+  assert.doesNotMatch(source, /t\("totalSaved"\)/);
+  assert.doesNotMatch(source, /summary\.totalSaved/);
+
+  assert.equal("totalSaved" in spanish.Evolution.kpis, false);
+  assert.equal("totalSavedNote" in spanish.Evolution.kpis, false);
+  assert.equal("totalSaved" in english.Evolution.kpis, false);
+  assert.equal("totalSavedNote" in english.Evolution.kpis, false);
+  assert.ok(spanish.Evolution.kpis.totalSavedSavingsRate);
+  assert.ok(english.Evolution.kpis.totalSavedSavingsRate);
 });

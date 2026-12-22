@@ -82,6 +82,9 @@ describe("year-routes", () => {
     it("buildSettingsHref", () => {
       assert.equal(buildSettingsHref("/es"), "/es/settings");
       assert.equal(buildSettingsHref(""), "/settings");
+      assert.equal(buildSettingsHref("/es", "general"), "/es/settings");
+      assert.equal(buildSettingsHref("/es", "integrations"), "/es/settings?section=integrations");
+      assert.equal(buildSettingsHref("", "tags"), "/settings?section=tags");
     });
 
     it("builds evolution href from route prefix", () => {

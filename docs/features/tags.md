@@ -118,7 +118,7 @@ The same content is rendered inside the `EntryFormRow` tag selector, so existing
 
 ### `src/components/settings/tag-manager-card.tsx`
 
-Settings card for global tag maintenance:
+Settings card for global tag maintenance, rendered in the **Tags** (`?section=tags`) section of Settings:
 
 - Fetches all tags from `GET /api/tags`.
 - Keeps editable drafts per row until Save succeeds.
