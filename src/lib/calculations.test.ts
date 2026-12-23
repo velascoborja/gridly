@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyYearConfigToMonth, calculateMonthFinancials, calculateMonthlyInterest, computeMonthChain, savings, totalExpenses, totalIncome } from "./calculations.ts";
+import { additionalMonthlyInvestment, applyYearConfigToMonth, calculateMonthFinancials, calculateMonthlyInterest, computeMonthChain, savings, totalExpenses, totalIncome, totalMonthlyInvestment } from "./calculations.ts";
 import type { YearConfig } from "./types.ts";
 
 const config: YearConfig = {
@@ -85,4 +85,19 @@ test("aggregated financials include additional and recurring entries with correc
     additionalIncome: 20, additionalExpense: 30, recurringExpense: 10 });
   assert.deepEqual(result, { interests: 10, totalIncome: 4030, totalExpenses: 790,
     savings: 3240, endingBalance: 4240 });
+});
+
+test("additionalMonthlyInvestment sums only ungrouped expense entries flagged as investments", () => {
+  const month = {
+    investment: 350,
+    additionalExpenses: [
+      { id: 1, monthId: 1, type: "expense" as const, label: "ETF", amount: 500, isRecurring: false, isInvestment: true, isCompleted: true, tagId: null, tag: null },
+      { id: 2, monthId: 1, type: "expense" as const, label: "Rebalance", amount: -100, isRecurring: false, isInvestment: true, isCompleted: false, tagId: null, tag: null },
+      { id: 3, monthId: 1, type: "expense" as const, label: "Dinner", amount: 60, isRecurring: false, isInvestment: false, isCompleted: false, tagId: null, tag: null },
+      { id: 4, monthId: 1, type: "income" as const, label: "Dividend", amount: 80, isRecurring: false, isInvestment: true, isCompleted: false, tagId: null, tag: null },
+    ],
+  };
+
+  assert.equal(additionalMonthlyInvestment(month), 400);
+  assert.equal(totalMonthlyInvestment(month), 750);
 });

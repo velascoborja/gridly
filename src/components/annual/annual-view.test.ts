@@ -98,9 +98,10 @@ test("year route has a dedicated loading skeleton inside the app shell", () => {
   assert.match(source, /BaseAppShell/);
   assert.match(source, /aria-busy="true"/);
   assert.match(source, /surface-depth-floating/);
-  assert.match(source, /xl:grid-cols-\[minmax\(0,1\.6fr\)_minmax\(18rem,0\.85fr\)\]/);
+  assert.match(source, /xl:grid-cols-\[minmax\(0,1\.8fr\)_minmax\(18rem,0\.85fr\)\]/);
+  assert.match(source, /md:grid-cols-3/);
   assert.match(source, /md:grid-cols-2/);
-  assert.match(source, /ChartSkeleton/);
+  assert.equal((source.match(/<ChartSkeleton \/>/g) ?? []).length, 3);
 });
 
 test("year page uses native history for in-year view changes without server navigation", () => {
@@ -234,12 +235,20 @@ test("annual KPI cards show total interest earned", () => {
   assert.match(source, /t\("interestEarned"\)/, "should render an interest KPI card");
 });
 
-test("balance chart zooms the Y axis around the annual balance range", () => {
+test("balance chart zooms the Y axis around the visible balance and balance-plus-investment range", () => {
   const source = readFileSync(new URL("./balance-chart.tsx", import.meta.url), "utf8");
 
   assert.match(source, /export function getBalanceYAxisDomain\(values: number\[\]\): \[number, number\]/);
-  assert.match(source, /const yAxisDomain = getBalanceYAxisDomain\(data\.map\(\(m\) => m\.saldo\)\)/);
+  assert.match(source, /cumulativeInvested \+= totalMonthlyInvestment\(m\)/);
+  assert.match(source, /saldoConInversion: m\.endingBalance \+ cumulativeInvested/);
+  assert.match(
+    source,
+    /getBalanceYAxisDomain\(\s*hasInvestment \? data\.flatMap\(\(m\) => \[m\.saldo, m\.saldoConInversion\]\) : data\.map\(\(m\) => m\.saldo\)\s*\)/
+  );
   assert.match(source, /domain=\{yAxisDomain\}/);
+  assert.match(source, /dataKey="saldoConInversion"/);
+  assert.match(source, /stroke="var\(--color-chart-2\)"/);
+  assert.match(source, /name=\{t\("balanceWithInvestmentLabel"\)\}/);
 });
 
 test("balance chart highlights only the current month dot by viewed year", () => {
@@ -288,23 +297,53 @@ test("savings chart colors negative months red and highlights the current month 
   assert.match(enMessages, /"currentMonthLabel": "Current month"/);
 });
 
-test("savings chart overlays the monthly savings rate on a percent axis", () => {
+test("savings chart overlays monthly savings and investment rates on a percent axis", () => {
   const source = readFileSync(new URL("./savings-chart.tsx", import.meta.url), "utf8");
   const esMessages = readFileSync(new URL("../../../messages/es.json", import.meta.url), "utf8");
   const enMessages = readFileSync(new URL("../../../messages/en.json", import.meta.url), "utf8");
 
   assert.match(source, /<ComposedChart/);
   assert.match(source, /savingsRate: calculateSavingsRate\(m\.savings, m\.totalIncome\)/);
+  assert.match(source, /investmentRate: calculateInvestmentRate\(totalMonthlyInvestment\(m\), m\.totalIncome\)/);
   assert.match(source, /yAxisId="right"\s+orientation="right"/);
   assert.match(source, /dataKey="savingsRate"/);
+  assert.match(source, /dataKey="investmentRate"/);
+  assert.match(source, /stroke="var\(--color-chart-2\)"/);
+  assert.match(source, /strokeDasharray="5 3"/);
   assert.match(source, /connectNulls=\{false\}/);
   assert.match(source, /const axes = alignedZeroScales\(/);
+  assert.match(source, /data\.flatMap\(\(m\) => \[m\.savingsRate, m\.investmentRate\]\)/);
   assert.match(source, /domain=\{axes\.left\.domain\}/);
   assert.match(source, /domain=\{axes\.right\.domain\}/);
+  assert.match(source, /item\.dataKey === "savingsRate" \|\| item\.dataKey === "investmentRate"/);
   assert.match(source, /formatSavingsRate\(Number\(v\), locale\)/);
   assert.match(source, /name=\{t\("savingsRateLabel"\)\}/);
+  assert.match(source, /name=\{t\("investmentRateLabel"\)\}/);
   assert.match(esMessages, /"savingsRateLabel": "Tasa de ahorro"/);
   assert.match(enMessages, /"savingsRateLabel": "Savings rate"/);
+  assert.match(esMessages, /"investmentRateLabel": "Tasa de inversión"/);
+  assert.match(enMessages, /"investmentRateLabel": "Investment rate"/);
+});
+
+test("investment chart breaks down scheduled and additional monthly investments with current month highlight", () => {
+  const source = readFileSync(new URL("./investment-chart.tsx", import.meta.url), "utf8");
+  const annualSource = readFileSync(new URL("./annual-view.tsx", import.meta.url), "utf8");
+  const esMessages = readFileSync(new URL("../../../messages/es.json", import.meta.url), "utf8");
+  const enMessages = readFileSync(new URL("../../../messages/en.json", import.meta.url), "utf8");
+
+  assert.match(annualSource, /<InvestmentChart months=\{months\} year=\{config\.year\} \/>/);
+  assert.match(source, /export function isCurrentInvestmentChartMonth\(year: number, month: number, now = new Date\(\)\)/);
+  assert.match(source, /additionalMonthlyInvestment\(m\)/);
+  assert.match(source, /stackId="investment"/);
+  assert.match(source, /dataKey="programada"/);
+  assert.match(source, /dataKey="adicional"/);
+  assert.match(source, /fill="var\(--color-primary\)"/);
+  assert.match(source, /fill="var\(--color-chart-2\)"/);
+  assert.match(source, /t\("investmentEmptyState"\)/);
+  assert.match(esMessages, /"investmentTitle": "Inversión mensual"/);
+  assert.match(enMessages, /"investmentTitle": "Monthly investment"/);
+  assert.match(esMessages, /"balanceWithInvestmentLabel": "Saldo \+ invertido"/);
+  assert.match(enMessages, /"balanceWithInvestmentLabel": "Balance \+ invested"/);
 });
 
 test("annual view reads expected entries from localStorage on mount", () => {

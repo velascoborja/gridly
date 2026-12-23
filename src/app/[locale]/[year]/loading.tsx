@@ -28,7 +28,7 @@ export default function YearLoading() {
       }
     >
       <div aria-busy="true" className="space-y-5">
-        <section className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(18rem,0.85fr)]">
+        <section className="grid gap-4 xl:grid-cols-[minmax(0,1.8fr)_minmax(18rem,0.85fr)]">
           <div className="surface-depth-floating rounded-lg border border-primary/20 bg-linear-to-b from-primary/[0.08] via-card/98 to-card/95 px-5 py-5 md:px-6">
             <div className="mb-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
               <div className="min-w-0">
@@ -45,8 +45,8 @@ export default function YearLoading() {
               </div>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-2">
-              {Array.from({ length: 2 }, (_, index) => (
+            <div className="grid gap-4 md:grid-cols-3">
+              {Array.from({ length: 3 }, (_, index) => (
                 <section key={index} className="border-t border-border/70 pt-4">
                   <div className="flex items-start justify-between gap-4">
                     <Skeleton className="h-4 w-28 rounded bg-muted/55" />
@@ -84,6 +84,8 @@ export default function YearLoading() {
             </div>
           </div>
         </section>
+
+        <ChartSkeleton />
 
         <div className="grid gap-6 md:grid-cols-2">
           <ChartSkeleton />

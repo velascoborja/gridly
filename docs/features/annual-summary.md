@@ -19,10 +19,11 @@ For accounts missing several calendar years, the primary action offers the actua
 
 ## Hero KPI Card
 
-The main card shows the final balance and total savings for the selected year.
+The main card shows three primary metrics side by side (`md:grid-cols-3`): final balance, total savings, and total invested for the selected year.
 
 - **Final balance:** December ending balance, adjusted by expected entries when any are present.
 - **Total savings:** Sum of savings across months with activity, adjusted by expected entries when any are present.
+- **Total invested:** Sum of programmed monthly investments and ungrouped additional expenses marked `isInvestment` across all loaded months via `totalMonthlyInvestment`, styled with the brand primary tone rather than positive/negative cashflow colors. Its badge reports the invested-month count; when additional investments exist (`additionalMonthlyInvestment !== 0`), a detail divider below the month count splits scheduled vs. extra contributions.
 - **Expected entries:** Stored in browser local storage per account and year and displayed as estimate annotations in the hero card. Public demo projections use a separate namespace, and account projection keys are cleared after logout or account deletion.
 
 ### Savings Rate
@@ -37,9 +38,17 @@ The numerator is the displayed total savings, including expected income minus ex
 
 ### Investment Rate
 
-Immediately below the savings rate, the Total savings block also shows the annual investment rate. It uses the same localized one-decimal percentage format, muted label, and positive/negative/neutral value colors. The label becomes estimated whenever expected entries are present.
+Below the Total invested description in its own Hero column, the card shows the annual investment rate. It uses the same localized one-decimal percentage format, muted label, and positive/negative/neutral value colors. The label becomes estimated whenever expected entries are present (because expected income adjusts the denominator).
 
 The numerator is the sum of programmed investments and ungrouped additional expenses marked `isInvestment` across all loaded months, including configured future months. The Total invested KPI and its invested-month count use the same shared `totalMonthlyInvestment` helper. The denominator is the same adjusted annual income used by the savings rate, including expected income when expected entries exist. Expected expenses do not affect the investment rate. `src/lib/annual-investment-rate.ts` exports `calculateInvestmentRate`, shared with Evolution's chart; without expected entries, both screens show the same investment rate. Income that is null, zero or negative produces `null`, displayed as `—`; zero investment with positive income displays 0.0%, and negative rates or rates above 100% are preserved. The value is derived during render, so edits update it immediately without additional requests or stored state.
+
+## Supporting KPI Card
+
+Beside the Hero card (`xl:grid-cols-[minmax(0,1.8fr)_minmax(18rem,0.85fr)]`), the neutral supporting card displays three rows:
+
+- **Savings + investment:** `displayedTotalSavings + totalInvestment` (with an `*` estimate marker when expected entries exist), together with the combined rate over adjusted annual income (`calculateSavingsRate(displayedCombinedSavingsAndInvestment, adjustedTotalIncome)`). This surfaces total annual wealth retained (cash savings plus investments) even when heavy investment lowers cash savings.
+- **Average savings:** Mean monthly savings across active months and the best month amount.
+- **Interest earned:** Total interest earned across the year and the number of months with positive interest.
 
 ## Comparison Lines
 
@@ -63,19 +72,25 @@ The Fixed expenses dialog groups annual fixed spend into home expense, net perso
 
 ## Monthly Balance Chart
 
-The month-by-month balance chart plots each month's ending balance. Its Y axis is derived from the visible balance range with a small rounded margin, instead of always anchoring at zero, so high-balance years still show monthly movement without excessive empty space below the line.
+The full-width month-by-month balance chart (`BalanceChart`) plots each month's ending balance (`var(--color-primary)`). When any month in the year has non-zero investment (`totalMonthlyInvestment(m) !== 0`), it adds a second dashed series (`var(--color-chart-2)`) plotting `endingBalance + cumulativeInvestedInYear` along with a legend, so cash trajectory and cash-plus-year-investment growth can be read together. Its Y axis is derived from the visible range of all plotted series with a small rounded margin, instead of always anchoring at zero, so high-balance years still show monthly movement without excessive empty space below the line.
 
-`AnnualView` passes the selected calendar year into `BalanceChart`, which compares it with the browser's current date to identify the current month. The line keeps a single consistent color, while only the current month's dot is emphasized with a subtle animated halo.
+`AnnualView` passes the selected calendar year into `BalanceChart`, which compares it with the browser's current date to identify the current month. The balance line keeps a single consistent color, while only the current month's dot is emphasized with a subtle animated halo and the tooltip labels it as the current month.
 
 When the viewed year is the current calendar year, the X-axis tick for the current month is also highlighted with primary-colored text and a small dot, so the temporal position remains visible even before reading the line marker.
 
 ## Monthly Savings Chart
 
-The monthly savings chart plots each month's net savings as bars. Positive months stay green and negative months stay red so the savings direction remains the primary signal. `AnnualView` also passes the selected calendar year into `SavingsChart`; when the viewed year matches the browser's current year, the current month bar receives a subtle primary-colored outline and glow, and the tooltip labels it as the current month.
+Paired side by side with `InvestmentChart` (`md:grid-cols-2`), the monthly savings chart plots each month's net savings as bars. Positive months stay green and negative months stay red so the savings direction remains the primary signal. `AnnualView` also passes the selected calendar year into `SavingsChart`; when the viewed year matches the browser's current year, the current month bar receives a subtle primary-colored outline and glow, and the tooltip labels it as the current month.
 
 Negative-month abbreviations on the X axis use the same red status color as their bars. This negative-state color takes priority over the primary-colored current-month label, while the small primary dot beneath the label continues to identify the current month.
 
-The chart also overlays each month's savings rate as a line on a secondary percent axis (right side), with a legend for both series. The rate is `savings / totalIncome` for that month, computed with the shared `calculateSavingsRate` helper, so income excludes personal surplus as elsewhere. Months with zero or negative income have no rate and leave a gap in the line instead of plotting 0%. The tooltip shows the savings amount in currency and the rate with one localized decimal place. Both Y axes come from `alignedZeroScales` in `src/lib/dual-axis-ticks.ts`: they share the same number of evenly spaced ticks and put zero at the same height, so a negative bar and a negative rate always sit below one common baseline. Euro ticks are shown in thousands with up to one localized decimal (for example `1,5k`).
+The chart overlays two lines on the secondary percent axis (right side), matching Evolution: each month's savings rate (`var(--color-chart-3)`, computed via `calculateSavingsRate`) and each month's investment rate (`var(--color-chart-2)`, dashed, computed via `calculateInvestmentRate(totalMonthlyInvestment(m), m.totalIncome)`), with a legend for all series. Months with zero or negative income have no rate and leave a gap (`connectNulls={false}`) instead of plotting 0%. The tooltip shows savings in currency and both rates with one localized decimal place. Both Y axes come from `alignedZeroScales` in `src/lib/dual-axis-ticks.ts` using both rate series on the right axis: they share the same number of evenly spaced ticks and put zero at the same height, so a negative bar and a negative rate always sit below one common baseline. Euro ticks are shown in thousands with up to one localized decimal (for example `1,5k`).
+
+## Monthly Investment Chart
+
+`InvestmentChart` (`src/components/annual/investment-chart.tsx`) plots each month's investments as bars beside `SavingsChart`. Scheduled monthly investments (`month.investment`) render in `var(--color-primary)`. When any month contains ungrouped additional expenses marked `isInvestment` (`additionalMonthlyInvestment(m) !== 0`), extra contributions stack on top in `var(--color-chart-2)` (`stackOffset="sign"`) and a legend labels both segments; when a year has only scheduled investments, the legend is omitted.
+
+When the viewed year matches the browser's current calendar year, the current month's bar receives a subtle primary outline and halo, its X-axis tick is highlighted with primary text and a dot, and the tooltip labels it as the current month (and includes the combined monthly total when both scheduled and extra amounts are non-zero). Years with zero investment across all 12 months display a concise empty state inside the chart frame.
 
 ## Personal Surplus Warnings and Adjustments
 

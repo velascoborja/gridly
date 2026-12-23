@@ -141,17 +141,20 @@ function MonthlyEntriesCardSkeleton({ accent }: { accent: string }) {
 function SummaryViewSkeleton() {
   return (
     <LoadingRegion className="space-y-5 motion-reduce:[&_[data-slot=skeleton]]:animate-none">
-      <section className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(18rem,0.85fr)]">
+      <section className="grid gap-4 xl:grid-cols-[minmax(0,1.8fr)_minmax(18rem,0.85fr)]">
         <div className="surface-depth-floating rounded-lg border border-primary/20 bg-linear-to-b from-primary/[0.08] via-card/98 to-card/95 p-6">
           <Skeleton className="h-4 w-32 bg-primary/20" />
           <Skeleton className="mt-4 h-11 w-48 bg-muted/60" />
-          <div className="mt-7 grid gap-4 md:grid-cols-2">
+          <div className="mt-7 grid gap-4 md:grid-cols-3">
+            <MetricSkeleton />
             <MetricSkeleton />
             <MetricSkeleton />
           </div>
         </div>
         <ContentCard rows={3} />
       </section>
+
+      <ChartSkeleton />
 
       <div className="grid gap-6 md:grid-cols-2">
         <ChartSkeleton />

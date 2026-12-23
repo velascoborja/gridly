@@ -43,11 +43,15 @@ export function calculateMonthlyInterest(startingBalance: number, interestRate: 
   return round2((startingBalance * interestRate) / 12);
 }
 
-export function totalMonthlyInvestment(month: Pick<MonthData, "investment" | "additionalExpenses">): number {
-  return month.investment + month.additionalExpenses.reduce(
+export function additionalMonthlyInvestment(month: Pick<MonthData, "additionalExpenses">): number {
+  return month.additionalExpenses.reduce(
     (sum, entry) => sum + (entry.type === "expense" && entry.isInvestment ? entry.amount : 0),
     0
   );
+}
+
+export function totalMonthlyInvestment(month: Pick<MonthData, "investment" | "additionalExpenses">): number {
+  return month.investment + additionalMonthlyInvestment(month);
 }
 
 export function totalIncome(m: RawMonthData): number {

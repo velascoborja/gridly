@@ -1,8 +1,9 @@
 "use client";
 
 import { useTranslations, useLocale } from "next-intl";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { totalMonthlyInvestment } from "@/lib/calculations";
 import { formatCurrency, formatMonthName } from "@/lib/utils";
 import type { MonthData } from "@/lib/types";
 
@@ -114,17 +115,31 @@ export function isCurrentChartMonth(year: number, month: number, now = new Date(
   return year === now.getFullYear() && month === now.getMonth() + 1;
 }
 
+function buildBalanceChartData(months: MonthData[], year: number, locale: string, now: Date) {
+  let cumulativeInvested = 0;
+  const points = [];
+  for (const m of months) {
+    cumulativeInvested += totalMonthlyInvestment(m);
+    points.push({
+      name: formatMonthName(m.month, locale, "short"),
+      saldo: m.endingBalance,
+      saldoConInversion: m.endingBalance + cumulativeInvested,
+      isCurrentMonth: isCurrentChartMonth(year, m.month, now),
+    });
+  }
+  return points;
+}
+
 export function BalanceChart({ months, year }: Props) {
   const t = useTranslations("Annual.charts");
   const locale = useLocale();
   const now = new Date();
 
-  const data = months.map((m) => ({
-    name: formatMonthName(m.month, locale, "short"),
-    saldo: m.endingBalance,
-    isCurrentMonth: isCurrentChartMonth(year, m.month, now),
-  }));
-  const yAxisDomain = getBalanceYAxisDomain(data.map((m) => m.saldo));
+  const data = buildBalanceChartData(months, year, locale, now);
+  const hasInvestment = months.some((m) => totalMonthlyInvestment(m) !== 0);
+  const yAxisDomain = getBalanceYAxisDomain(
+    hasInvestment ? data.flatMap((m) => [m.saldo, m.saldoConInversion]) : data.map((m) => m.saldo)
+  );
   const currentMonthName = data.find((m) => m.isCurrentMonth)?.name;
 
   return (
@@ -135,33 +150,55 @@ export function BalanceChart({ months, year }: Props) {
       </CardHeader>
       <CardContent className="pt-0">
         <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
-          <ResponsiveContainer width="100%" height={240}>
-            <LineChart data={data} margin={{ top: 6, right: 8, bottom: 4, left: 8 }}>
-              <CartesianGrid strokeDasharray="3 3" className="stroke-border/80" />
-              <XAxis
-                dataKey="name"
-                className="text-xs"
-                height={34}
-                tick={(props) => <CurrentMonthAxisTick {...props} currentMonthName={currentMonthName} />}
-              />
-              <YAxis
-                domain={yAxisDomain}
-                tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`}
-                tick={{ fontSize: 11 }}
-                width={40}
-              />
-              <Tooltip formatter={(v) => formatCurrency(Number(v), locale)} labelClassName="font-medium" />
-              <Line
-                name={t("balanceLabel")}
-                type="monotone"
-                dataKey="saldo"
-                strokeWidth={2}
-                dot={<BalanceDot />}
-                activeDot={{ r: 5 }}
-                className="stroke-primary"
-              />
-            </LineChart>
-          </ResponsiveContainer>
+          <div className="h-[240px] min-w-0 overflow-hidden sm:h-[260px]">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
+              <LineChart data={data} margin={{ top: 6, right: 8, bottom: 4, left: 8 }}>
+                <CartesianGrid strokeDasharray="3 3" className="stroke-border/80" />
+                <XAxis
+                  dataKey="name"
+                  className="text-xs"
+                  height={34}
+                  tick={(props) => <CurrentMonthAxisTick {...props} currentMonthName={currentMonthName} />}
+                />
+                <YAxis
+                  domain={yAxisDomain}
+                  tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`}
+                  tick={{ fontSize: 11 }}
+                  width={40}
+                />
+                <Tooltip
+                  formatter={(v) => formatCurrency(Number(v), locale)}
+                  labelFormatter={(label, payload) => {
+                    const entry = payload?.[0]?.payload as { isCurrentMonth?: boolean } | undefined;
+                    return entry?.isCurrentMonth ? `${label} · ${t("currentMonthLabel")}` : label;
+                  }}
+                  labelClassName="font-medium"
+                />
+                {hasInvestment ? <Legend wrapperStyle={{ fontSize: 11, paddingTop: 8 }} /> : null}
+                <Line
+                  name={t("balanceLabel")}
+                  type="monotone"
+                  dataKey="saldo"
+                  stroke="var(--color-primary)"
+                  strokeWidth={2}
+                  dot={<BalanceDot />}
+                  activeDot={{ r: 5 }}
+                />
+                {hasInvestment ? (
+                  <Line
+                    name={t("balanceWithInvestmentLabel")}
+                    type="monotone"
+                    dataKey="saldoConInversion"
+                    stroke="var(--color-chart-2)"
+                    strokeWidth={2}
+                    strokeDasharray="5 3"
+                    dot={{ r: 3 }}
+                    activeDot={{ r: 5 }}
+                  />
+                ) : null}
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
         </div>
       </CardContent>
     </Card>

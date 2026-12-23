@@ -8,6 +8,7 @@ import { applyYearConfigToMonth, computeMonthChain } from "@/lib/calculations";
 import { KpiCards } from "./kpi-cards";
 import { BalanceChart } from "./balance-chart";
 import { SavingsChart } from "./savings-chart";
+import { InvestmentChart } from "./investment-chart";
 import { AdditionalEntriesAverages } from "./additional-entries-averages";
 import type { YearData, YearConfig } from "@/lib/types";
 import type { AnnualKpiComparisonData } from "@/lib/annual-comparisons";
@@ -173,9 +174,11 @@ export function AnnualView({
         onDeleteExpectedEntry={handleDeleteExpectedEntry}
       />
 
+      <BalanceChart months={months} year={config.year} />
+
       <div className="grid gap-6 md:grid-cols-2">
-        <BalanceChart months={months} year={config.year} />
         <SavingsChart months={months} year={config.year} />
+        <InvestmentChart months={months} year={config.year} />
       </div>
 
       <AdditionalEntriesAverages months={months} />

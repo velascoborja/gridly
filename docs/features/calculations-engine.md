@@ -44,6 +44,6 @@ Legacy surplus outside `0 <= personalRemaining <= personalExpense` remains store
 
 ## Investment Totals
 
-`totalMonthlyInvestment` adds the month's programmed `investment` to the amounts of ungrouped additional expenses marked `isInvestment`. Annual KPIs, invested-month counts, Evolution and the Excel summary use this shared total. Completed entries still count. Investment totals preserve signed amounts, matching existing rate behavior.
+`additionalMonthlyInvestment` sums the amounts of ungrouped additional expenses marked `isInvestment` for a month, and `totalMonthlyInvestment` adds the month's programmed `investment` to `additionalMonthlyInvestment`. Annual KPIs, monthly investment charts, invested-month counts, Evolution and the Excel summary use these shared helpers. Completed entries still count. Investment totals preserve signed amounts, matching existing rate behavior.
 
 The additional amount is already included in `totalExpenses`; it must not be added to expenses a second time or written into the programmed `investment` field. Changing the flag alone leaves savings, interest, balances and cross-year carry-over unchanged.

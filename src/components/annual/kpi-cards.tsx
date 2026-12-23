@@ -16,7 +16,7 @@ import {
 import { formatCurrency, cn } from "@/lib/utils";
 import { calculateSavingsRate, formatSavingsRate } from "@/lib/annual-savings-rate";
 import { calculateInvestmentRate } from "@/lib/annual-investment-rate";
-import { totalMonthlyInvestment } from "@/lib/calculations";
+import { additionalMonthlyInvestment, totalMonthlyInvestment } from "@/lib/calculations";
 import { CategoriesView } from "./categories-view";
 import { FixedExpensesView } from "./fixed-expenses-view";
 import { YearConfigForm } from "./year-config-form";
@@ -67,10 +67,12 @@ interface KpiMetric {
   note: string;
   comparison?: string;
   comparisonLines?: Array<{ text: string; emphasizedText: string; colorClassName: string }>;
+  detailLines?: string[];
   tone: MetricTone;
   isEstimate?: boolean;
   savingsRate?: number | null;
   investmentRate?: number | null;
+  combinedRate?: number | null;
   expectedAnnotations?: Array<{ text: string; colorClass: string }>;
 }
 
@@ -172,6 +174,8 @@ export function KpiCards({
   const populated = months.filter((m) => m.totalIncome !== 0 || m.totalExpenses !== 0 || m.savings !== 0);
   const totalSavings = populated.reduce((s, m) => s + m.savings, 0);
   const totalInvestment = months.reduce((sum, month) => sum + totalMonthlyInvestment(month), 0);
+  const programmedInvestment = months.reduce((sum, month) => sum + month.investment, 0);
+  const additionalInvestment = months.reduce((sum, month) => sum + additionalMonthlyInvestment(month), 0);
   const investmentMonths = months.filter((month) => totalMonthlyInvestment(month) > 0).length;
   const totalInterests = months.reduce((sum, m) => sum + m.interests, 0);
   const interestMonths = months.filter((m) => m.interests > 0).length;
@@ -187,7 +191,7 @@ export function KpiCards({
   const investmentTone = {
     valueClassName: "text-primary",
     badgeClassName: "border-primary/20 bg-primary/10 text-primary",
-    label: t("neutralTrend"),
+    label: t("investmentBadge", { count: investmentMonths }),
     Icon: PiggyBank,
   };
   const interestTone = {
@@ -203,10 +207,19 @@ export function KpiCards({
   const adjustedTotalSavings = totalSavings + expectedNet;
   const displayedEndingBalance = hasExpected ? adjustedEndingBalance : endingBalance;
   const displayedTotalSavings = hasExpected ? adjustedTotalSavings : totalSavings;
+  const displayedCombinedSavingsAndInvestment = displayedTotalSavings + totalInvestment;
   const totalIncome = months.reduce((sum, month) => sum + month.totalIncome, 0);
   const adjustedTotalIncome = totalIncome + (hasExpected ? expectedIncome : 0);
   const savingsRate = calculateSavingsRate(displayedTotalSavings, adjustedTotalIncome);
   const investmentRate = calculateInvestmentRate(totalInvestment, adjustedTotalIncome);
+  const combinedRate = calculateSavingsRate(displayedCombinedSavingsAndInvestment, adjustedTotalIncome);
+  const investmentDetailLines =
+    additionalInvestment !== 0
+      ? [
+          t("programmedInvestmentDetail", { amount: formatCurrency(programmedInvestment, locale) }),
+          t("additionalInvestmentDetail", { amount: formatCurrency(additionalInvestment, locale) }),
+        ]
+      : [];
   const savingsVsPreviousYearDifference = annualComparison?.previousYear
     ? displayedTotalSavings - annualComparison.previousYear.savedAmount
     : null;
@@ -293,27 +306,39 @@ export function KpiCards({
         : undefined,
       comparisonLines: savingsComparisonLines,
       savingsRate,
-      investmentRate,
       tone: getMetricTone(displayedTotalSavings, toneLabels),
       isEstimate: hasExpected,
       expectedAnnotations: hasExpected ? expectedAnnotationLines : [],
-    },
-  ];
-
-  const supportingMetrics: KpiMetric[] = [
-    {
-      label: t("avgSavings"),
-      value: avgSavings,
-      note: t("avgSavingsNote"),
-      comparison: t("bestMonthKpi", { amount: formatCurrency(maxSavings, locale) }),
-      tone: getMetricTone(avgSavings, toneLabels),
     },
     {
       label: t("totalInvestment"),
       value: totalInvestment,
       note: t("totalInvestmentNote"),
       comparison: t("investmentMonths", { count: investmentMonths }),
+      detailLines: investmentDetailLines,
+      investmentRate,
       tone: investmentTone,
+      isEstimate: hasExpected,
+    },
+  ];
+
+  const supportingMetrics: KpiMetric[] = [
+    {
+      label: t("combinedSavingsAndInvestment"),
+      value: displayedCombinedSavingsAndInvestment,
+      note: hasExpected
+        ? t("combinedSavingsAndInvestmentNoteWithExpected")
+        : t("combinedSavingsAndInvestmentNote"),
+      combinedRate,
+      tone: getMetricTone(displayedCombinedSavingsAndInvestment, toneLabels),
+      isEstimate: hasExpected,
+    },
+    {
+      label: t("avgSavings"),
+      value: avgSavings,
+      note: t("avgSavingsNote"),
+      comparison: t("bestMonthKpi", { amount: formatCurrency(maxSavings, locale) }),
+      tone: getMetricTone(avgSavings, toneLabels),
     },
     {
       label: t("interestEarned"),
@@ -325,7 +350,7 @@ export function KpiCards({
   ];
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(18rem,0.85fr)]">
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1.8fr)_minmax(18rem,0.85fr)]">
       <Card className="surface-depth-floating border-primary/20 bg-linear-to-b from-primary/[0.08] via-card/98 to-card/95">
         <CardContent className="px-5 py-5 md:px-6">
           <div className="mb-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
@@ -513,25 +538,26 @@ export function KpiCards({
             </div>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-3">
             {primaryMetrics.map((metric) => {
               const { Icon } = metric.tone;
+              const showValueEstimateMarker = metric.isEstimate && metric.investmentRate === undefined;
 
               return (
-                <section key={metric.label} className="border-t border-border/70 pt-4">
-                  <div className="flex items-start justify-between gap-4">
+                <section key={metric.label} className="min-w-0 border-t border-border/70 pt-4">
+                  <div className="flex items-start justify-between gap-2">
                     <p className="text-sm font-medium text-muted-foreground">{metric.label}</p>
-                    <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs ${metric.tone.badgeClassName}`}>
+                    <span className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-xs ${metric.tone.badgeClassName}`}>
                       <Icon className="h-3.5 w-3.5" />
                       {metric.tone.label}
                     </span>
                   </div>
-                  <p className={`mt-3 text-4xl font-light leading-none tracking-[-0.04em] finance-number md:text-5xl ${metric.tone.valueClassName}`}>
+                  <p className={`mt-3 text-3xl font-light leading-none tracking-[-0.04em] finance-number sm:text-4xl md:text-3xl ${metric.tone.valueClassName}`}>
                     {formatCurrency(metric.value, locale)}
-                    {metric.isEstimate ? <sup className="ml-0.5 align-top text-base font-medium">*</sup> : null}
+                    {showValueEstimateMarker ? <sup className="ml-0.5 align-top text-base font-medium">*</sup> : null}
                   </p>
                   <div className="mt-4 space-y-1 text-sm leading-5 text-muted-foreground">
-                    <p className={metric.isEstimate ? "text-warning" : undefined}>{metric.note}</p>
+                    <p className={showValueEstimateMarker ? "text-warning" : undefined}>{metric.note}</p>
                     {metric.savingsRate !== undefined ? (
                       <p className="text-xs text-muted-foreground/80">
                         {t(metric.isEstimate ? "estimatedSavingsRate" : "savingsRate")}{" "}
@@ -554,6 +580,15 @@ export function KpiCards({
                     ) : null}
                     {metric.comparison ? (
                       <p className="finance-number text-xs text-muted-foreground/80">{metric.comparison}</p>
+                    ) : null}
+                    {metric.detailLines && metric.detailLines.length > 0 ? (
+                      <div className="mt-2 space-y-0.5 border-t border-border/40 pt-2">
+                        {metric.detailLines.map((line) => (
+                          <p key={line} className="finance-number text-xs text-muted-foreground/80">
+                            {line}
+                          </p>
+                        ))}
+                      </div>
                     ) : null}
                     {metric.comparisonLines && metric.comparisonLines.length > 0 ? (
                       <div className="mt-2 space-y-0.5 border-t border-border/40 pt-2">
@@ -603,15 +638,26 @@ export function KpiCards({
                         {metric.label}
                       </p>
                     </div>
-                    <p className="mt-2 text-sm leading-5 text-muted-foreground/70">
+                    <p className={`mt-2 text-sm leading-5 ${metric.isEstimate ? "text-warning" : "text-muted-foreground/70"}`}>
                       {metric.note}
                     </p>
                   </div>
                   
-                  <div className="text-right pl-4">
-                    <p className={`text-3xl font-light tracking-[-0.04em] finance-number md:text-4xl ${metric.tone.valueClassName}`}>
+                  <div className="shrink-0 pl-4 text-right">
+                    <p className={`text-2xl font-light tracking-[-0.04em] finance-number sm:text-3xl xl:text-2xl ${metric.tone.valueClassName}`}>
                       {formatCurrency(metric.value, locale)}
+                      {metric.isEstimate ? <sup className="ml-0.5 align-top text-sm font-medium">*</sup> : null}
                     </p>
+                    {metric.combinedRate !== undefined ? (
+                      <p className="mt-1.5 text-xs text-muted-foreground/80">
+                        {t(metric.isEstimate ? "estimatedCombinedRate" : "combinedRate")}{" "}
+                        <span className={`finance-number ${getComparisonColorClassName(metric.combinedRate ?? 0)}`}>
+                          {metric.combinedRate === null
+                            ? t("savingsRateUnavailable")
+                            : formatSavingsRate(metric.combinedRate, locale)}
+                        </span>
+                      </p>
+                    ) : null}
                     {metric.comparison ? (
                       <p className="finance-number mt-1.5 text-xs text-muted-foreground/60">
                         {metric.comparison}

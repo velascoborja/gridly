@@ -23,16 +23,18 @@ test("annual savings rate uses displayed savings and adjusted full-year income o
   assert.ok(source.indexOf('metric.savingsRate !== undefined') < source.indexOf('{metric.comparison}'));
 });
 
-test("annual investment rate shares Evolution's calculation and follows the savings rate", async () => {
+test("annual investment rate shares Evolution's calculation and lives inside the primary investment metric", async () => {
   const annual = await readSource("src/components/annual/kpi-cards.tsx");
   const evolution = await readSource("src/components/evolution/evolution-charts.tsx");
+  const primaryMetrics = annual.match(/const primaryMetrics[^\n]*: KpiMetric\[\] = \[[\s\S]*?\n  \];/)?.[0] ?? "";
 
   for (const source of [annual, evolution]) {
     assert.match(source, /import \{ calculateInvestmentRate \} from "@\/lib\/annual-investment-rate"/);
   }
   assert.match(evolution, /investmentRate: calculateInvestmentRate\(metric\.investedAmount, metric\.totalIncome\)/);
   assert.match(annual, /const investmentRate = calculateInvestmentRate\(totalInvestment, adjustedTotalIncome\)/);
-  assert.match(annual, /label: t\("totalSavings"\),[\s\S]*?savingsRate,\s+investmentRate,/);
+  assert.match(primaryMetrics, /label: t\("totalInvestment"\),[\s\S]*?investmentRate,/);
+  assert.doesNotMatch(primaryMetrics, /label: t\("totalSavings"\),[\s\S]*?savingsRate,\s+investmentRate,/);
   assert.equal((annual.match(/^      investmentRate,/gm) ?? []).length, 1);
   assert.ok(annual.indexOf('metric.investmentRate !== undefined') > annual.indexOf('metric.savingsRate !== undefined'));
   assert.ok(annual.indexOf('metric.investmentRate !== undefined') < annual.indexOf('{metric.comparison}'));
@@ -57,9 +59,13 @@ test("annual rate labels and unavailable values are localized", async () => {
   assert.equal(en.Annual.kpis.estimatedInvestmentRate, "Estimated investment rate:");
   assert.equal(es.Annual.kpis.investmentRateUnavailable, "—");
   assert.equal(en.Annual.kpis.investmentRateUnavailable, "—");
+  assert.equal(es.Annual.kpis.combinedRate, "Tasa conjunta:");
+  assert.equal(es.Annual.kpis.estimatedCombinedRate, "Tasa conjunta estimada:");
+  assert.equal(en.Annual.kpis.combinedRate, "Combined rate:");
+  assert.equal(en.Annual.kpis.estimatedCombinedRate, "Estimated combined rate:");
 });
 
-test("annual KPI cards include programmed and additional investments in totals and month counts", async () => {
+test("annual KPI cards promote total investment to the hero and place combined savings + investment in the supporting card", async () => {
   const source = await readSource("src/components/annual/kpi-cards.tsx");
   const primaryMetrics = source.match(/const primaryMetrics[^\n]*: KpiMetric\[\] = \[[\s\S]*?\n  \];/)?.[0] ?? "";
   const supportingMetrics = source.match(/const supportingMetrics[^\n]*: KpiMetric\[\] = \[[\s\S]*?\n  \];/)?.[0] ?? "";
@@ -69,12 +75,20 @@ test("annual KPI cards include programmed and additional investments in totals a
     /totalInvestment\s*=\s*months\.reduce\(\(sum,\s*month\)\s*=>\s*sum\s*\+\s*totalMonthlyInvestment\(month\),\s*0\)/,
     "total investment should use the shared monthly total",
   );
+  assert.match(
+    source,
+    /additionalInvestment\s*=\s*months\.reduce\(\(sum,\s*month\)\s*=>\s*sum\s*\+\s*additionalMonthlyInvestment\(month\),\s*0\)/,
+    "additional investment should use the shared monthly helper",
+  );
   assert.match(source, /months\.filter\(\(month\) => totalMonthlyInvestment\(month\) > 0\)/);
   assert.match(source, /t\("totalInvestment"\)/, "component should render the total investment label");
   assert.match(source, /t\("totalInvestmentNote"\)/, "component should render the total investment note");
-  assert.doesNotMatch(primaryMetrics, /t\("totalInvestment"\)/, "investment should not be a primary annual KPI");
-  assert.match(supportingMetrics, /t\("totalInvestment"\)/, "investment should be a supporting card");
-  assert.match(source, /md:grid-cols-2/, "primary annual KPIs should render as two equal columns");
+  assert.match(primaryMetrics, /t\("totalInvestment"\)/, "investment should be a primary annual KPI");
+  assert.doesNotMatch(supportingMetrics, /t\("totalInvestment"\)/, "investment should no longer live in the supporting card");
+  assert.match(supportingMetrics, /t\("combinedSavingsAndInvestment"\)/, "combined savings + investment should live in the supporting card");
+  assert.match(source, /const displayedCombinedSavingsAndInvestment = displayedTotalSavings \+ totalInvestment/);
+  assert.match(source, /const combinedRate = calculateSavingsRate\(displayedCombinedSavingsAndInvestment, adjustedTotalIncome\)/);
+  assert.match(source, /md:grid-cols-3/, "primary annual KPIs should render as three equal columns");
   assert.doesNotMatch(
     source,
     /getMetricTone\(totalInvestment/,
@@ -88,11 +102,15 @@ test("annual KPI investment labels are localized", async () => {
 
   assert.equal(es.Annual.kpis.totalInvestment, "Inversión total");
   assert.equal(es.Annual.kpis.totalInvestmentNote, "Inversiones mensuales y aportaciones adicionales");
-  assert.equal(es.Annual.kpis.heroTitle, "Saldo final y ahorro acumulado");
+  assert.equal(es.Annual.kpis.heroTitle, "Saldo final, ahorro e inversión");
+  assert.equal(es.Annual.kpis.combinedSavingsAndInvestment, "Ahorro + inversión");
   assert.match(es.Annual.kpis.investmentMonths, /mes(?:es)? con inversión/);
+  assert.match(es.Annual.kpis.investmentBadge, /mes/);
 
   assert.equal(en.Annual.kpis.totalInvestment, "Total invested");
   assert.equal(en.Annual.kpis.totalInvestmentNote, "Monthly investments and additional contributions");
-  assert.equal(en.Annual.kpis.heroTitle, "Final balance and total savings");
+  assert.equal(en.Annual.kpis.heroTitle, "Final balance, savings, and investment");
+  assert.equal(en.Annual.kpis.combinedSavingsAndInvestment, "Savings + investment");
   assert.match(en.Annual.kpis.investmentMonths, /month(?:s)? invested/);
+  assert.match(en.Annual.kpis.investmentBadge, /month/);
 });

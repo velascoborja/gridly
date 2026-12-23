@@ -5,6 +5,8 @@ import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCurrency, formatMonthName } from "@/lib/utils";
 import { calculateSavingsRate, formatSavingsRate } from "@/lib/annual-savings-rate";
+import { calculateInvestmentRate } from "@/lib/annual-investment-rate";
+import { totalMonthlyInvestment } from "@/lib/calculations";
 import { alignedZeroScales } from "@/lib/dual-axis-ticks";
 import type { MonthData } from "@/lib/types";
 
@@ -115,13 +117,14 @@ export function SavingsChart({ months, year }: Props) {
     name: formatMonthName(m.month, locale, "short"),
     ahorro: m.savings,
     savingsRate: calculateSavingsRate(m.savings, m.totalIncome),
+    investmentRate: calculateInvestmentRate(totalMonthlyInvestment(m), m.totalIncome),
     isCurrentMonth: isCurrentSavingsChartMonth(year, m.month, now),
   }));
   const currentMonthName = data.find((m) => m.isCurrentMonth)?.name;
   const negativeMonthNames = new Set(data.filter((m) => m.ahorro < 0).map((m) => m.name));
   const axes = alignedZeroScales(
     data.map((m) => m.ahorro),
-    data.map((m) => m.savingsRate),
+    data.flatMap((m) => [m.savingsRate, m.investmentRate]),
     { left: 500, right: 0.1 },
   );
   const formatThousands = (v: number) =>
@@ -135,70 +138,84 @@ export function SavingsChart({ months, year }: Props) {
       </CardHeader>
       <CardContent className="pt-0">
         <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
-          <ResponsiveContainer width="100%" height={240}>
-            <ComposedChart data={data} margin={{ top: 6, right: 8, bottom: 4, left: 8 }}>
-              <CartesianGrid strokeDasharray="3 3" className="stroke-border/80" />
-              <XAxis
-                dataKey="name"
-                height={34}
-                tick={(props) => (
-                  <CurrentMonthAxisTick
-                    {...props}
-                    currentMonthName={currentMonthName}
-                    negativeMonthNames={negativeMonthNames}
-                  />
-                )}
-              />
-              <YAxis
-                yAxisId="left"
-                domain={axes.left.domain}
-                ticks={axes.left.ticks}
-                tickFormatter={formatThousands}
-                tick={{ fontSize: 11 }}
-                width={40}
-              />
-              <YAxis
-                yAxisId="right"
-                orientation="right"
-                domain={axes.right.domain}
-                ticks={axes.right.ticks}
-                tickFormatter={(v: number) => `${(v * 100).toFixed(0)}%`}
-                tick={{ fontSize: 11 }}
-                width={36}
-              />
-              <Tooltip
-                formatter={(v, _name, item) =>
-                  item.dataKey === "savingsRate"
-                    ? formatSavingsRate(Number(v), locale)
-                    : formatCurrency(Number(v), locale)
-                }
-                labelFormatter={(label, payload) => {
-                  const entry = payload?.[0]?.payload as { isCurrentMonth?: boolean } | undefined;
-                  return entry?.isCurrentMonth ? `${label} · ${t("currentMonthLabel")}` : label;
-                }}
-              />
-              <Legend wrapperStyle={{ fontSize: 11, paddingTop: 8 }} />
-              <Bar
-                yAxisId="left"
-                name={t("savingsLabel")}
-                dataKey="ahorro"
-                fill="hsl(142 76% 36%)"
-                radius={[3, 3, 0, 0]}
-                shape={<SavingsBarShape />}
-              />
-              <Line
-                yAxisId="right"
-                name={t("savingsRateLabel")}
-                type="monotone"
-                dataKey="savingsRate"
-                strokeWidth={2}
-                dot={{ r: 3 }}
-                activeDot={{ r: 5 }}
-                stroke="var(--color-chart-3)"
-                connectNulls={false}
-              />
-            </ComposedChart>
-          </ResponsiveContainer>
+          <div className="h-[240px] min-w-0 overflow-hidden">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
+              <ComposedChart data={data} margin={{ top: 6, right: 8, bottom: 4, left: 8 }}>
+                <CartesianGrid strokeDasharray="3 3" className="stroke-border/80" />
+                <XAxis
+                  dataKey="name"
+                  height={34}
+                  tick={(props) => (
+                    <CurrentMonthAxisTick
+                      {...props}
+                      currentMonthName={currentMonthName}
+                      negativeMonthNames={negativeMonthNames}
+                    />
+                  )}
+                />
+                <YAxis
+                  yAxisId="left"
+                  domain={axes.left.domain}
+                  ticks={axes.left.ticks}
+                  tickFormatter={formatThousands}
+                  tick={{ fontSize: 11 }}
+                  width={40}
+                />
+                <YAxis
+                  yAxisId="right"
+                  orientation="right"
+                  domain={axes.right.domain}
+                  ticks={axes.right.ticks}
+                  tickFormatter={(v: number) => `${(v * 100).toFixed(0)}%`}
+                  tick={{ fontSize: 11 }}
+                  width={36}
+                />
+                <Tooltip
+                  formatter={(v, _name, item) =>
+                    item.dataKey === "savingsRate" || item.dataKey === "investmentRate"
+                      ? formatSavingsRate(Number(v), locale)
+                      : formatCurrency(Number(v), locale)
+                  }
+                  labelFormatter={(label, payload) => {
+                    const entry = payload?.[0]?.payload as { isCurrentMonth?: boolean } | undefined;
+                    return entry?.isCurrentMonth ? `${label} · ${t("currentMonthLabel")}` : label;
+                  }}
+                />
+                <Legend wrapperStyle={{ fontSize: 11, paddingTop: 8 }} />
+                <Bar
+                  yAxisId="left"
+                  name={t("savingsLabel")}
+                  dataKey="ahorro"
+                  fill="hsl(142 76% 36%)"
+                  radius={[3, 3, 0, 0]}
+                  shape={<SavingsBarShape />}
+                />
+                <Line
+                  yAxisId="right"
+                  name={t("savingsRateLabel")}
+                  type="monotone"
+                  dataKey="savingsRate"
+                  strokeWidth={2}
+                  dot={{ r: 3 }}
+                  activeDot={{ r: 5 }}
+                  stroke="var(--color-chart-3)"
+                  connectNulls={false}
+                />
+                <Line
+                  yAxisId="right"
+                  name={t("investmentRateLabel")}
+                  type="monotone"
+                  dataKey="investmentRate"
+                  strokeWidth={2}
+                  dot={{ r: 3 }}
+                  activeDot={{ r: 5 }}
+                  stroke="var(--color-chart-2)"
+                  strokeDasharray="5 3"
+                  connectNulls={false}
+                />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
         </div>
       </CardContent>
     </Card>
