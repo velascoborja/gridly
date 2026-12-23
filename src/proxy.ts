@@ -5,6 +5,9 @@ import { routing } from "./i18n/routing";
 const intlMiddleware = createMiddleware(routing);
 
 export default function proxy(request: NextRequest) {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return intlMiddleware(request);
+  }
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-gridly-pathname", `${request.nextUrl.pathname}${request.nextUrl.search}`);
   const enrichedRequest = new NextRequest(request, { headers: requestHeaders });
