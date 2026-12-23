@@ -4,7 +4,7 @@ import { YearWrappedClient } from "@/components/wrapped/wrapped-story-shell";
 import { getAnnualKpiComparisonContextForUser } from "@/lib/server/annual-comparisons";
 import { requireSessionUser } from "@/lib/server/session";
 import { getYearData } from "@/lib/server/year-data";
-import { computeYearWrapped } from "@/lib/wrapped";
+import { computeYearWrapped, isYearEligibleForWrapped } from "@/lib/wrapped";
 import { buildYearSummaryHref } from "@/lib/year-routes";
 
 export default async function YearWrappedPage({
@@ -31,7 +31,7 @@ export default async function YearWrappedPage({
   const calendarYear = now.getFullYear();
   const calendarMonth = now.getMonth() + 1;
 
-  if (year >= calendarYear) {
+  if (!isYearEligibleForWrapped(year, calendarYear, calendarMonth)) {
     redirect({ href: buildYearSummaryHref(undefined, year), locale });
   }
 
@@ -39,13 +39,17 @@ export default async function YearWrappedPage({
   const isAutoEntry = Array.isArray(auto) ? auto.includes("1") : auto === "1";
   const { years, comparison } = comparisonContext;
   const wrapped = computeYearWrapped(yearData, comparison);
+  const isCurrentYearPreview = year === calendarYear;
+  const targetYear = isCurrentYearPreview ? calendarYear + 1 : calendarYear;
+  const targetMonth = isCurrentYearPreview ? 1 : calendarMonth;
 
   return (
     <YearWrappedClient
       data={wrapped}
-      currentYear={calendarYear}
-      currentMonth={calendarMonth}
-      hasCurrentYear={years.includes(calendarYear)}
+      calendarYear={calendarYear}
+      targetYear={targetYear}
+      targetMonth={targetMonth}
+      hasTargetYear={years.includes(targetYear)}
       isAutoEntry={isAutoEntry}
     />
   );

@@ -19,9 +19,10 @@ import { WrappedWealthSlide } from "./slides/wrapped-wealth-slide";
 
 interface Props {
   data: YearWrappedData;
-  currentYear: number;
-  currentMonth: number;
-  hasCurrentYear: boolean;
+  calendarYear: number;
+  targetYear: number;
+  targetMonth: number;
+  hasTargetYear: boolean;
   isAutoEntry: boolean;
 }
 
@@ -68,9 +69,10 @@ const SPARK_POSITIONS: Array<{ left: string; top: string; delayMs: number }> = [
 
 export function YearWrappedClient({
   data,
-  currentYear,
-  currentMonth,
-  hasCurrentYear,
+  calendarYear,
+  targetYear,
+  targetMonth,
+  hasTargetYear,
   isAutoEntry,
 }: Props) {
   const t = useTranslations("Wrapped");
@@ -90,13 +92,14 @@ export function YearWrappedClient({
   const activeSlide = slides[slideIndex] ?? "intro";
   const isFirst = slideIndex === 0;
   const isLast = slideIndex === slides.length - 1;
+  const canMarkSeen = data.year < calendarYear;
   const exitHref =
-    hasCurrentYear && isAutoEntry
-      ? buildYearMonthHref(undefined, currentYear, currentMonth)
+    hasTargetYear && isAutoEntry
+      ? buildYearMonthHref(undefined, targetYear, targetMonth)
       : buildYearSummaryHref(undefined, data.year);
 
   const markWrappedSeen = useCallback(() => {
-    if (markedSeenRef.current) return;
+    if (!canMarkSeen || markedSeenRef.current) return;
     markedSeenRef.current = true;
     void fetch(`/api/years/${data.year}/wrapped/seen`, {
       method: "POST",
@@ -104,7 +107,7 @@ export function YearWrappedClient({
     }).catch(() => {
       // Best-effort persistence; retrying on next auto entry is harmless.
     });
-  }, [data.year]);
+  }, [canMarkSeen, data.year]);
 
   useEffect(() => {
     if (!isAutoEntry) return;
@@ -420,9 +423,9 @@ export function YearWrappedClient({
           {activeSlide === "summary" && (
             <WrappedSummarySlide
               data={data}
-              currentYear={currentYear}
-              currentMonth={currentMonth}
-              hasCurrentYear={hasCurrentYear}
+              currentYear={targetYear}
+              currentMonth={targetMonth}
+              hasCurrentYear={hasTargetYear}
               isAutoEntry={isAutoEntry}
               onReplay={handleReplay}
               onExitAction={markWrappedSeen}

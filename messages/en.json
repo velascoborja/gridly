@@ -1369,7 +1369,7 @@
     "exportDetail": "From the annual summary you can export an Excel workbook with KPIs, categories, and one sheet per month. From each month you can download Markdown with the monthly template sections: expenses, income, and current balance.",
     "wrappedTitle": "Year Wrapped",
     "wrappedSummary": "Interactive annual recap after a year change",
-    "wrappedDetail": "The first time you open Gridly after a new year begins, you get an interactive story recapping your previous year's balance, monthly rhythm, investments, top categories, and a downloadable PNG summary card. If the new year is not set up yet, you can create it right from the recap, and you can replay any past year's Wrapped from its annual summary.",
+    "wrappedDetail": "The first time you open Gridly after a new year begins, you get an interactive story recapping your previous year's balance, monthly rhythm, investments, top categories, and a downloadable PNG summary card. If the new year is not set up yet, you can create it right from the recap; starting in December you can also preview the current year and replay any past year from its annual summary.",
     "kpiTitle": "KPI panel",
     "kpiSummary": "Total wealth and five summary cards: final balance, accumulated investment, annual average, best year, and total interest.",
     "kpiDetail": "The panel consolidates all recorded years: your total wealth (balance + investment), your most recent balance, how much you have invested cumulatively, your average annual savings with its average rate, your best savings year, and total interest earned.",

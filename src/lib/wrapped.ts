@@ -175,6 +175,16 @@ function deriveArchetype(input: {
   return "rebuilding";
 }
 
+export function isYearEligibleForWrapped(
+  year: number,
+  calendarYear: number,
+  calendarMonth: number
+): boolean {
+  if (!Number.isInteger(year)) return false;
+  if (year < calendarYear) return true;
+  return year === calendarYear && calendarMonth === 12;
+}
+
 export function computeYearWrapped(
   yearData: YearData,
   annualComparison?: AnnualKpiComparisonData

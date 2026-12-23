@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { computeMonthChain } from "./calculations.ts";
-import { computeYearWrapped } from "./wrapped.ts";
+import { computeYearWrapped, isYearEligibleForWrapped } from "./wrapped.ts";
 import type { AdditionalEntry, AdditionalEntryGroup, RecurringExpense, Tag, YearData } from "./types.ts";
 
 function buildYearData(options: {
@@ -245,4 +245,12 @@ test("computeYearWrapped classifies negative-savings years as rebuilding", () =>
   assert.equal(wrapped.isPositiveYear, false);
   assert.equal(wrapped.archetype, "rebuilding");
   assert.equal(wrapped.negativeMonthsCount, 2);
+});
+
+test("isYearEligibleForWrapped allows past years and the current year starting in December", () => {
+  assert.equal(isYearEligibleForWrapped(2025, 2026, 1), true);
+  assert.equal(isYearEligibleForWrapped(2026, 2026, 11), false);
+  assert.equal(isYearEligibleForWrapped(2026, 2026, 12), true);
+  assert.equal(isYearEligibleForWrapped(2027, 2026, 12), false);
+  assert.equal(isYearEligibleForWrapped(2026, 2027, 1), true);
 });

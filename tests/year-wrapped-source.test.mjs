@@ -35,7 +35,7 @@ test("wrapped seen API authenticates, checks ownership, rejects non-past years, 
   assert.match(route, /GREATEST\(COALESCE\(\$\{users\.lastWrappedYearSeen\}, 0\), \$\{yearNum\}\)/);
 });
 
-test("wrapped page validates authentication, year ownership, completed-year eligibility, and loading state", () => {
+test("wrapped page validates authentication, year ownership, wrapped eligibility, and loading state", () => {
   const page = read("src/app/[locale]/[year]/wrapped/page.tsx");
   const loading = read("src/app/[locale]/[year]/wrapped/loading.tsx");
 
@@ -43,7 +43,7 @@ test("wrapped page validates authentication, year ownership, completed-year elig
   assert.match(page, /getYearData\(user\.id, year\)/);
   assert.match(page, /getAnnualKpiComparisonContextForUser\(user\.id, year\)/);
   assert.match(page, /if \(!yearData\) notFound\(\)/);
-  assert.match(page, /if \(year >= calendarYear\)/);
+  assert.match(page, /if \(!isYearEligibleForWrapped\(year, calendarYear, calendarMonth\)\)/);
   assert.match(page, /computeYearWrapped\(yearData, comparison\)/);
   assert.match(loading, /aria-busy="true"/);
   assert.match(loading, /motion-reduce:animate-none/);
@@ -72,11 +72,11 @@ test("wrapped story shell cleans auto marker, supports keyboard/swipe, respects 
   assert.match(globals, /@media \(prefers-reduced-motion: reduce\)/);
 });
 
-test("annual summary exposes a replay link only on completed editable years", () => {
+test("annual summary exposes a replay link on eligible editable years", () => {
   const kpiCards = read("src/components/annual/kpi-cards.tsx");
 
   assert.match(kpiCards, /buildYearWrappedHref/);
-  assert.match(kpiCards, /const showWrappedLink = !readOnly && config\.year < new Date\(\)\.getFullYear\(\)/);
+  assert.match(kpiCards, /isYearEligibleForWrapped\(config\.year, now\.getFullYear\(\), now\.getMonth\(\) \+ 1\)/);
   assert.match(kpiCards, /tAnnual\("wrappedButton", \{ year: config\.year \}\)/);
 });
 

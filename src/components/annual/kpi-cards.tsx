@@ -3,6 +3,7 @@ import { ArrowDownRight, ArrowUpRight, ArrowLeftRight, Download, LayoutList, Min
 import type { Dispatch, SetStateAction } from "react";
 import { Link, usePathname } from "@/i18n/routing";
 import { buildYearMovementsHref, buildYearWrappedHref, getYearRoutePrefix } from "@/lib/year-routes";
+import { isYearEligibleForWrapped } from "@/lib/wrapped";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -167,7 +168,9 @@ export function KpiCards({
   const routePrefix = getYearRoutePrefix(pathname, config.year);
   const movementsHref = buildYearMovementsHref(routePrefix, config.year);
   const wrappedHref = buildYearWrappedHref(routePrefix, config.year);
-  const showWrappedLink = !readOnly && config.year < new Date().getFullYear();
+  const now = new Date();
+  const showWrappedLink =
+    !readOnly && isYearEligibleForWrapped(config.year, now.getFullYear(), now.getMonth() + 1);
   const tAnnual = useTranslations("Annual");
   const t = useTranslations("Annual.kpis");
   const locale = useLocale();

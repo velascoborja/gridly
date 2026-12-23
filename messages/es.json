@@ -1369,7 +1369,7 @@
     "exportDetail": "Desde el resumen anual puedes exportar un libro Excel con KPIs, categorías y una hoja por cada mes. Desde cada mes puedes descargar un Markdown con las secciones de la plantilla mensual: gastos, ingresos y saldo actual.",
     "wrappedTitle": "Wrapped del año",
     "wrappedSummary": "Resumen anual interactivo al cambiar de año",
-    "wrappedDetail": "La primera vez que entras tras un cambio de año, Gridly te muestra una historia interactiva con el balance de tu año anterior, el ritmo mes a mes, tus inversiones, categorías principales y una tarjeta descargable en PNG. Si aún no has creado el nuevo año, puedes configurarlo desde ahí; y siempre podrás volver a abrir el Wrapped de cualquier año pasado desde su resumen anual.",
+    "wrappedDetail": "La primera vez que entras tras un cambio de año, Gridly te muestra una historia interactiva con el balance de tu año anterior, el ritmo mes a mes, tus inversiones, categorías principales y una tarjeta descargable en PNG. Si aún no has creado el nuevo año, puedes configurarlo desde ahí; además, desde diciembre puedes abrir el del año en curso y reabrir en cualquier momento el de años pasados desde su resumen anual.",
     "kpiTitle": "Panel KPI",
     "kpiSummary": "Patrimonio total y cinco tarjetas resumen: saldo final, inversión acumulada, media anual, mejor año e intereses totales.",
     "kpiDetail": "El panel consolida todos los años registrados: tu patrimonio total (saldo + inversión), el saldo más reciente, cuánto has invertido acumulado, el ahorro promedio anual con su tasa media, cuál fue tu mejor año de ahorro y los intereses totales ganados.",

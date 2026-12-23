@@ -17,8 +17,9 @@ Seeing the Wrapped is tracked per user in Postgres via `users.last_wrapped_year_
 ## Manual Replay & Eligibility
 
 - The route `/{locale}/{year}/wrapped` requires authentication (`requireSessionUser`) and ownership of `year`.
-- Only completed past years (`year < currentCalendarYear`) are eligible; requests for the current or future year redirect to `/{year}/summary`.
-- In `KpiCards` (Annual Summary), editable past years display a localized **Wrapped {year}** link alongside Yearly movements on desktop and above the icon toolbar on mobile (keeping the 5-icon + Export row intact at 375px).
+- Completed past years (`year < currentCalendarYear`) are always eligible, and the current calendar year becomes eligible as soon as December begins (`year === currentCalendarYear && currentMonth === 12`) via `isYearEligibleForWrapped`. Earlier months of the current year and future years redirect to `/{year}/summary`.
+- Previewing the current year in December never writes `last_wrapped_year_seen`, so the automatic New Year reveal still triggers on the first visit in January once the year has closed. Its final slide already targets `calendarYear + 1` (offering **Create {nextYear}** if not created yet).
+- In `KpiCards` (Annual Summary), editable eligible years display a localized **Wrapped {year}** link alongside Yearly movements on desktop and above the icon toolbar on mobile (keeping the 5-icon + Export row intact at 375px).
 
 ## Data Engine & Chapters
 
