@@ -34,3 +34,42 @@ export function pickDefaultYearOption(options: YearOption[], currentYear: number
 
   return { year: currentYear, source: "gridly" };
 }
+
+export interface AppRedirectInput {
+  userYears: number[];
+  currentYear: number;
+  currentMonth: number;
+  lastWrappedYearSeen: number | null;
+}
+
+export function shouldAutoOpenWrapped({
+  userYears,
+  currentYear,
+  currentMonth,
+  lastWrappedYearSeen,
+}: AppRedirectInput): boolean {
+  const previousYear = currentYear - 1;
+  const inWrappedWindow = currentMonth <= 3 || !userYears.includes(currentYear);
+  return (
+    inWrappedWindow &&
+    userYears.includes(previousYear) &&
+    (lastWrappedYearSeen === null || lastWrappedYearSeen < previousYear)
+  );
+}
+
+export function resolveAppRedirectPath(input: AppRedirectInput): string {
+  const { userYears, currentYear, currentMonth } = input;
+  if (userYears.length === 0) {
+    return `/setup/${currentYear}`;
+  }
+
+  if (shouldAutoOpenWrapped(input)) {
+    return `/${currentYear - 1}/wrapped?auto=1`;
+  }
+
+  const targetYear = pickDefaultYear(userYears, currentYear);
+  if (targetYear !== currentYear) {
+    return `/${targetYear}/summary${targetYear < currentYear ? "?yearEnded=1" : ""}`;
+  }
+  return `/${targetYear}/${currentMonth}`;
+}

@@ -1,8 +1,8 @@
 import { useLocale, useTranslations } from "next-intl";
-import { ArrowDownRight, ArrowUpRight, ArrowLeftRight, Download, LayoutList, Minus, Percent, PiggyBank, Settings, Sparkles, Tags, type LucideIcon } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ArrowLeftRight, Download, LayoutList, Minus, Percent, PiggyBank, Play, Settings, Sparkles, Tags, type LucideIcon } from "lucide-react";
 import type { Dispatch, SetStateAction } from "react";
 import { Link, usePathname } from "@/i18n/routing";
-import { buildYearMovementsHref, getYearRoutePrefix } from "@/lib/year-routes";
+import { buildYearMovementsHref, buildYearWrappedHref, getYearRoutePrefix } from "@/lib/year-routes";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -162,7 +162,10 @@ export function KpiCards({
   onDeleteExpectedEntry,
 }: Props) {
   const pathname = usePathname();
-  const movementsHref = buildYearMovementsHref(getYearRoutePrefix(pathname, config.year), config.year);
+  const routePrefix = getYearRoutePrefix(pathname, config.year);
+  const movementsHref = buildYearMovementsHref(routePrefix, config.year);
+  const wrappedHref = buildYearWrappedHref(routePrefix, config.year);
+  const showWrappedLink = !readOnly && config.year < new Date().getFullYear();
   const tAnnual = useTranslations("Annual");
   const t = useTranslations("Annual.kpis");
   const locale = useLocale();
@@ -336,18 +339,32 @@ export function KpiCards({
             </div>
 
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:flex-col lg:items-end">
-              <Link
-                href={movementsHref}
-                onNavigate={(event) => {
-                  if (!onMovementsSelect) return;
-                  event.preventDefault();
-                  onMovementsSelect();
-                }}
-                className={cn(buttonVariants({ variant: "link", className: "h-9 border-0 bg-transparent px-0 text-primary shadow-none" }), "hidden sm:inline-flex")}
-              >
-                <LayoutList className="size-4" aria-hidden="true" />
-                {tAnnual("movementsButton")}
-              </Link>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:justify-end">
+                {showWrappedLink ? (
+                  <Link
+                    href={wrappedHref}
+                    className={cn(
+                      buttonVariants({ variant: "link", className: "h-9 border-0 bg-transparent px-0 text-primary shadow-none" }),
+                      "inline-flex"
+                    )}
+                  >
+                    <Play className="size-4" aria-hidden="true" />
+                    {tAnnual("wrappedButton", { year: config.year })}
+                  </Link>
+                ) : null}
+                <Link
+                  href={movementsHref}
+                  onNavigate={(event) => {
+                    if (!onMovementsSelect) return;
+                    event.preventDefault();
+                    onMovementsSelect();
+                  }}
+                  className={cn(buttonVariants({ variant: "link", className: "h-9 border-0 bg-transparent px-0 text-primary shadow-none" }), "hidden sm:inline-flex")}
+                >
+                  <LayoutList className="size-4" aria-hidden="true" />
+                  {tAnnual("movementsButton")}
+                </Link>
+              </div>
               <div className={cn("flex w-full min-w-0 flex-nowrap items-center gap-1 min-[480px]:gap-2 sm:w-auto", readOnly && "sm:hidden")}>
                 <Link
                   href={movementsHref}

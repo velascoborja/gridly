@@ -364,6 +364,7 @@
     "expectedEntryIncomeBadge": "Ingreso",
     "expectedEntryExpenseBadge": "Gasto",
     "movementsButton": "Movimientos del año",
+    "wrappedButton": "Wrapped {year}",
     "movements": {
       "title": "Movimientos del año",
       "eyebrow": "Detalle de {year}",
@@ -1184,6 +1185,9 @@
     "exportTitle": "Exportar a Excel",
     "exportSummary": "Descarga un Excel del año completo o una plantilla Markdown de un mes concreto.",
     "exportDetail": "Desde el resumen anual puedes exportar un libro Excel con KPIs, categorías y una hoja por cada mes. Desde cada mes puedes descargar un Markdown con las secciones de la plantilla mensual: gastos, ingresos y saldo actual.",
+    "wrappedTitle": "Wrapped del año",
+    "wrappedSummary": "Resumen anual interactivo al cambiar de año",
+    "wrappedDetail": "La primera vez que entras tras un cambio de año, Gridly te muestra una historia interactiva con el balance de tu año anterior, el ritmo mes a mes, tus inversiones, categorías principales y una tarjeta descargable en PNG. Si aún no has creado el nuevo año, puedes configurarlo desde ahí; y siempre podrás volver a abrir el Wrapped de cualquier año pasado desde su resumen anual.",
     "kpiTitle": "Panel KPI",
     "kpiSummary": "Patrimonio total y cinco tarjetas resumen: saldo final, inversión acumulada, media anual, mejor año e intereses totales.",
     "kpiDetail": "El panel consolida todos los años registrados: tu patrimonio total (saldo + inversión), el saldo más reciente, cuánto has invertido acumulado, el ahorro promedio anual con su tasa media, cuál fue tu mejor año de ahorro y los intereses totales ganados.",
@@ -1412,5 +1416,122 @@
     "recoveryHint": "¿No tienes el passkey a mano en este dispositivo?",
     "signOutAndReenter": "Cerrar sesión y entrar con Google",
     "lockNowButton": "Bloquear app"
+  },
+  "Wrapped": {
+    "nav": {
+      "progressLabel": "Progreso del resumen anual",
+      "stepLabel": "Capítulo {step} de {total}",
+      "headerMeta": "Wrapped {year} · {step}/{total}",
+      "pause": "Pausar avance automático",
+      "resume": "Reanudar avance automático",
+      "close": "Cerrar Wrapped",
+      "previous": "Anterior",
+      "next": "Siguiente"
+    },
+    "intro": {
+      "badge": "Resumen interactivo {year}",
+      "title": "Así fue tu año en Gridly",
+      "subtitle": "Un repaso rápido a tu ahorro, tu ritmo mes a mes y lo que más marcó tus finanzas.",
+      "activeMonthsLabel": "Meses con actividad",
+      "movementsLabel": "Movimientos extra",
+      "startButton": "Empezar"
+    },
+    "overview": {
+      "kicker": "Balance de {year}",
+      "title": "El resultado del año",
+      "endingBalance": "Saldo al cierre",
+      "startedAt": "Empezaste en {amount}",
+      "totalSavings": "Ahorro acumulado",
+      "monthlyAverage": "Media de {amount} al mes",
+      "savingsRate": "Tasa de ahorro",
+      "savingsRateHint": "Sobre ingresos totales",
+      "vsPreviousYear": "Frente a {year}:",
+      "vsAverage": "Frente a tu media:"
+    },
+    "rhythm": {
+      "kicker": "Mes a mes",
+      "title": "El ritmo de tus 12 meses",
+      "interactiveHint": "Toca o pasa por cualquier mes para ver el detalle.",
+      "bestMonth": "Mejor mes",
+      "streakLabel": "Mejor racha",
+      "streakValue": "{count} meses seguidos",
+      "positiveMonthsLabel": "Meses en positivo",
+      "positiveMonthsHint": "Con ahorro positivo",
+      "chartLabel": "Ahorro mensual de enero a diciembre",
+      "monthDetailIncomeExpense": "Ingresos {income} · Gastos {expenses}",
+      "monthSavingsRate": "Tasa de ahorro {rate}"
+    },
+    "cashflow": {
+      "kicker": "Entradas y salidas",
+      "title": "Cómo se movió tu dinero",
+      "income": "Ingresos totales",
+      "expenses": "Gastos totales",
+      "expenseMixTitle": "Reparto del gasto",
+      "tapSegmentHint": "Pulsa un bloque",
+      "fixed": "Fijos",
+      "variable": "Variables",
+      "investment": "Inversión",
+      "extraPaysLabel": "{count, plural, one {# paga extra} other {# pagas extra}}",
+      "personalSavedLabel": "Sobrante personal ahorrado"
+    },
+    "wealth": {
+      "kicker": "Dinero en marcha",
+      "title": "Inversión e intereses",
+      "totalInvested": "Total invertido",
+      "investmentRateBadge": "{rate} de tus ingresos",
+      "investmentMonths": "{count, plural, one {Invertiste en # mes} other {Invertiste en # meses}}",
+      "interestsEarned": "Intereses generados",
+      "interestMonths": "{count, plural, one {En # mes} other {En # meses}}",
+      "combinedWealthTitle": "Impulso patrimonial total",
+      "combinedWealthDescription": "Ahorro en cuenta más inversión aportada"
+    },
+    "spending": {
+      "kicker": "Tus gastos",
+      "title": "Dónde se fue el año",
+      "tapTagHint": "Toca una etiqueta para ver sus mayores apuntes.",
+      "topTagsTitle": "Categorías principales",
+      "entriesCount": "{count, plural, one {# apunte} other {# apuntes}}",
+      "biggestGroupLabel": "Mayor grupo de gasto del año",
+      "biggestExpenseLabel": "Mayor gasto puntual del año",
+      "groupEntriesCount": "{count, plural, one {# gasto} other {# gastos}}"
+    },
+    "archetypes": {
+      "investor": "Año con foco en inversión",
+      "consistentSaver": "Constancia todo el año",
+      "strongGrowth": "Gran salto de ahorro",
+      "steadyProgress": "Cierre en positivo",
+      "rebuilding": "Año de ajuste y transición"
+    },
+    "card": {
+      "brandTag": "Wrapped {year}",
+      "endingBalance": "Saldo final",
+      "totalSavings": "Ahorro neto",
+      "savingsRate": "Tasa de ahorro",
+      "monthlyRhythm": "Ritmo de los 12 meses",
+      "bestMonth": "Mejor mes",
+      "streak": "Mejor racha",
+      "streakValue": "{count} meses seguidos",
+      "positiveMonths": "Meses en positivo",
+      "invested": "Total invertido",
+      "avgSavings": "Ahorro medio mensual",
+      "topTag": "Categoría principal",
+      "interests": "Intereses generados",
+      "income": "Ingresos totales",
+      "footerBrand": "appgridly.com"
+    },
+    "summary": {
+      "downloadPng": "Descargar imagen",
+      "downloading": "Generando imagen…",
+      "downloaded": "Imagen descargada",
+      "downloadError": "No se pudo generar la imagen. Inténtalo de nuevo.",
+      "sharePng": "Compartir",
+      "replay": "Ver de nuevo",
+      "missingNewYearPrompt": "Todavía no has configurado {currentYear}. Puedes crearlo ahora trayendo tu saldo final y ajustes de {previousYear}.",
+      "createNewYear": "Crear {year}",
+      "openingSetup": "Abriendo configuración…",
+      "enterNewYear": "Entrar en {year}",
+      "goToYearSummary": "Ir al resumen de {year}",
+      "backToSummary": "Volver al resumen de {year}"
+    }
   }
 }

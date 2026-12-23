@@ -364,6 +364,7 @@
     "expectedEntryIncomeBadge": "Income",
     "expectedEntryExpenseBadge": "Expense",
     "movementsButton": "Yearly movements",
+    "wrappedButton": "{year} Wrapped",
     "movements": {
       "title": "Yearly movements",
       "eyebrow": "Details for {year}",
@@ -1184,6 +1185,9 @@
     "exportTitle": "Export to Excel",
     "exportSummary": "Download a full-year Excel workbook or a Markdown template for one specific month.",
     "exportDetail": "From the annual summary you can export an Excel workbook with KPIs, categories, and one sheet per month. From each month you can download Markdown with the monthly template sections: expenses, income, and current balance.",
+    "wrappedTitle": "Year Wrapped",
+    "wrappedSummary": "Interactive annual recap after a year change",
+    "wrappedDetail": "The first time you open Gridly after a new year begins, you get an interactive story recapping your previous year's balance, monthly rhythm, investments, top categories, and a downloadable PNG summary card. If the new year is not set up yet, you can create it right from the recap, and you can replay any past year's Wrapped from its annual summary.",
     "kpiTitle": "KPI panel",
     "kpiSummary": "Total wealth and five summary cards: final balance, accumulated investment, annual average, best year, and total interest.",
     "kpiDetail": "The panel consolidates all recorded years: your total wealth (balance + investment), your most recent balance, how much you have invested cumulatively, your average annual savings with its average rate, your best savings year, and total interest earned.",
@@ -1412,5 +1416,122 @@
     "recoveryHint": "Do not have your passkey handy on this device?",
     "signOutAndReenter": "Sign out and sign in with Google",
     "lockNowButton": "Lock app"
+  },
+  "Wrapped": {
+    "nav": {
+      "progressLabel": "Year recap progress",
+      "stepLabel": "Chapter {step} of {total}",
+      "headerMeta": "{year} Wrapped · {step}/{total}",
+      "pause": "Pause auto-advance",
+      "resume": "Resume auto-advance",
+      "close": "Close Wrapped",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "intro": {
+      "badge": "{year} interactive recap",
+      "title": "Your year in Gridly",
+      "subtitle": "A quick look at your savings, monthly rhythm, and the moments that shaped your finances.",
+      "activeMonthsLabel": "Active months",
+      "movementsLabel": "Additional entries",
+      "startButton": "Start"
+    },
+    "overview": {
+      "kicker": "{year} balance",
+      "title": "How the year closed",
+      "endingBalance": "Closing balance",
+      "startedAt": "Started at {amount}",
+      "totalSavings": "Total savings",
+      "monthlyAverage": "Average of {amount} per month",
+      "savingsRate": "Savings rate",
+      "savingsRateHint": "Of total income",
+      "vsPreviousYear": "Compared to {year}:",
+      "vsAverage": "Compared to your average:"
+    },
+    "rhythm": {
+      "kicker": "Month by month",
+      "title": "The rhythm of your 12 months",
+      "interactiveHint": "Tap or hover any month to inspect its numbers.",
+      "bestMonth": "Best month",
+      "streakLabel": "Best streak",
+      "streakValue": "{count} months in a row",
+      "positiveMonthsLabel": "Positive months",
+      "positiveMonthsHint": "Months with positive savings",
+      "chartLabel": "Monthly savings from January to December",
+      "monthDetailIncomeExpense": "Income {income} · Expenses {expenses}",
+      "monthSavingsRate": "Savings rate {rate}"
+    },
+    "cashflow": {
+      "kicker": "Inflows and outflows",
+      "title": "How your money moved",
+      "income": "Total income",
+      "expenses": "Total expenses",
+      "expenseMixTitle": "Spending breakdown",
+      "tapSegmentHint": "Tap a segment",
+      "fixed": "Fixed",
+      "variable": "Variable",
+      "investment": "Investment",
+      "extraPaysLabel": "{count, plural, one {# extra payslip} other {# extra payslips}}",
+      "personalSavedLabel": "Personal budget saved"
+    },
+    "wealth": {
+      "kicker": "Money at work",
+      "title": "Investments and interest",
+      "totalInvested": "Total invested",
+      "investmentRateBadge": "{rate} of your income",
+      "investmentMonths": "{count, plural, one {Invested in # month} other {Invested in # months}}",
+      "interestsEarned": "Interest earned",
+      "interestMonths": "{count, plural, one {Across # month} other {Across # months}}",
+      "combinedWealthTitle": "Total wealth momentum",
+      "combinedWealthDescription": "Cash savings plus invested contributions"
+    },
+    "spending": {
+      "kicker": "Your spending",
+      "title": "Where the year went",
+      "tapTagHint": "Tap a tag to inspect its largest entries.",
+      "topTagsTitle": "Top categories",
+      "entriesCount": "{count, plural, one {# entry} other {# entries}}",
+      "biggestGroupLabel": "Largest expense group of the year",
+      "biggestExpenseLabel": "Largest single expense of the year",
+      "groupEntriesCount": "{count, plural, one {# item} other {# items}}"
+    },
+    "archetypes": {
+      "investor": "Investment-led year",
+      "consistentSaver": "Steady all year long",
+      "strongGrowth": "Strong savings leap",
+      "steadyProgress": "Finished in the green",
+      "rebuilding": "A year of reset"
+    },
+    "card": {
+      "brandTag": "{year} Wrapped",
+      "endingBalance": "Final balance",
+      "totalSavings": "Net savings",
+      "savingsRate": "Savings rate",
+      "monthlyRhythm": "12-month rhythm",
+      "bestMonth": "Best month",
+      "streak": "Best streak",
+      "streakValue": "{count} months in a row",
+      "positiveMonths": "Positive months",
+      "invested": "Total invested",
+      "avgSavings": "Avg monthly savings",
+      "topTag": "Top category",
+      "interests": "Interest earned",
+      "income": "Total income",
+      "footerBrand": "appgridly.com"
+    },
+    "summary": {
+      "downloadPng": "Download image",
+      "downloading": "Rendering image…",
+      "downloaded": "Image downloaded",
+      "downloadError": "Could not render the image. Please try again.",
+      "sharePng": "Share",
+      "replay": "Replay",
+      "missingNewYearPrompt": "You haven't set up {currentYear} yet. Create it now carrying over your closing balance and settings from {previousYear}.",
+      "createNewYear": "Create {year}",
+      "openingSetup": "Opening setup…",
+      "enterNewYear": "Go to {year}",
+      "goToYearSummary": "Go to {year} summary",
+      "backToSummary": "Back to {year} summary"
+    }
   }
 }

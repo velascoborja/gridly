@@ -59,6 +59,7 @@ Personal finance tracker for income, expenses, savings, and balances across mont
 - [Month Reconciliation](docs/features/month-reconciliation.md): in-memory end-of-month check of real accounts against Gridly, optional apply.
 - [Year Movements](docs/features/year-movements.md): per-month additional expense/income breakdowns.
 - [Annual Summary](docs/features/annual-summary.md): KPIs, expected entries, charts, multi-year comparison.
+- [Year Wrapped](docs/features/year-wrapped.md): automatic new-year interactive story recap, PNG summary card export, new-year setup CTA, and manual replay.
 - [Recurring Expenses](docs/features/recurring-expenses.md): annual templates and monthly copies.
 - [Additional Entries](docs/features/additional-entries.md): variable expenses and income.
 - [Expense Groups](docs/features/expense-groups.md): named groups of additional expenses.

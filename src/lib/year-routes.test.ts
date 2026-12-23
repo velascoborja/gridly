@@ -6,6 +6,7 @@ import {
   buildYearMonthHref,
   buildYearSummaryHref,
   buildYearMovementsHref,
+  buildYearWrappedHref,
   buildSettingsHref,
   buildEvolutionHref,
   buildSetupHref,
@@ -77,6 +78,11 @@ describe("year-routes", () => {
     it("buildYearSummaryHref", () => {
       assert.equal(buildYearSummaryHref("/es", 2026), "/es/2026/summary");
       assert.equal(buildYearSummaryHref(undefined, 2026), "/2026/summary");
+    });
+
+    it("buildYearWrappedHref", () => {
+      assert.equal(buildYearWrappedHref("/es", 2026), "/es/2026/wrapped");
+      assert.equal(buildYearWrappedHref(undefined, 2026), "/2026/wrapped");
     });
 
     it("buildSettingsHref", () => {

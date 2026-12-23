@@ -9,6 +9,7 @@ export const users = pgTable("users", {
   language: text("language").default("es"),
   appLockEnabled: boolean("app_lock_enabled").notNull().default(false),
   appLockTimeoutMinutes: integer("app_lock_timeout_minutes").notNull().default(15),
+  lastWrappedYearSeen: integer("last_wrapped_year_seen"),
 });
 
 export const accounts = pgTable(

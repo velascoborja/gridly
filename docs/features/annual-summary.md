@@ -6,7 +6,7 @@ The annual summary is the in-year overview shown at `/{locale}/{year}/summary`. 
 
 ## Year-ended Entry Dialog
 
-When an authenticated user enters through the locale root and the current calendar year does not exist, `getAppRedirectPath` opens the latest registered Gridly year's summary instead of January. A past fallback year carries `yearEnded=1`; a future fallback year opens its summary without a year-ended message. With no registered Gridly years, the root retains initial setup. Direct month and summary links retain their normal behavior.
+When an authenticated user enters through the locale root after a calendar year change, the first visit opens the previous year's [Year Wrapped](year-wrapped.md) experience (stored per user in `users.last_wrapped_year_seen`). Once Wrapped has been seen, if the current calendar year still does not exist, `getAppRedirectPath` opens the latest registered Gridly year's summary instead of January. A past fallback year carries `yearEnded=1`; a future fallback year opens its summary without a year-ended message. With no registered Gridly years, the root retains initial setup. Direct month and summary links retain their normal behavior.
 
 The summary server route validates that the marker accompanies the latest registered year, that the viewed year is past, and that the actual calendar year remains absent. The shared year workspace shows a localized dialog over the summary explaining that the displayed year has ended and the current year has not been created. Its actions are:
 

@@ -57,6 +57,10 @@ export function buildYearMovementsHref(prefix: string | undefined, year: number)
   return `${prefix ?? ""}/${year}/movements`;
 }
 
+export function buildYearWrappedHref(prefix: string | undefined, year: number): string {
+  return `${prefix ?? ""}/${year}/wrapped`;
+}
+
 export function buildSettingsHref(prefix: string, section?: SettingsSectionId): string {
   const base = prefix ? `${prefix}/settings` : "/settings";
   if (!section || section === DEFAULT_SETTINGS_SECTION) return base;

@@ -2,14 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
+import { resolveAppRedirectPath } from '../src/lib/server/year-navigation.ts';
+
 const dataSource = readFileSync(new URL('../src/lib/server/year-data.ts', import.meta.url), 'utf8');
 const body = dataSource.slice(dataSource.indexOf('export async function getAppRedirectPath'))
   .replace('export async function getAppRedirectPath(userId: string, currentYear: number)', 'async function getAppRedirectPath(userId, currentYear)');
-async function landing(years, currentYear = 2028) {
-  const fakeDate = class extends Date { getMonth() { return 3; } };
-  const redirect = new Function('getYearsForUser', 'pickDefaultYear', 'Date', `${body}; return getAppRedirectPath;`)(
+async function landing(years, currentYear = 2028, { month = 3, lastWrappedYearSeen = null } = {}) {
+  const fakeDate = class extends Date { getMonth() { return month; } };
+  const redirect = new Function('getYearsForUser', 'getLastWrappedYearSeenForUser', 'resolveAppRedirectPath', 'Date', `${body}; return getAppRedirectPath;`)(
     async () => years,
-    (available, current) => available.includes(current) ? current : Math.max(...available),
+    async () => lastWrappedYearSeen,
+    resolveAppRedirectPath,
     fakeDate,
   );
   return redirect('user', currentYear);
@@ -22,6 +25,12 @@ test('landing keeps first-year setup and current-year current month', async () =
 test('missing current year opens latest summary, marking only a past fallback', async () => {
   assert.equal(await landing([2024, 2025]), '/2025/summary?yearEnded=1');
   assert.equal(await landing([2025, 2029]), '/2029/summary');
+});
+test('first visit after year change opens previous year Wrapped, then falls back to rollover dialog', async () => {
+  assert.equal(await landing([2026, 2027], 2028, { month: 0, lastWrappedYearSeen: null }), '/2027/wrapped?auto=1');
+  assert.equal(await landing([2026, 2027, 2028], 2028, { month: 0, lastWrappedYearSeen: null }), '/2027/wrapped?auto=1');
+  assert.equal(await landing([2026, 2027], 2028, { month: 0, lastWrappedYearSeen: 2027 }), '/2027/summary?yearEnded=1');
+  assert.equal(await landing([2026, 2027, 2028], 2028, { month: 0, lastWrappedYearSeen: 2027 }), '/2028/1');
 });
 
 test('summary gates the notice on server data and the entry marker', () => {

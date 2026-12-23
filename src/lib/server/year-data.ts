@@ -1,7 +1,7 @@
 import type { DatabaseExecutor } from "@/db/financial-transaction";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db as defaultDb } from "@/db";
-import { additionalEntries, additionalEntryGroups, monthlyRecurringExpenses, months, tags, yearRecurringExpenses, years } from "@/db/schema";
+import { additionalEntries, additionalEntryGroups, monthlyRecurringExpenses, months, tags, users, yearRecurringExpenses, years } from "@/db/schema";
 import { sortAdditionalEntriesDesc } from "@/lib/additional-entries";
 import { computeMonthChain } from "@/lib/calculations";
 import {
@@ -10,7 +10,7 @@ import {
   sortRecurringExpensesAsc,
 } from "@/lib/recurring-expenses";
 import type { AdditionalEntryGroup, Tag, YearData } from "@/lib/types";
-import { pickDefaultYear } from "./year-navigation";
+import { resolveAppRedirectPath } from "./year-navigation";
 
 export interface YearDataSnapshot {
   data: YearData;
@@ -245,15 +245,28 @@ export async function getAllYearDataForUser(
   return yearData.filter((data): data is YearData => data !== null);
 }
 
-export async function getAppRedirectPath(userId: string, currentYear: number) {
-  const userYears = await getYearsForUser(userId);
-  if (userYears.length === 0) {
-    return `/setup/${currentYear}`;
-  }
+export async function getLastWrappedYearSeenForUser(
+  userId: string,
+  db: DatabaseExecutor = defaultDb
+): Promise<number | null> {
+  const [row] = await db
+    .select({ lastWrappedYearSeen: users.lastWrappedYearSeen })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  return row?.lastWrappedYearSeen ?? null;
+}
 
-  const targetYear = pickDefaultYear(userYears, currentYear);
-  if (targetYear !== currentYear) {
-    return `/${targetYear}/summary${targetYear < currentYear ? "?yearEnded=1" : ""}`;
-  }
-  return `/${targetYear}/${new Date().getMonth() + 1}`;
+export async function getAppRedirectPath(userId: string, currentYear: number) {
+  const [userYears, lastWrappedYearSeen] = await Promise.all([
+    getYearsForUser(userId),
+    getLastWrappedYearSeenForUser(userId),
+  ]);
+
+  return resolveAppRedirectPath({
+    userYears,
+    currentYear,
+    currentMonth: new Date().getMonth() + 1,
+    lastWrappedYearSeen,
+  });
 }

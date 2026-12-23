@@ -35,6 +35,7 @@ export function HelpPageClient({ telegramEnabled = false }: { telegramEnabled?: 
     ],
     year: [
       { title: t("annualSummaryTitle"), summary: t("annualSummarySummary"), detail: t("annualSummaryDetail") },
+      { title: t("wrappedTitle"), summary: t("wrappedSummary"), detail: t("wrappedDetail") },
       { title: t("chartsTitle"), summary: t("chartsSummary"), detail: t("chartsDetail") },
       { title: t("avgEntriesTitle"), summary: t("avgEntriesSummary"), detail: t("avgEntriesDetail") },
       { title: t("exportTitle"), summary: t("exportSummary"), detail: t("exportDetail") },

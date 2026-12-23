@@ -20,7 +20,9 @@ test("auth integration exports Auth.js entrypoints", async () => {
 
 test("year data helper exposes default-year selection", async () => {
   const source = await readSource("src/lib/server/year-data.ts");
+  const navSource = await readSource("src/lib/server/year-navigation.ts");
 
-  assert.match(source, /pickDefaultYear/);
+  assert.match(source, /resolveAppRedirectPath/);
   assert.match(source, /getAppRedirectPath/);
+  assert.match(navSource, /pickDefaultYear/);
 });
