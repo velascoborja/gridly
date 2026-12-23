@@ -69,6 +69,8 @@ interface Props {
     email?: string | null;
     name?: string | null;
     image?: string | null;
+    appLockEnabled?: boolean;
+    appLockTimeoutMinutes?: number;
   };
 }
 

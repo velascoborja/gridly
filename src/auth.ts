@@ -35,8 +35,39 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   callbacks: {
     async session({ session, user }) {
       if (session.user && user.id) {
+        const dbUser = user as AdapterUser & {
+          language?: string | null;
+          appLockEnabled?: boolean;
+          appLockTimeoutMinutes?: number;
+        };
+        const dbSession = session as typeof session & {
+          createdAt?: Date | string;
+          lastActivityAt?: Date | string;
+          lockedAt?: Date | string | null;
+          stepUpVerifiedAt?: Date | string | null;
+        };
+        const toIso = (value: Date | string | null | undefined): string | null => {
+          if (value == null) return null;
+          return value instanceof Date ? value.toISOString() : value;
+        };
+
+        const enabled = Boolean(dbUser.appLockEnabled);
+        const timeoutMinutes =
+          typeof dbUser.appLockTimeoutMinutes === "number" ? dbUser.appLockTimeoutMinutes : 15;
+        const nowIso = new Date().toISOString();
+
         session.user.id = user.id;
-        session.user.language = (user as AdapterUser & { language?: string | null }).language;
+        session.user.language = dbUser.language;
+        session.user.appLockEnabled = enabled;
+        session.user.appLockTimeoutMinutes = timeoutMinutes;
+        session.appLock = {
+          enabled,
+          timeoutMinutes,
+          lockedAt: toIso(dbSession.lockedAt),
+          lastActivityAt: toIso(dbSession.lastActivityAt) ?? nowIso,
+          stepUpVerifiedAt: toIso(dbSession.stepUpVerifiedAt),
+          sessionCreatedAt: toIso(dbSession.createdAt) ?? nowIso,
+        };
       }
 
       return session;

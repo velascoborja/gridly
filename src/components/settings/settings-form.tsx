@@ -38,7 +38,9 @@ import { TagManagerCard } from "./tag-manager-card";
 import { HelpCard } from "./help-card";
 import { AiAssistantUsageCard } from "./ai-assistant-usage-card";
 import { McpTokensCard } from "./mcp-tokens-card";
+import { SecurityPasskeysCard } from "./security-passkeys-card";
 import { TelegramCard } from "./telegram-card";
+import { PasskeyClientError, fetchWithStepUp } from "@/lib/client/passkey-client";
 import {
   clearExpectedEntriesStorage,
   getUserExpectedEntriesNamespace,
@@ -184,7 +186,7 @@ export function SettingsForm({
     setIsDeleting(true);
 
     try {
-      const res = await fetch("/api/user/settings", {
+      const res = await fetchWithStepUp("/api/user/settings", {
         method: "DELETE",
       });
 
@@ -199,8 +201,12 @@ export function SettingsForm({
       }
       window.location.assign(`/${locale}?accountDeleted=1`);
     } catch (err) {
-      console.error("Failed to delete account:", err);
-      setDeleteError(t("deleteAccountError"));
+      if (err instanceof PasskeyClientError && err.code === "cancelled") {
+        setDeleteError(t("security.cancelled"));
+      } else {
+        console.error("Failed to delete account:", err);
+        setDeleteError(t("deleteAccountError"));
+      }
       setIsDeleting(false);
     }
   }
@@ -302,6 +308,8 @@ export function SettingsForm({
                   </div>
                 </CardContent>
               </Card>
+
+              <SecurityPasskeysCard />
 
               <Card className="border-destructive/20 bg-destructive/[0.02] shadow-sm">
                 <CardHeader>

@@ -1,4 +1,5 @@
 import "next-auth";
+import type { SessionLockSnapshot } from "@/lib/app-lock";
 
 declare module "next-auth" {
   interface Session {
@@ -8,6 +9,9 @@ declare module "next-auth" {
       email?: string | null;
       image?: string | null;
       language?: string | null;
+      appLockEnabled?: boolean;
+      appLockTimeoutMinutes?: number;
     };
+    appLock?: SessionLockSnapshot;
   }
 }

@@ -1,15 +1,20 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { NavSelectors } from "./nav-selectors";
 import { UserMenu } from "@/components/auth/user-menu";
+import { AppLockGuard } from "@/components/auth/app-lock-guard";
 import { BaseAppShell } from "./base-app-shell";
 import { MobileYearMenu } from "./mobile-year-menu";
 import { CommandShortcutsDialog } from "./command-shortcuts-dialog";
 import { Button } from "@/components/ui/button";
 import { useAssistant } from "@/components/assistant/assistant-provider";
+import {
+  APP_LOCK_CHANGED_EVENT,
+  type AppLockChangedDetail,
+} from "@/lib/client/passkey-client";
 import { resolveCurrentMonthJump } from "@/lib/month-navigation";
 import type { ResolvedGridlyLink } from "@/lib/ai-chat";
 import type { ShortcutAvailabilityContext } from "@/lib/keyboard-shortcuts";
@@ -25,6 +30,8 @@ interface Props {
     email?: string | null;
     name?: string | null;
     image?: string | null;
+    appLockEnabled?: boolean;
+    appLockTimeoutMinutes?: number;
   };
   onMonthViewSelect?: () => void;
   onSummaryViewSelect?: () => void;
@@ -59,6 +66,28 @@ export function AppShell({
 }: Props) {
   const t = useTranslations("Search");
   const assistant = useAssistant();
+  const [appLockOverride, setAppLockOverride] = useState<AppLockChangedDetail | null>(null);
+  const appLockConfig: AppLockChangedDetail = appLockOverride ?? {
+    enabled: Boolean(user.appLockEnabled),
+    timeoutMinutes: user.appLockTimeoutMinutes ?? 15,
+  };
+
+  const handleAppLockConfigSync = useCallback((detail: AppLockChangedDetail) => {
+    setAppLockOverride(detail);
+  }, []);
+
+  useEffect(() => {
+    function handleLockEvent(event: Event) {
+      const detail = (event as CustomEvent<AppLockChangedDetail>).detail;
+      if (detail && typeof detail.enabled === "boolean" && typeof detail.timeoutMinutes === "number") {
+        setAppLockOverride(detail);
+      }
+    }
+    window.addEventListener(APP_LOCK_CHANGED_EVENT, handleLockEvent);
+    return () => {
+      window.removeEventListener(APP_LOCK_CHANGED_EVENT, handleLockEvent);
+    };
+  }, []);
   const availableYearsKey = years
     .map((entry) => (typeof entry === "number" ? entry : entry.year))
     .join(",");
@@ -164,6 +193,7 @@ export function AppShell({
               email={user.email}
               name={user.name}
               image={user.image}
+              appLockEnabled={appLockConfig.enabled}
               active={view === "settings"}
               onSettingsSelect={onSettingsSelect}
             />
@@ -184,6 +214,11 @@ export function AppShell({
       }
     >
       {children}
+      <AppLockGuard
+        enabled={appLockConfig.enabled}
+        timeoutMinutes={appLockConfig.timeoutMinutes}
+        onConfigSync={handleAppLockConfigSync}
+      />
       <CommandShortcutsDialog
         context={shortcutContext}
         suppressed={assistant?.open ?? false}

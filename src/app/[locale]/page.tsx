@@ -1,5 +1,5 @@
-import { auth } from "@/auth";
 import { PublicHero } from "@/components/landing/public-hero";
+import { getSessionAuthState } from "@/lib/server/session";
 import { getAppRedirectPath } from "@/lib/server/year-data";
 import { redirect } from "@/i18n/routing";
 
@@ -16,11 +16,14 @@ export default async function Home({
     ? accountDeleted.includes("1")
     : accountDeleted === "1";
   const authErrorDetected = Array.isArray(authError) ? authError.includes("1") : authError === "1";
-  const session = await auth();
+  const { user, locked } = await getSessionAuthState();
   const currentYear = new Date().getFullYear();
 
-  if (session?.user?.id) {
-    const path = await getAppRedirectPath(session.user.id, currentYear);
+  if (user?.id) {
+    if (locked) {
+      redirect({ href: "/lock", locale });
+    }
+    const path = await getAppRedirectPath(user.id, currentYear);
     // path is something like "/2025/4" or "/setup/2025"
     // createNavigation's redirect will prepend the locale
     redirect({ href: path, locale });

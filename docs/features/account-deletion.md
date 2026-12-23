@@ -17,6 +17,6 @@ Account deletion uses a two-step `AlertDialog` flow:
 1. The first step explains the permanent data loss and asks the user to continue.
 2. The second step requires typing the localized confirmation phrase before the destructive action is enabled.
 
-The final delete button sets `isDeleting` before calling the API, disables duplicate submissions, exposes `aria-busy`, and shows localized pending text. On success, the browser navigates to the localized landing page with `accountDeleted=1`. On failure, the dialog remains usable and a localized error is shown in the danger zone.
+The final delete button sets `isDeleting` before calling the API, disables duplicate submissions, exposes `aria-busy`, and shows localized pending text. When Passkey App Lock is enabled on the account, `DELETE /api/user/settings` also enforces recent WebAuthn step-up verification (within 5 minutes) via `requireStepUp()`, and the UI automatically prompts for the passkey before completing deletion. On success, the browser navigates to the localized landing page with `accountDeleted=1`. On failure, the dialog remains usable and a localized error is shown in the danger zone.
 
-Related rows (years, months, entries, tags, MCP tokens, OAuth codes and connected-app grants, AI usage, Telegram links, link tokens and conversations) are removed by `ON DELETE CASCADE` foreign keys on `users.id`.
+Related rows (years, months, entries, tags, MCP tokens, OAuth codes and connected-app grants, AI usage, Telegram links, link tokens and conversations, passkeys and WebAuthn challenges) are removed by `ON DELETE CASCADE` foreign keys on `users.id`.

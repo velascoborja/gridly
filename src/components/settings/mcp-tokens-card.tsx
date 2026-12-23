@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { MCP_TOKEN_NAME_MAX_LENGTH, type McpTokenScope } from "@/lib/mcp-tokens";
+import { PasskeyClientError, fetchWithStepUp } from "@/lib/client/passkey-client";
 import { OAuthGrantsSection } from "./oauth-grants-section";
 
 interface McpToken {
@@ -63,6 +64,7 @@ function CopyButton({ value, label, copiedLabel, onError }: {
 
 export function McpTokensCard() {
   const t = useTranslations("Settings.mcp");
+  const tSecurity = useTranslations("Settings.security");
   const locale = useLocale();
   const origin = useSyncExternalStore(subscribeToOrigin, () => window.location.origin, () => "");
   const endpoint = `${origin}${MCP_ENDPOINT_PATH}`;
@@ -110,7 +112,7 @@ export function McpTokensCard() {
     setError("");
     setIsCreating(true);
     try {
-      const response = await fetch("/api/user/mcp-tokens", {
+      const response = await fetchWithStepUp("/api/user/mcp-tokens", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: trimmed, scope: allowWrites ? "write" : "read" }),
@@ -127,8 +129,12 @@ export function McpTokensCard() {
       setName("");
       setAllowWrites(false);
     } catch (createError) {
-      console.error("Failed to create MCP token:", createError);
-      setError(t("createError"));
+      if (createError instanceof PasskeyClientError && createError.code === "cancelled") {
+        setError(tSecurity("cancelled"));
+      } else {
+        console.error("Failed to create MCP token:", createError);
+        setError(t("createError"));
+      }
     } finally {
       setIsCreating(false);
     }

@@ -1,11 +1,14 @@
 import createMiddleware from "next-intl/middleware";
-import type { NextRequest } from "next/server";
+import { NextRequest } from "next/server";
 import { routing } from "./i18n/routing";
 
 const intlMiddleware = createMiddleware(routing);
 
 export default function proxy(request: NextRequest) {
-  return intlMiddleware(request);
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-gridly-pathname", `${request.nextUrl.pathname}${request.nextUrl.search}`);
+  const enrichedRequest = new NextRequest(request, { headers: requestHeaders });
+  return intlMiddleware(enrichedRequest);
 }
 
 export const config = {

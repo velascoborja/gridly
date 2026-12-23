@@ -1,4 +1,4 @@
-import { pgTable, serial, integer, numeric, text, timestamp, unique, primaryKey, boolean, jsonb, bigint } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, numeric, text, timestamp, unique, primaryKey, boolean, jsonb, bigint, index } from "drizzle-orm/pg-core";
 
 export const users = pgTable("users", {
   id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
@@ -7,6 +7,8 @@ export const users = pgTable("users", {
   emailVerified: timestamp("email_verified", { mode: "date" }),
   image: text("image"),
   language: text("language").default("es"),
+  appLockEnabled: boolean("app_lock_enabled").notNull().default(false),
+  appLockTimeoutMinutes: integer("app_lock_timeout_minutes").notNull().default(15),
 });
 
 export const accounts = pgTable(
@@ -37,6 +39,10 @@ export const sessions = pgTable("sessions", {
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
   expires: timestamp("expires", { mode: "date" }).notNull(),
+  createdAt: timestamp("created_at", { mode: "date" }).notNull().defaultNow(),
+  lastActivityAt: timestamp("last_activity_at", { mode: "date" }).notNull().defaultNow(),
+  lockedAt: timestamp("locked_at", { mode: "date" }),
+  stepUpVerifiedAt: timestamp("step_up_verified_at", { mode: "date" }),
 });
 
 export const verificationTokens = pgTable(
@@ -320,3 +326,41 @@ export const telegramPendingActions = pgTable("telegram_pending_actions", {
   expiresAt: timestamp("expires_at").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+// Registered WebAuthn passkeys for account-level App Lock and step-up verification.
+// See docs/features/passkey-app-lock.md.
+export const userPasskeys = pgTable(
+  "user_passkeys",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    credentialId: text("credential_id").notNull().unique(),
+    publicKey: text("public_key").notNull(),
+    counter: bigint("counter", { mode: "number" }).notNull().default(0),
+    deviceType: text("device_type").notNull(),
+    backedUp: boolean("backed_up").notNull().default(false),
+    transports: text("transports"),
+    name: text("name").notNull(),
+    createdAt: timestamp("created_at", { mode: "date" }).notNull().defaultNow(),
+    lastUsedAt: timestamp("last_used_at", { mode: "date" }),
+  },
+  (t) => [index("user_passkeys_user_id_idx").on(t.userId)]
+);
+
+// Short-lived, single-use WebAuthn challenges consumed atomically on verification.
+export const webauthnChallenges = pgTable(
+  "webauthn_challenges",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    purpose: text("purpose").notNull(), // "register" | "unlock" | "step_up"
+    challenge: text("challenge").notNull(),
+    expiresAt: timestamp("expires_at", { mode: "date" }).notNull(),
+    createdAt: timestamp("created_at", { mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [index("webauthn_challenges_user_id_idx").on(t.userId)]
+);

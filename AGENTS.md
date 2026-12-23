@@ -71,6 +71,7 @@ Personal finance tracker for income, expenses, savings, and balances across mont
 - [Data Export](docs/features/data-export.md): Excel workbook generation.
 - [Account Deletion](docs/features/account-deletion.md): guarded deletion of a user and their data.
 - [Application Security](docs/features/application-security.md): at-rest encryption of auth data, security headers.
+- [Passkey App Lock](docs/features/passkey-app-lock.md): optional WebAuthn session lock, inactivity timeout, and step-up verification for critical actions.
 - [Internationalization](docs/features/internationalization.md): next-intl setup and routing.
 - [Public Routing & SEO](docs/features/public-routing-seo.md): localized 404s, robots, sitemap.
 - [App Icons & Metadata](docs/features/app-icons.md): favicon, manifest, iOS icons.

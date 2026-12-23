@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionUser } from "@/lib/server/session";
+import { getSessionUser, requireStepUp } from "@/lib/server/session";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -26,13 +26,13 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE() {
-  const user = await getSessionUser();
-  if (!user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const stepUp = await requireStepUp();
+  if (!stepUp.ok) {
+    return stepUp.response;
   }
 
   try {
-    await db.delete(users).where(eq(users.id, user.id));
+    await db.delete(users).where(eq(users.id, stepUp.user.id));
 
     return NextResponse.json({ success: true });
   } catch (error) {

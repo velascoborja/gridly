@@ -1,5 +1,5 @@
 import { buildTelegramDeepLink } from "@/lib/telegram";
-import { getSessionUser } from "@/lib/server/session";
+import { getSessionUser, requireStepUp } from "@/lib/server/session";
 import { getTelegramBotUsername, isTelegramEnabled } from "@/lib/server/telegram/config";
 import {
   createTelegramLinkToken,
@@ -48,8 +48,9 @@ export async function GET() {
 }
 
 export async function POST() {
-  const user = await getSessionUser();
-  if (!user?.id) return unauthorized();
+  const stepUp = await requireStepUp();
+  if (!stepUp.ok) return stepUp.response;
+  const user = stepUp.user;
 
   if (!isTelegramEnabled()) {
     return Response.json({ error: "Telegram unavailable" }, { status: 503, headers: NO_STORE });

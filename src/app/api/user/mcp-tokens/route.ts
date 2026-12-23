@@ -1,4 +1,4 @@
-import { getSessionUser } from "@/lib/server/session";
+import { getSessionUser, requireStepUp } from "@/lib/server/session";
 import { createMcpTokenForUser, listMcpTokensForUser } from "@/lib/server/mcp-tokens";
 import { normalizeMcpTokenName, parseMcpTokenScope } from "@/lib/mcp-tokens";
 
@@ -14,10 +14,11 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const user = await getSessionUser();
-  if (!user?.id) {
-    return Response.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE });
+  const stepUp = await requireStepUp();
+  if (!stepUp.ok) {
+    return stepUp.response;
   }
+  const user = stepUp.user;
 
   const body = await request.json().catch(() => null);
   const name = normalizeMcpTokenName(body?.name);

@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PasskeyClientError, fetchWithStepUp } from "@/lib/client/passkey-client";
 import { cn } from "@/lib/utils";
 
 interface TelegramStatus {
@@ -27,6 +28,7 @@ interface TelegramStatus {
 /** Links the user's Telegram account to the assistant bot. Hidden when the bot isn't configured. */
 export function TelegramCard() {
   const t = useTranslations("Settings.telegram");
+  const tSecurity = useTranslations("Settings.security");
   const locale = useLocale();
   const [status, setStatus] = useState<TelegramStatus | null>(null);
   // The deep link from the last Connect click, until it is used or expires.
@@ -78,15 +80,19 @@ export function TelegramCard() {
     setError("");
     setIsConnecting(true);
     try {
-      const response = await fetch("/api/user/telegram", { method: "POST" });
+      const response = await fetchWithStepUp("/api/user/telegram", { method: "POST" });
       if (!response.ok) throw new Error(`Failed to create Telegram link: ${response.status}`);
       const { url, expiresAt } = (await response.json()) as { url: string; expiresAt: string };
       setPending({ url, expiresAt: new Date(expiresAt).getTime() });
       // Browsers may block this after the await; the "Open Telegram" link stays as a fallback.
       window.open(url, "_blank", "noopener");
     } catch (connectError) {
-      console.error("Failed to connect Telegram:", connectError);
-      setError(t("error"));
+      if (connectError instanceof PasskeyClientError && connectError.code === "cancelled") {
+        setError(tSecurity("cancelled"));
+      } else {
+        console.error("Failed to connect Telegram:", connectError);
+        setError(t("error"));
+      }
     } finally {
       setIsConnecting(false);
     }

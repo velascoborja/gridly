@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { LegalShell } from "@/components/legal/legal-shell";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { OAuthConsentForm } from "@/components/oauth/oauth-consent-form";
 import { describeRedirectTarget, parseAuthorizationRequest } from "@/lib/oauth";
-import { getSessionUser } from "@/lib/server/session";
+import { buildLockRedirectUrl, getSessionAuthState } from "@/lib/server/session";
 import { getOAuthClient } from "@/lib/server/oauth/store";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -45,8 +46,12 @@ export default async function OAuthConsentPage({
     );
   }
 
-  const user = await getSessionUser();
+  const { user, locked } = await getSessionAuthState();
   const queryString = query.toString();
+
+  if (user?.id && locked) {
+    redirect(await buildLockRedirectUrl(`/${locale}/oauth/consent?${queryString}`));
+  }
 
   if (!user?.id) {
     return (

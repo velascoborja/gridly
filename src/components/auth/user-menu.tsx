@@ -2,12 +2,13 @@
 
 import { signOut } from "@/lib/server/actions/auth";
 import { Button } from "@/components/ui/button";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/routing";
-import { LogOut, Settings } from "lucide-react";
-import { useTransition } from "react";
+import { Lock, LogOut, Settings } from "lucide-react";
+import { useState, useTransition } from "react";
 import { cn } from "@/lib/utils";
 import Image from "next/image";
+import { lockAppAndRedirect } from "@/lib/client/passkey-client";
 import {
   clearExpectedEntriesStorage,
   getUserExpectedEntriesNamespace,
@@ -28,14 +29,33 @@ interface Props {
   email?: string | null;
   name?: string | null;
   image?: string | null;
+  appLockEnabled?: boolean;
   active?: boolean;
   variant?: "header" | "footer";
   onSettingsSelect?: () => void;
 }
 
-export function UserMenu({ userId, email, name, image, active, variant = "header", onSettingsSelect }: Props) {
+export function UserMenu({
+  userId,
+  email,
+  name,
+  image,
+  appLockEnabled = false,
+  active,
+  variant = "header",
+  onSettingsSelect,
+}: Props) {
   const t = useTranslations("Common");
+  const tLock = useTranslations("AppLock");
+  const locale = useLocale();
   const [pending, startTransition] = useTransition();
+  const [locking, setLocking] = useState(false);
+
+  const handleLockNow = () => {
+    if (locking || pending) return;
+    setLocking(true);
+    void lockAppAndRedirect(locale);
+  };
 
   const handleLogout = () => {
     startTransition(async () => {
@@ -89,6 +109,19 @@ export function UserMenu({ userId, email, name, image, active, variant = "header
           <Settings className="size-4.5" />
           {t("settings")}
         </Link>
+
+        {appLockEnabled ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full gap-2"
+            onClick={handleLockNow}
+            disabled={locking || pending}
+          >
+            <Lock className="size-4" aria-hidden="true" />
+            {tLock("lockNowButton")}
+          </Button>
+        ) : null}
         
         <Dialog>
           <DialogTrigger render={
@@ -135,6 +168,21 @@ export function UserMenu({ userId, email, name, image, active, variant = "header
           />
         </div>
       )}
+      {appLockEnabled ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="icon-sm"
+          onClick={handleLockNow}
+          disabled={locking || pending}
+          className="size-9 rounded-full border-border/70 bg-background/85 text-muted-foreground hover:bg-muted hover:text-foreground"
+          aria-label={tLock("lockNowButton")}
+          title={tLock("lockNowButton")}
+        >
+          <Lock className="size-4" aria-hidden="true" />
+        </Button>
+      ) : null}
+
       <Link
         href="/settings"
         onClick={handleSettingsNavigate}

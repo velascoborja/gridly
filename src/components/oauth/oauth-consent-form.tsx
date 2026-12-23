@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { answerOAuthConsent } from "@/lib/server/actions/oauth-consent";
+import { PasskeyClientError, verifyPasskey } from "@/lib/client/passkey-client";
 
 interface OAuthConsentFormProps {
   query: string;
@@ -17,21 +18,30 @@ interface OAuthConsentFormProps {
 
 export function OAuthConsentForm({ query, clientName, redirectTarget, userEmail, requestedWrite }: OAuthConsentFormProps) {
   const t = useTranslations("OAuth.consent");
+  const tSecurity = useTranslations("Settings.security");
   const [allowWrites, setAllowWrites] = useState(requestedWrite);
   const [pending, setPending] = useState<"approve" | "deny" | null>(null);
-  const [error, setError] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   async function answer(approve: boolean) {
-    setError(false);
+    setErrorMessage(null);
     setPending(approve ? "approve" : "deny");
     try {
-      const result = await answerOAuthConsent(query, { approve, allowWrites });
+      let result = await answerOAuthConsent(query, { approve, allowWrites });
+      if (!result.ok && result.error === "stepUpRequired") {
+        await verifyPasskey("step_up");
+        result = await answerOAuthConsent(query, { approve, allowWrites });
+      }
       if (!result.ok) throw new Error("Consent was rejected");
       // Navigate instead of posting a form: the CSP only allows form targets on this origin.
       window.location.assign(result.redirectTo);
     } catch (answerError) {
-      console.error("Failed to answer OAuth consent:", answerError);
-      setError(true);
+      if (answerError instanceof PasskeyClientError && answerError.code === "cancelled") {
+        setErrorMessage(tSecurity("cancelled"));
+      } else {
+        console.error("Failed to answer OAuth consent:", answerError);
+        setErrorMessage(t("error"));
+      }
       setPending(null);
     }
   }
@@ -65,13 +75,13 @@ export function OAuthConsentForm({ query, clientName, redirectTarget, userEmail,
 
         <p className="text-xs text-muted-foreground">{t("redirectNotice", { target: redirectTarget })}</p>
 
-        {error ? (
+        {errorMessage ? (
           <div
             className="flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/[0.04] p-3 text-sm text-destructive"
             role="alert"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
-            <span>{t("error")}</span>
+            <span>{errorMessage}</span>
           </div>
         ) : null}
       </CardContent>
