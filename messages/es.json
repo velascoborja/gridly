@@ -532,52 +532,218 @@
     }
   },
   "Landing": {
-    "heroTitle": "Planifica tu año financiero mes a mes.",
-    "heroDescription": "Gridly une ingresos, gastos, ahorro y saldo inicial en una cadena anual clara, con pagas extra, resumen del ejercicio y exportación a Excel.",
+    "heroTitle": "Tus finanzas mes a mes, en la web o hablando con tus números.",
+    "heroDescription": "Controla nóminas, pagas extra, gastos fijos, cuadre bancario y evolución multi-año desde una interfaz clara. Consulta tus cifras o registra movimientos con el asistente IA, Telegram o conectando Claude y Gemini por MCP.",
     "demoCta": "Ver demo",
+    "heroDemoCta": "Explorar demo",
+    "heroNotes": "Demo interactiva sin registro · Confirmación previa en cada cambio con IA · Sin conectar tu banco",
     "accountDeletedTitle": "Cuenta eliminada",
     "accountDeletedDescription": "Tu cuenta y tus datos se han eliminado correctamente.",
     "authErrorTitle": "Inicio de sesión cancelado",
     "authErrorDescription": "No se ha iniciado sesión. Puedes volver a intentarlo cuando quieras.",
-    "primaryProof": {
-      "monthly": "12 meses conectados",
-      "extraPays": "Pagas extra en junio y diciembre",
-      "export": "Resumen y Excel"
+    "nav": {
+      "ariaLabel": "Secciones de la página",
+      "ai": "IA y canales",
+      "monthly": "Mes y cuadre",
+      "evolution": "Año y evolución",
+      "languageLabel": "Idioma"
     },
-    "proof": {
-      "monthly": {
-        "title": "Mes a mes",
-        "description": "Registra ingresos, gastos fijos y movimientos adicionales con edición rápida."
+    "heroPreview": {
+      "railAria": "Meses de ejemplo",
+      "pastMonth": "Mes pasado",
+      "currentMonth": "Mes actual",
+      "futureMonth": "Previsión",
+      "extraPayTag": "Paga extra",
+      "yearEndInline": "Cierre {year}: {amount}",
+      "netSavings": "Ahorro neto",
+      "endingBalance": "Saldo final",
+      "startingBalance": "Saldo inicial",
+      "totalIncome": "Ingresos",
+      "totalExpenses": "Gastos",
+      "ledgerHeading": "Movimientos destacados",
+      "extraPayRow": "Paga extra",
+      "payslipRow": "Nómina mensual",
+      "fixedPlanRow": "Fijos, casa e inversión",
+      "groupLisbonRow": "Escapada Lisboa · 2 partidas",
+      "groupLisbonTag": "Viajes",
+      "dentistRow": "Revisión dental",
+      "healthTag": "Salud",
+      "indexFundRow": "Aportación fondo indexado",
+      "investmentTag": "Inversión",
+      "taxRefundRow": "Devolución IRPF",
+      "assistantHint": "Añade 84 € de cena de equipo en abril con etiqueta Ocio",
+      "assistantAction": "Ver confirmación"
+    },
+    "ai": {
+      "title": "Gestiona tu dinero también desde el asistente, Telegram o MCP.",
+      "description": "Sin respuestas inventadas ni cambios a ciegas. Cada consulta lee tu cadena real de saldos y cada escritura te muestra el impacto exacto antes de guardar.",
+      "tablistAria": "Canales de acceso con IA",
+      "pillars": {
+        "read": {
+          "title": "Tus números reales",
+          "description": "Lee meses, etiquetas, gastos recurrentes y evolución directamente desde tu cuenta."
+        },
+        "confirm": {
+          "title": "Confirmación antes de guardar",
+          "description": "Cualquier alta, edición o borrado simula cómo queda tu ahorro o saldo y espera tu visto bueno."
+        },
+        "control": {
+          "title": "Permisos a tu medida",
+          "description": "Elige acceso de solo lectura o lectura y escritura por token u OAuth 2.1, con límite mensual de uso."
+        }
       },
-      "chain": {
-        "title": "Saldo conectado",
-        "description": "Cada cierre mensual alimenta automáticamente el saldo inicial del siguiente mes."
+      "tabs": {
+        "web": "Asistente web",
+        "telegram": "Telegram",
+        "mcp": "MCP (Claude y Gemini)"
       },
-      "annual": {
-        "title": "Cierre anual",
-        "description": "Consulta gráficos, pagas extra y exporta el ejercicio completo a Excel."
+      "web": {
+        "windowTitle": "Asistente de Gridly",
+        "userPrompt": "Añade 84 € de cena de equipo en abril con la etiqueta Ocio.",
+        "assistantReply": "He preparado el gasto en abril 2026 con la etiqueta Ocio. Revisa el efecto en tu ahorro mensual antes de confirmarlo.",
+        "actionHeader": "Añadir gasto · Pendiente de confirmación",
+        "entryLabel": "Cena de equipo",
+        "tagLabel": "Ocio",
+        "impactLabel": "Ahorro de abril:",
+        "confirm": "Confirmar",
+        "cancel": "Cancelar",
+        "savedStatus": "Añadir gasto · Cena de equipo",
+        "savedBadge": "Guardado",
+        "cancelledStatus": "Añadir gasto · Cancelado sin cambios",
+        "resetDemo": "Probar otra vez",
+        "updatedSavings": "Ahorro de abril actualizado:"
+      },
+      "telegram": {
+        "botName": "Gridly Bot",
+        "botStatus": "Cuenta vinculada · Historial cifrado",
+        "userMessage": "Apunta 42 € de farmacia en abril",
+        "previewTitle": "Añadir gasto · Abril 2026",
+        "entryLine": "Farmacia",
+        "impactLine": "Ahorro de abril:",
+        "confirm": "Confirmar",
+        "cancel": "Cancelar",
+        "savedNotice": "Guardado en abril 2026. Nuevo ahorro:",
+        "cancelledNotice": "Cancelado. No se ha modificado nada.",
+        "resetDemo": "Restablecer",
+        "commandsLabel": "Comandos rápidos:",
+        "commandsList": "/mes · /resumen · /gastos · /saldo · /evolucion"
+      },
+      "mcp": {
+        "endpointLabel": "Servidor MCP remoto",
+        "oauthTitle": "OAuth 2.1 para Claude y Gemini",
+        "oauthDescription": "Añade la URL en tu cliente, inicia sesión con Google y elige si permites cambios en la pantalla de consentimiento.",
+        "tokensTitle": "Tokens personales con alcance",
+        "tokensDescription": "Almacenados solo como hash SHA-256. Crea tokens de solo lectura o con escritura y revócalos en un clic.",
+        "scopeRead": "Solo lectura",
+        "scopeWrite": "Lectura y escritura",
+        "toolsHeading": "Herramientas sobre tu cuenta",
+        "readToolsLabel": "Lectura",
+        "writeToolsLabel": "Escritura atómica",
+        "readTools": "list_years, get_year_summary, get_month, list_entries, list_tags, get_evolution",
+        "writeTools": "add_entry, update_entry, delete_entry, update_month, update_year_config, create_tag"
       }
     },
-    "annualStory": {
-      "title": "Cada mes empuja el cierre del año.",
-      "description": "El saldo inicial, los ingresos, los gastos y el ahorro mensual se encadenan para mostrar cómo evoluciona el ejercicio completo.",
-      "extraPayMarker": "Pagas extra",
-      "projectedClose": "Cierre previsto"
+    "monthly": {
+      "title": "Una hoja mensual pensada para abrir cada semana.",
+      "description": "La interfaz web sigue siendo el centro de todo: nómina, pagas extra de junio y diciembre, gastos recurrentes, grupos etiquetados y cuadre real con tus cuentas.",
+      "sheetTitle": "Abril 2026 · Plan fijo y variables",
+      "sheetSubtitle": "Edición rápida en línea, expresiones aritméticas y arrastre entre meses.",
+      "fixedHeading": "Plan fijo y recurrentes",
+      "payslip": "Nómina mensual",
+      "home": "Gastos del hogar",
+      "personal": "Presupuesto personal (60 € sobrante)",
+      "investment": "Inversión mensual",
+      "recurring": "Recurrentes (Gimnasio, Fibra, Suscripciones)",
+      "interests": "Intereses automáticos (1,8 %)",
+      "variableHeading": "Entradas variables, grupos y etiquetas",
+      "groupName": "Escapada Lisboa",
+      "groupMeta": "Grupo · 2 partidas",
+      "groupTag": "Viajes",
+      "expressionLabel": "Mantenimiento coche",
+      "expressionHint": "Expresión 85+40",
+      "expressionTag": "Coche",
+      "completedBadge": "Completado",
+      "incomeLabel": "Devolución IRPF",
+      "sheetFooter": "Arrastra partidas o grupos a otro mes, bloquea los ya cerrados y revisa estadísticas mensuales.",
+      "reconcileTitle": "Cuadre del mes",
+      "reconcileSubtitle": "Comprueba al cerrar el mes si lo que tienes en el banco coincide al céntimo con Gridly.",
+      "accountsLabel": "Saldo en cuentas (2 cuentas)",
+      "cardsLabel": "Tarjetas de crédito pendientes",
+      "pendingHomeLabel": "Casa (mes siguiente)",
+      "pendingInterestLabel": "Intereses del mes",
+      "statusPending": "Pendiente",
+      "realBalance": "Saldo real",
+      "gridlyBalance": "Saldo final en Gridly",
+      "differenceLabel": "Diferencia",
+      "balancedBadge": "Cuadrado",
+      "reconcileFooter": "Confirma intereses o nómina real y aplica cualquier ajuste restante al mes en un paso."
     },
-    "preview": {
-      "title": "Vista previa",
-      "yearLabel": "Ejercicio 2026",
-      "privateAccount": "Cuenta privada",
-      "annualBalance": "Saldo anual",
-      "avgSavings": "Ahorro medio",
-      "extraPays": "Pagas extra",
-      "currentMonth": "Mes actual",
-      "connectedBalance": "Balance conectado con el cierre anterior",
-      "monthName": "Abril",
-      "totalIncome": "Ingresos totales",
-      "totalExpenses": "Gastos totales",
-      "monthlySavings": "Ahorro del mes",
-      "endingBalance": "Saldo final"
+    "annualEvolution": {
+      "title": "Del cierre de este año a tu patrimonio a lo largo del tiempo.",
+      "description": "Cada mes recalcula tu saldo de diciembre, tus tasas de ahorro e inversión y tu trayectoria multi-año sin mantener hojas de cálculo.",
+      "tablistAria": "Vistas de resumen anual y evolución",
+      "tabAnnual": "Resumen anual 2026",
+      "tabEvolution": "Evolución 2023–2026",
+      "annual": {
+        "finalBalance": "Saldo final previsto",
+        "startingNote": "Arranque {amount}",
+        "totalSavings": "Ahorro del ejercicio",
+        "savingsRate": "Tasa de ahorro",
+        "investmentRate": "Tasa de inversión",
+        "totalInvestment": "Inversión acumulada",
+        "totalInterests": "Intereses generados",
+        "interestRateNote": "1,8 % TAE",
+        "chartTitle": "Ahorro mensual durante el ejercicio",
+        "extraPayMarker": "Pagas extra en junio y diciembre",
+        "capabilities": {
+          "expected": "Entradas previstas para simular el cierre sin alterar tus datos reales.",
+          "movements": "Vista de movimientos del año y desglose por etiquetas o fijos.",
+          "excel": "Exportación completa del ejercicio a Excel (.xlsx)."
+        }
+      },
+      "evolution": {
+        "totalWealth": "Patrimonio total estimado",
+        "totalWealthBase": "Patrimonio total (saldo + invertido)",
+        "liquidBalance": "Saldo líquido",
+        "portfolioLabel": "Cartera estimada ({rate} % anual)",
+        "investedLabel": "Inversión acumulada",
+        "returnToggleLabel": "Rentabilidad estimada",
+        "returnOff": "Sin estimar (0 %)",
+        "returnOn": "{rate} % anual compuesto",
+        "colYear": "Año",
+        "colBalance": "Saldo final",
+        "colSavings": "Ahorro",
+        "colPortfolio": "Inversión / Cartera",
+        "colRate": "Tasa",
+        "historicalBadge": "Histórico",
+        "capabilities": {
+          "historical": "Importaciones históricas para incorporar años anteriores a Gridly.",
+          "carryover": "Arrastre automático del saldo de diciembre al enero siguiente.",
+          "categories": "Análisis de gasto por categorías en un año o entre todos."
+        }
+      }
+    },
+    "trust": {
+      "noBank": {
+        "title": "Sin conectar tu banco",
+        "description": "No pide credenciales bancarias ni depende de agregadores externos."
+      },
+      "security": {
+        "title": "Seguridad en reposo",
+        "description": "Acceso con Google, datos de sesión cifrados con AES-256-GCM y tokens MCP por hash SHA-256."
+      },
+      "speed": {
+        "title": "Atajos para ir rápido",
+        "description": "Busca movimientos con ⌘K, salta de mes con ⌘⇧K y abre el asistente con ⌘J."
+      },
+      "ownership": {
+        "title": "Tus datos son tuyos",
+        "description": "Exporta tus años a Excel cuando quieras o elimina tu cuenta por completo en un paso."
+      }
+    },
+    "closing": {
+      "title": "Empieza tu ejercicio en dos minutos o explora la demo completa.",
+      "description": "Todos los meses conectados desde el primer día, con asistente IA, Telegram, MCP y exportación a Excel."
     },
     "footer": {
       "copyright": "© {year} Gridly",

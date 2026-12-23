@@ -58,8 +58,8 @@ export const metadata: Metadata = {
     default: "Gridly",
     template: "%s · Gridly",
   },
-  description: "Controla ingresos, gastos y ahorro con balances mensuales claros.",
-  keywords: ["finanzas personales", "ahorro", "gastos", "ingresos", "nóminas"],
+  description: "Finanzas personales mes a mes y evolución multi-año desde la web, el asistente IA, Telegram o MCP.",
+  keywords: ["finanzas personales", "ahorro", "gastos", "ingresos", "nóminas", "asistente IA", "MCP", "Telegram"],
   referrer: "origin-when-cross-origin",
   creator: "Gridly",
   publisher: "Gridly",
@@ -74,7 +74,7 @@ export const metadata: Metadata = {
     url: "/",
     siteName: "Gridly",
     title: "Gridly",
-    description: "Controla ingresos, gastos y ahorro con balances mensuales claros.",
+    description: "Finanzas personales mes a mes y evolución multi-año desde la web, el asistente IA, Telegram o MCP.",
     locale: "es_ES",
     images: [
       {
@@ -90,7 +90,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Gridly",
-    description: "Controla ingresos, gastos y ahorro con balances mensuales claros.",
+    description: "Finanzas personales mes a mes y evolución multi-año desde la web, el asistente IA, Telegram o MCP.",
     images: [openGraphImageUrl],
   },
 };

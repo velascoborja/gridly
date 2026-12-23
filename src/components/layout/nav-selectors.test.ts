@@ -24,23 +24,23 @@ test("year selector marks the real current year when multiple years are availabl
   assert.equal(english.Nav.currentYear, "Current");
 });
 
-test("public hero exposes the A+B hybrid landing structure", () => {
+test("public hero composes the full product landing structure", () => {
   const source = readFileSync(new URL("../landing/public-hero.tsx", import.meta.url), "utf8");
 
-  assert.match(source, /ANNUAL_BARS/);
-  assert.match(source, /t\("annualStory\.title"\)/);
-  assert.match(source, /t\("proof\.monthly\.title"\)/);
-  assert.match(source, /t\("preview\.endingBalance"\)/);
+  assert.match(source, /LandingHeroPreview/);
+  assert.match(source, /LandingAiChannels/);
+  assert.match(source, /LandingMonthlySection/);
+  assert.match(source, /LandingAnnualEvolution/);
 });
 
-test("landing messages include refined public copy", () => {
+test("landing messages include localized public copy for web, AI, Telegram and MCP", () => {
   const spanish = JSON.parse(readFileSync(new URL("../../../messages/es.json", import.meta.url), "utf8"));
   const english = JSON.parse(readFileSync(new URL("../../../messages/en.json", import.meta.url), "utf8"));
 
-  assert.equal(spanish.Landing.heroTitle, "Planifica tu año financiero mes a mes.");
-  assert.equal(english.Landing.heroTitle, "Plan your financial year month by month.");
-  assert.equal(spanish.Landing.annualStory.extraPayMarker, "Pagas extra");
-  assert.equal(english.Landing.annualStory.extraPayMarker, "Extra pay");
+  assert.equal(spanish.Landing.heroTitle, "Tus finanzas mes a mes, en la web o hablando con tus números.");
+  assert.equal(english.Landing.heroTitle, "Your finances month by month, on the web or talking to your numbers.");
+  assert.equal(spanish.Landing.annualEvolution.annual.extraPayMarker, "Pagas extra en junio y diciembre");
+  assert.equal(english.Landing.annualEvolution.annual.extraPayMarker, "Extra pay in June and December");
 });
 
 test("navigation keeps evolution tab enabled for single-year users", () => {

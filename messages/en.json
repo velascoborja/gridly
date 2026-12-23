@@ -532,52 +532,218 @@
     }
   },
   "Landing": {
-    "heroTitle": "Plan your financial year month by month.",
-    "heroDescription": "Gridly connects income, expenses, savings, and starting balance into a clear annual chain, with extra pay periods, year summary, and Excel export.",
+    "heroTitle": "Your finances month by month, on the web or talking to your numbers.",
+    "heroDescription": "Track payslips, extra pay, fixed expenses, bank reconciliation, and multi-year evolution in a clear interface. Ask questions or log entries with the built-in AI assistant, Telegram, or Claude and Gemini via MCP.",
     "demoCta": "View demo",
+    "heroDemoCta": "Explore demo",
+    "heroNotes": "Interactive demo, no sign-up · Confirmation before every AI write · No bank login required",
     "accountDeletedTitle": "Account deleted",
     "accountDeletedDescription": "Your account and data have been deleted successfully.",
     "authErrorTitle": "Sign-in cancelled",
     "authErrorDescription": "You are not signed in. You can try again whenever you want.",
-    "primaryProof": {
-      "monthly": "12 connected months",
-      "extraPays": "Extra pay in June and December",
-      "export": "Summary and Excel"
+    "nav": {
+      "ariaLabel": "Page sections",
+      "ai": "AI & channels",
+      "monthly": "Monthly & balance check",
+      "evolution": "Year & evolution",
+      "languageLabel": "Language"
     },
-    "proof": {
-      "monthly": {
-        "title": "Month by month",
-        "description": "Track income, fixed expenses, and additional entries with quick editing."
+    "heroPreview": {
+      "railAria": "Sample months",
+      "pastMonth": "Past month",
+      "currentMonth": "Current month",
+      "futureMonth": "Forecast",
+      "extraPayTag": "Extra pay",
+      "yearEndInline": "{year} close: {amount}",
+      "netSavings": "Net savings",
+      "endingBalance": "Ending balance",
+      "startingBalance": "Starting balance",
+      "totalIncome": "Income",
+      "totalExpenses": "Expenses",
+      "ledgerHeading": "Highlighted entries",
+      "extraPayRow": "Extra pay",
+      "payslipRow": "Monthly payslip",
+      "fixedPlanRow": "Fixed, home & investment",
+      "groupLisbonRow": "Lisbon getaway · 2 entries",
+      "groupLisbonTag": "Travel",
+      "dentistRow": "Dental checkup",
+      "healthTag": "Health",
+      "indexFundRow": "Index fund contribution",
+      "investmentTag": "Investment",
+      "taxRefundRow": "Tax refund",
+      "assistantHint": "Add €84 for team dinner in April tagged Leisure",
+      "assistantAction": "See confirmation"
+    },
+    "ai": {
+      "title": "Manage your money from the built-in assistant, Telegram, or MCP.",
+      "description": "No guesswork and no blind edits. Every query reads your real balance chain, and every write shows its exact impact before saving.",
+      "tablistAria": "AI access channels",
+      "pillars": {
+        "read": {
+          "title": "Your real numbers",
+          "description": "Reads months, tags, recurring expenses, and multi-year evolution directly from your account."
+        },
+        "confirm": {
+          "title": "Confirm before saving",
+          "description": "Every addition, edit, or deletion previews the effect on your savings or balance and waits for approval."
+        },
+        "control": {
+          "title": "Scoped permissions",
+          "description": "Choose read-only or read-and-write access per token or OAuth 2.1 grant, with a monthly spend cap."
+        }
       },
-      "chain": {
-        "title": "Connected balance",
-        "description": "Each monthly close automatically feeds the next month starting balance."
+      "tabs": {
+        "web": "Web assistant",
+        "telegram": "Telegram",
+        "mcp": "MCP (Claude & Gemini)"
       },
-      "annual": {
-        "title": "Annual close",
-        "description": "Review charts, extra pay periods, and export the full year to Excel."
+      "web": {
+        "windowTitle": "Gridly Assistant",
+        "userPrompt": "Add €84 for team dinner in April tagged Leisure.",
+        "assistantReply": "I’ve prepared the expense for April 2026 under the Leisure tag. Review the impact on your monthly savings before confirming.",
+        "actionHeader": "Add expense · Needs confirmation",
+        "entryLabel": "Team dinner",
+        "tagLabel": "Leisure",
+        "impactLabel": "April savings:",
+        "confirm": "Confirm",
+        "cancel": "Cancel",
+        "savedStatus": "Add expense · Team dinner",
+        "savedBadge": "Saved",
+        "cancelledStatus": "Add expense · Cancelled with no changes",
+        "resetDemo": "Try again",
+        "updatedSavings": "Updated April savings:"
+      },
+      "telegram": {
+        "botName": "Gridly Bot",
+        "botStatus": "Linked account · Encrypted history",
+        "userMessage": "Log €42 for pharmacy in April",
+        "previewTitle": "Add expense · April 2026",
+        "entryLine": "Pharmacy",
+        "impactLine": "April savings:",
+        "confirm": "Confirm",
+        "cancel": "Cancel",
+        "savedNotice": "Saved to April 2026. New savings:",
+        "cancelledNotice": "Cancelled. Nothing was changed.",
+        "resetDemo": "Reset",
+        "commandsLabel": "Quick commands:",
+        "commandsList": "/month · /summary · /expenses · /balance · /evolution"
+      },
+      "mcp": {
+        "endpointLabel": "Remote MCP server",
+        "oauthTitle": "OAuth 2.1 for Claude & Gemini",
+        "oauthDescription": "Add the URL in your client, sign in with Google, and decide whether to allow writes on the consent screen.",
+        "tokensTitle": "Scoped personal tokens",
+        "tokensDescription": "Stored only as SHA-256 hashes. Issue read-only or read-write tokens and revoke them in one click.",
+        "scopeRead": "Read-only",
+        "scopeWrite": "Read and write",
+        "toolsHeading": "Tools on your account",
+        "readToolsLabel": "Read",
+        "writeToolsLabel": "Atomic writes",
+        "readTools": "list_years, get_year_summary, get_month, list_entries, list_tags, get_evolution",
+        "writeTools": "add_entry, update_entry, delete_entry, update_month, update_year_config, create_tag"
       }
     },
-    "annualStory": {
-      "title": "Every month moves the year-end picture.",
-      "description": "Starting balance, income, expenses, and monthly savings are chained together so you can see how the full year evolves.",
-      "extraPayMarker": "Extra pay",
-      "projectedClose": "Projected close"
+    "monthly": {
+      "title": "A monthly workspace built to open every week.",
+      "description": "The web interface stays at the center of everything: payslips, June and December extra pay, recurring expenses, tagged groups, and real account reconciliation.",
+      "sheetTitle": "April 2026 · Fixed plan & variables",
+      "sheetSubtitle": "Fast inline edits, arithmetic expressions, and drag-and-drop across months.",
+      "fixedHeading": "Fixed plan & recurring",
+      "payslip": "Monthly payslip",
+      "home": "Home expenses",
+      "personal": "Personal budget (€60 surplus)",
+      "investment": "Monthly investment",
+      "recurring": "Recurring (Gym, Fiber, Subscriptions)",
+      "interests": "Automatic interest (1.8%)",
+      "variableHeading": "Variable entries, groups & tags",
+      "groupName": "Lisbon getaway",
+      "groupMeta": "Group · 2 entries",
+      "groupTag": "Travel",
+      "expressionLabel": "Car maintenance",
+      "expressionHint": "Expression 85+40",
+      "expressionTag": "Car",
+      "completedBadge": "Completed",
+      "incomeLabel": "Tax refund",
+      "sheetFooter": "Drag entries or groups to another month, lock completed items, and open monthly stats anytime.",
+      "reconcileTitle": "Month reconciliation",
+      "reconcileSubtitle": "Check at month-end whether your bank accounts match Gridly down to the cent.",
+      "accountsLabel": "Account balances (2 accounts)",
+      "cardsLabel": "Pending credit card balance",
+      "pendingHomeLabel": "Home (next month)",
+      "pendingInterestLabel": "Monthly interest",
+      "statusPending": "Pending",
+      "realBalance": "Real balance",
+      "gridlyBalance": "Gridly ending balance",
+      "differenceLabel": "Difference",
+      "balancedBadge": "Balanced",
+      "reconcileFooter": "Confirm actual interest or salary and apply any remaining difference to the month in one step."
     },
-    "preview": {
-      "title": "Preview",
-      "yearLabel": "Exercise 2026",
-      "privateAccount": "Private account",
-      "annualBalance": "Annual balance",
-      "avgSavings": "Average savings",
-      "extraPays": "Extra pays",
-      "currentMonth": "Current month",
-      "connectedBalance": "Balance connected with the previous close",
-      "monthName": "April",
-      "totalIncome": "Total income",
-      "totalExpenses": "Total expenses",
-      "monthlySavings": "Monthly savings",
-      "endingBalance": "Ending balance"
+    "annualEvolution": {
+      "title": "From this year’s close to your wealth across the years.",
+      "description": "Every month recalculates your December balance, savings and investment rates, and multi-year trajectory without maintaining spreadsheets.",
+      "tablistAria": "Annual summary and evolution views",
+      "tabAnnual": "2026 annual summary",
+      "tabEvolution": "2023–2026 evolution",
+      "annual": {
+        "finalBalance": "Projected ending balance",
+        "startingNote": "Starting {amount}",
+        "totalSavings": "Annual savings",
+        "savingsRate": "Savings rate",
+        "investmentRate": "Investment rate",
+        "totalInvestment": "Total invested",
+        "totalInterests": "Interest earned",
+        "interestRateNote": "1.8% APY",
+        "chartTitle": "Monthly savings across the year",
+        "extraPayMarker": "Extra pay in June and December",
+        "capabilities": {
+          "expected": "Expected entries to simulate year-end without changing your recorded months.",
+          "movements": "Year movements view with breakdowns by tag and fixed expense.",
+          "excel": "Full year export to Excel (.xlsx)."
+        }
+      },
+      "evolution": {
+        "totalWealth": "Estimated total wealth",
+        "totalWealthBase": "Total wealth (cash + invested)",
+        "liquidBalance": "Cash balance",
+        "portfolioLabel": "Estimated portfolio ({rate}% annual)",
+        "investedLabel": "Accumulated investment",
+        "returnToggleLabel": "Estimated return",
+        "returnOff": "Unestimated (0%)",
+        "returnOn": "{rate}% annual compounded",
+        "colYear": "Year",
+        "colBalance": "Final balance",
+        "colSavings": "Saved",
+        "colPortfolio": "Invested / Portfolio",
+        "colRate": "Rate",
+        "historicalBadge": "Historical",
+        "capabilities": {
+          "historical": "Historical imports to include pre-Gridly years in your trajectory.",
+          "carryover": "Automatic carry-over from December into next January.",
+          "categories": "Category spending analysis for a single year or across all years."
+        }
+      }
+    },
+    "trust": {
+      "noBank": {
+        "title": "No bank login required",
+        "description": "Never asks for banking credentials or depends on third-party aggregators."
+      },
+      "security": {
+        "title": "Encrypted at rest",
+        "description": "Google sign-in, AES-256-GCM encrypted session records, and SHA-256 hashed MCP tokens."
+      },
+      "speed": {
+        "title": "Built for weekly speed",
+        "description": "Search entries with ⌘K, jump to any month with ⌘⇧K, and open the assistant with ⌘J."
+      },
+      "ownership": {
+        "title": "Your data stays yours",
+        "description": "Export full years to Excel anytime or permanently delete your account in one step."
+      }
+    },
+    "closing": {
+      "title": "Start your current year in two minutes, or explore the full demo.",
+      "description": "Every month connected from day one, with the AI assistant, Telegram, MCP, and Excel export."
     },
     "footer": {
       "copyright": "© {year} Gridly",
