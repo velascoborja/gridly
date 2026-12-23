@@ -154,7 +154,10 @@ function SummaryViewSkeleton() {
         <ContentCard rows={3} />
       </section>
 
-      <ChartSkeleton />
+      <section className="grid gap-4 xl:grid-cols-[minmax(0,1.8fr)_minmax(18rem,0.85fr)]">
+        <ContentCard rows={2} className="xl:order-2" />
+        <ChartSkeleton className="xl:order-1" />
+      </section>
 
       <div className="grid gap-6 md:grid-cols-2">
         <ChartSkeleton />
@@ -188,9 +191,9 @@ function SettingsViewSkeleton() {
   );
 }
 
-function ContentCard({ rows }: { rows: number }) {
+function ContentCard({ rows, className }: { rows: number; className?: string }) {
   return (
-    <section className="rounded-md border border-border/70 bg-background/85 p-6 shadow-sm">
+    <section className={`rounded-md border border-border/70 bg-background/85 p-6 shadow-sm ${className ?? ""}`}>
       <Skeleton className="h-6 w-40 bg-muted/65" />
       <div className="mt-5 space-y-4">
         {Array.from({ length: rows }, (_, index) => (
@@ -214,9 +217,9 @@ function MetricSkeleton() {
   );
 }
 
-function ChartSkeleton() {
+function ChartSkeleton({ className }: { className?: string }) {
   return (
-    <section className="rounded-lg border border-border/70 bg-card/90 p-6 shadow-sm">
+    <section className={`rounded-lg border border-border/70 bg-card/90 p-6 shadow-sm ${className ?? ""}`}>
       <Skeleton className="h-5 w-40 bg-muted/60" />
       <Skeleton className="mt-2 h-4 w-64 max-w-full bg-muted/45" />
       <div className="mt-6 flex h-[260px] items-end gap-3 rounded-lg border border-border/60 bg-muted/20 p-3">

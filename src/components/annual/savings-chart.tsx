@@ -3,7 +3,7 @@
 import { useTranslations, useLocale } from "next-intl";
 import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatCurrency, formatMonthName } from "@/lib/utils";
+import { cn, formatCurrency, formatMonthName } from "@/lib/utils";
 import { calculateSavingsRate, formatSavingsRate } from "@/lib/annual-savings-rate";
 import { calculateInvestmentRate } from "@/lib/annual-investment-rate";
 import { totalMonthlyInvestment } from "@/lib/calculations";
@@ -13,6 +13,7 @@ import type { MonthData } from "@/lib/types";
 interface Props {
   months: MonthData[];
   year: number;
+  className?: string;
 }
 
 interface SavingsBarShapeProps {
@@ -108,7 +109,7 @@ export function isCurrentSavingsChartMonth(year: number, month: number, now = ne
   return year === now.getFullYear() && month === now.getMonth() + 1;
 }
 
-export function SavingsChart({ months, year }: Props) {
+export function SavingsChart({ months, year, className }: Props) {
   const t = useTranslations("Annual.charts");
   const locale = useLocale();
   const now = new Date();
@@ -131,14 +132,14 @@ export function SavingsChart({ months, year }: Props) {
     v === 0 ? "0" : `${(v / 1000).toLocaleString(locale, { maximumFractionDigits: 1 })}k`;
 
   return (
-    <Card className="border-border/70 bg-card/90 shadow-sm">
+    <Card className={cn("border-border/70 bg-card/90 shadow-sm", className)}>
       <CardHeader className="space-y-1 pb-2">
         <CardTitle>{t("savingsTitle")}</CardTitle>
         <p className="text-sm leading-5 text-muted-foreground">{t("savingsDescription")}</p>
       </CardHeader>
       <CardContent className="pt-0">
         <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
-          <div className="h-[240px] min-w-0 overflow-hidden">
+          <div className="h-[240px] min-w-0 overflow-hidden sm:h-[270px]">
             <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
               <ComposedChart data={data} margin={{ top: 6, right: 8, bottom: 4, left: 8 }}>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border/80" />
@@ -187,6 +188,7 @@ export function SavingsChart({ months, year }: Props) {
                   name={t("savingsLabel")}
                   dataKey="ahorro"
                   fill="hsl(142 76% 36%)"
+                  maxBarSize={32}
                   radius={[3, 3, 0, 0]}
                   shape={<SavingsBarShape />}
                 />

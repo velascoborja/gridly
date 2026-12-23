@@ -101,7 +101,7 @@ test("year route has a dedicated loading skeleton inside the app shell", () => {
   assert.match(source, /xl:grid-cols-\[minmax\(0,1\.8fr\)_minmax\(18rem,0\.85fr\)\]/);
   assert.match(source, /md:grid-cols-3/);
   assert.match(source, /md:grid-cols-2/);
-  assert.equal((source.match(/<ChartSkeleton \/>/g) ?? []).length, 3);
+  assert.equal((source.match(/<ChartSkeleton(?:\s+[^>]*)?\s*\/>/g) ?? []).length, 3);
 });
 
 test("year page uses native history for in-year view changes without server navigation", () => {
@@ -277,7 +277,7 @@ test("savings chart colors negative months red and highlights the current month 
   const esMessages = readFileSync(new URL("../../../messages/es.json", import.meta.url), "utf8");
   const enMessages = readFileSync(new URL("../../../messages/en.json", import.meta.url), "utf8");
 
-  assert.match(annualSource, /<SavingsChart months=\{months\} year=\{config\.year\} \/>/);
+  assert.match(annualSource, /<SavingsChart months=\{months\} year=\{config\.year\}[^>]*\/>/);
   assert.match(source, /year: number/);
   assert.match(source, /export function isCurrentSavingsChartMonth\(year: number, month: number, now = new Date\(\)\)/);
   assert.match(source, /isCurrentMonth: isCurrentSavingsChartMonth\(year, m\.month, now\)/);
@@ -317,6 +317,7 @@ test("savings chart overlays monthly savings and investment rates on a percent a
   assert.match(source, /domain=\{axes\.right\.domain\}/);
   assert.match(source, /item\.dataKey === "savingsRate" \|\| item\.dataKey === "investmentRate"/);
   assert.match(source, /formatSavingsRate\(Number\(v\), locale\)/);
+  assert.match(source, /maxBarSize=\{32\}/);
   assert.match(source, /name=\{t\("savingsRateLabel"\)\}/);
   assert.match(source, /name=\{t\("investmentRateLabel"\)\}/);
   assert.match(esMessages, /"savingsRateLabel": "Tasa de ahorro"/);
@@ -332,6 +333,20 @@ test("investment chart breaks down scheduled and additional monthly investments 
   const enMessages = readFileSync(new URL("../../../messages/en.json", import.meta.url), "utf8");
 
   assert.match(annualSource, /<InvestmentChart months=\{months\} year=\{config\.year\} \/>/);
+  assert.ok(
+    annualSource.indexOf("<SavingsChart") < annualSource.indexOf("<BalanceChart"),
+    "SavingsChart should appear in the featured row above BalanceChart",
+  );
+  assert.match(
+    annualSource,
+    /xl:grid-cols-\[minmax\(0,1\.8fr\)_minmax\(18rem,0\.85fr\)\][\s\S]*<AdditionalEntriesAverages[^>]*className="xl:order-2"[\s\S]*<SavingsChart[^>]*className="xl:order-1"/,
+    "AdditionalEntriesAverages should stack above SavingsChart on smaller viewports and move to the right rail on xl",
+  );
+  assert.match(
+    annualSource,
+    /md:grid-cols-2[\s\S]*<BalanceChart[\s\S]*<InvestmentChart/,
+    "BalanceChart and InvestmentChart should share the two-column row",
+  );
   assert.match(source, /export function isCurrentInvestmentChartMonth\(year: number, month: number, now = new Date\(\)\)/);
   assert.match(source, /additionalMonthlyInvestment\(m\)/);
   assert.match(source, /stackId="investment"/);

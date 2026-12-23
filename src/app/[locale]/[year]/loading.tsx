@@ -85,7 +85,30 @@ export default function YearLoading() {
           </div>
         </section>
 
-        <ChartSkeleton />
+        <section className="grid gap-4 xl:grid-cols-[minmax(0,1.8fr)_minmax(18rem,0.85fr)]">
+          <div className="rounded-lg border border-border/70 bg-card/92 p-5 shadow-sm xl:order-2">
+            <div className="space-y-6">
+              {Array.from({ length: 2 }, (_, index) => (
+                <div
+                  key={index}
+                  className={`flex items-start justify-between gap-4 ${
+                    index !== 0 ? "border-t border-border/40 pt-6" : ""
+                  }`}
+                >
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                    <Skeleton className="size-8 shrink-0 rounded-md border border-primary/15 bg-primary/10" />
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <Skeleton className="h-4 w-32 rounded bg-muted/55" />
+                      <Skeleton className="h-3 w-full rounded bg-muted/40" />
+                    </div>
+                  </div>
+                  <Skeleton className="h-7 w-20 rounded bg-muted/60" />
+                </div>
+              ))}
+            </div>
+          </div>
+          <ChartSkeleton className="xl:order-1" />
+        </section>
 
         <div className="grid gap-6 md:grid-cols-2">
           <ChartSkeleton />
@@ -96,9 +119,9 @@ export default function YearLoading() {
   );
 }
 
-function ChartSkeleton() {
+function ChartSkeleton({ className }: { className?: string }) {
   return (
-    <section className="rounded-lg border border-border/70 bg-card/90 shadow-sm">
+    <section className={`rounded-lg border border-border/70 bg-card/90 shadow-sm ${className ?? ""}`}>
       <div className="space-y-2 p-6 pb-2">
         <Skeleton className="h-5 w-40 rounded bg-muted/60" />
         <Skeleton className="h-4 w-72 max-w-full rounded bg-muted/45" />

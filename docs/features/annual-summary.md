@@ -70,25 +70,25 @@ The month and summary server routes load this comparison context through `getAnn
 
 The Fixed expenses dialog groups annual fixed spend into home expense, net personal spending (budget minus surplus), and recurring expenses. Expanding a row shows the chronological monthly drilldown. Month headers show a subtotal when that month contains more than one visible expense row, so recurring-expense months with multiple items can be read without manual addition.
 
-## Monthly Balance Chart
-
-The full-width month-by-month balance chart (`BalanceChart`) plots each month's ending balance (`var(--color-primary)`). When any month in the year has non-zero investment (`totalMonthlyInvestment(m) !== 0`), it adds a second dashed series (`var(--color-chart-2)`) plotting `endingBalance + cumulativeInvestedInYear` along with a legend, so cash trajectory and cash-plus-year-investment growth can be read together. Its Y axis is derived from the visible range of all plotted series with a small rounded margin, instead of always anchoring at zero, so high-balance years still show monthly movement without excessive empty space below the line.
-
-`AnnualView` passes the selected calendar year into `BalanceChart`, which compares it with the browser's current date to identify the current month. The balance line keeps a single consistent color, while only the current month's dot is emphasized with a subtle animated halo and the tooltip labels it as the current month.
-
-When the viewed year is the current calendar year, the X-axis tick for the current month is also highlighted with primary-colored text and a small dot, so the temporal position remains visible even before reading the line marker.
-
 ## Monthly Savings Chart
 
-Paired side by side with `InvestmentChart` (`md:grid-cols-2`), the monthly savings chart plots each month's net savings as bars. Positive months stay green and negative months stay red so the savings direction remains the primary signal. `AnnualView` also passes the selected calendar year into `SavingsChart`; when the viewed year matches the browser's current year, the current month bar receives a subtle primary-colored outline and glow, and the tooltip labels it as the current month.
+Positioned in the featured primary row (`xl:grid-cols-[minmax(0,1.8fr)_minmax(18rem,0.85fr)]`) aligned with the Hero card above and paired with `AdditionalEntriesAverages` as a two-row lateral card on the right on `xl` (with `AdditionalEntriesAverages` ordered above `SavingsChart` on smaller viewports so all numeric summary cards stay grouped before the charts), the monthly savings chart plots each month's net savings as bars (`maxBarSize={32}` to preserve clean proportions across the wider frame). Positive months stay green and negative months stay red so the savings direction remains the primary signal. `AnnualView` also passes the selected calendar year into `SavingsChart`; when the viewed year matches the browser's current year, the current month bar receives a subtle primary-colored outline and glow, and the tooltip labels it as the current month.
 
 Negative-month abbreviations on the X axis use the same red status color as their bars. This negative-state color takes priority over the primary-colored current-month label, while the small primary dot beneath the label continues to identify the current month.
 
 The chart overlays two lines on the secondary percent axis (right side), matching Evolution: each month's savings rate (`var(--color-chart-3)`, computed via `calculateSavingsRate`) and each month's investment rate (`var(--color-chart-2)`, dashed, computed via `calculateInvestmentRate(totalMonthlyInvestment(m), m.totalIncome)`), with a legend for all series. Months with zero or negative income have no rate and leave a gap (`connectNulls={false}`) instead of plotting 0%. The tooltip shows savings in currency and both rates with one localized decimal place. Both Y axes come from `alignedZeroScales` in `src/lib/dual-axis-ticks.ts` using both rate series on the right axis: they share the same number of evenly spaced ticks and put zero at the same height, so a negative bar and a negative rate always sit below one common baseline. Euro ticks are shown in thousands with up to one localized decimal (for example `1,5k`).
 
+## Monthly Balance Chart
+
+Paired side by side with `InvestmentChart` (`md:grid-cols-2`) below the featured savings row, the month-by-month balance chart (`BalanceChart`) plots each month's ending balance (`var(--color-primary)`). When any month in the year has non-zero investment (`totalMonthlyInvestment(m) !== 0`), it adds a second dashed series (`var(--color-chart-2)`) plotting `endingBalance + cumulativeInvestedInYear` along with a legend, so cash trajectory and cash-plus-year-investment growth can be read together. Its Y axis is derived from the visible range of all plotted series with a small rounded margin, instead of always anchoring at zero, so high-balance years still show monthly movement without excessive empty space below the line.
+
+`AnnualView` passes the selected calendar year into `BalanceChart`, which compares it with the browser's current date to identify the current month. The balance line keeps a single consistent color, while only the current month's dot is emphasized with a subtle animated halo and the tooltip labels it as the current month.
+
+When the viewed year is the current calendar year, the X-axis tick for the current month is also highlighted with primary-colored text and a small dot, so the temporal position remains visible even before reading the line marker.
+
 ## Monthly Investment Chart
 
-`InvestmentChart` (`src/components/annual/investment-chart.tsx`) plots each month's investments as bars beside `SavingsChart`. Scheduled monthly investments (`month.investment`) render in `var(--color-primary)`. When any month contains ungrouped additional expenses marked `isInvestment` (`additionalMonthlyInvestment(m) !== 0`), extra contributions stack on top in `var(--color-chart-2)` (`stackOffset="sign"`) and a legend labels both segments; when a year has only scheduled investments, the legend is omitted.
+`InvestmentChart` (`src/components/annual/investment-chart.tsx`) plots each month's investments as bars beside `BalanceChart`. Scheduled monthly investments (`month.investment`) render in `var(--color-primary)`. When any month contains ungrouped additional expenses marked `isInvestment` (`additionalMonthlyInvestment(m) !== 0`), extra contributions stack on top in `var(--color-chart-2)` (`stackOffset="sign"`) and a legend labels both segments; when a year has only scheduled investments, the legend is omitted.
 
 When the viewed year matches the browser's current calendar year, the current month's bar receives a subtle primary outline and halo, its X-axis tick is highlighted with primary text and a dot, and the tooltip labels it as the current month (and includes the combined monthly total when both scheduled and extra amounts are non-zero). Years with zero investment across all 12 months display a concise empty state inside the chart frame.
 

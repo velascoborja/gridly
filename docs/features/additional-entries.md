@@ -41,17 +41,17 @@ Marked amounts remain additional expenses in categories, monthly averages and ca
 
 ## Year Summary View
 
-The year summary page displays average additional entries alongside the Balance and Savings charts:
+The year summary page displays average additional entries beside the featured Monthly Savings chart:
 - **Average Additional Expenses per Month:** Total of all additional expenses across all 12 months, divided by 12.
 - **Average Additional Income per Month:** Total of all additional incomes across all 12 months, divided by 12.
 
-These statistics appear as two stat cards on the year summary page, providing a quick view of typical monthly variable transactions.
+These statistics appear as a single two-row lateral card paired with `SavingsChart` (`xl:grid-cols-[minmax(0,1.8fr)_minmax(18rem,0.85fr)]`, ordered above `SavingsChart` on smaller viewports and positioned on the right rail on `xl`, collapsing to two columns on `md`–`lg` and stacking on phones), matching the supporting KPI card directly above it.
 
 The annual KPI header also includes an **Expected Entries** dialog for temporary, local-only income or expense estimates that adjust the summary projection without writing to the database. The dialog stores entries in account-and-year-scoped `localStorage`, with a separate namespace for public demo data. Logout and account deletion clear the current account's keys as well as obsolete unscoped keys. When no expected entries exist, the dialog renders an explicit empty state with copy pointing users to the add form instead of placeholder skeleton rows, so the empty state is not mistaken for loading.
 
 **Relevant Code:**
 - `avgAdditionalEntriesPerMonth()` in `src/lib/additional-entries.ts`: Calculates the yearly average for a given entry type (includes grouped entries for expense type).
-- `AdditionalEntriesAverages` component in `src/components/annual/additional-entries-averages.tsx`: Renders the stat cards with currency formatting and tone-coded icon indicators (`financial-negative`/ArrowDownRight for expenses, `financial-positive`/ArrowUpRight for income, neutral/Minus when the value is zero).
+- `AdditionalEntriesAverages` component in `src/components/annual/additional-entries-averages.tsx`: Renders the two-row lateral card with currency formatting and tone-coded icon indicators (`financial-negative`/ArrowDownRight for expenses, `financial-positive`/ArrowUpRight for income, neutral/Minus when the value is zero).
 - `ExpectedEntriesDialog` component in `src/components/annual/expected-entries-dialog.tsx`: Renders the expected-entry list, empty state, and add/delete controls used by the annual KPI header dialog.
 
 ## Expense Groups

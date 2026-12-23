@@ -174,14 +174,15 @@ export function AnnualView({
         onDeleteExpectedEntry={handleDeleteExpectedEntry}
       />
 
-      <BalanceChart months={months} year={config.year} />
-
-      <div className="grid gap-6 md:grid-cols-2">
-        <SavingsChart months={months} year={config.year} />
-        <InvestmentChart months={months} year={config.year} />
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.8fr)_minmax(18rem,0.85fr)]">
+        <AdditionalEntriesAverages months={months} className="xl:order-2" />
+        <SavingsChart months={months} year={config.year} className="xl:order-1" />
       </div>
 
-      <AdditionalEntriesAverages months={months} />
+      <div className="grid gap-6 md:grid-cols-2">
+        <BalanceChart months={months} year={config.year} />
+        <InvestmentChart months={months} year={config.year} />
+      </div>
     </div>
   );
 }
