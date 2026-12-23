@@ -30,6 +30,14 @@ test("passkey and app-lock endpoints never cache responses and enforce verificat
   assert.match(read("./verify/route.ts"), /requireUserVerification:\s*true/);
   assert.match(read("./verify/route.ts"), /authenticationInfo\.userVerified/);
   assert.match(read("../app-lock/heartbeat/route.ts"), /status:\s*423/);
+
+  const storeSource = read("../../../../lib/server/passkeys/store.ts");
+  assert.doesNotMatch(
+    storeSource,
+    /\bdb\.transaction\(/,
+    "neon-http db does not support db.transaction(); use withFinancialTransaction"
+  );
+  assert.match(storeSource, /withFinancialTransaction\(/);
 });
 
 test("critical mutation endpoints enforce server-side step-up verification", () => {

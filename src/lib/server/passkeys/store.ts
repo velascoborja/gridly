@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { and, count, desc, eq, gt, isNull, lte } from "drizzle-orm";
 import type { AuthenticatorTransportFuture } from "@simplewebauthn/types";
 import { db } from "@/db";
+import { withFinancialTransaction } from "@/db/financial-transaction";
 import { sessions, userPasskeys, users, webauthnChallenges } from "@/db/schema";
 import { WEBAUTHN_CHALLENGE_TTL_MS, type WebAuthnChallengePurpose } from "@/lib/app-lock";
 import { encryptField, isEncrypted } from "@/lib/server/encryption";
@@ -157,7 +158,7 @@ export async function deleteUserPasskey(
   userId: string,
   passkeyId: number
 ): Promise<{ deleted: boolean; remainingCount: number; appLockDisabled: boolean }> {
-  return db.transaction(async (tx) => {
+  return withFinancialTransaction(userId, async (tx) => {
     const deletedRows = await tx
       .delete(userPasskeys)
       .where(and(eq(userPasskeys.id, passkeyId), eq(userPasskeys.userId, userId)))
@@ -209,7 +210,7 @@ export async function updateUserAppLockSettings(
   | { ok: true; appLockEnabled: boolean; appLockTimeoutMinutes: number }
   | { ok: false; error: "noPasskeys" }
 > {
-  return db.transaction(async (tx) => {
+  return withFinancialTransaction(userId, async (tx) => {
     if (patch.enabled === true) {
       const existing = await tx
         .select({ total: count() })
