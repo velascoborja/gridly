@@ -549,7 +549,7 @@
   },
   "Landing": {
     "heroTitle": "Tus finanzas mes a mes, en la web o hablando con tus números.",
-    "heroDescription": "Controla nóminas, pagas extra, gastos fijos, cuadre bancario y evolución multi-año desde una interfaz clara. Consulta tus cifras o registra movimientos con el asistente IA, Telegram o conectando Claude y Gemini por MCP.",
+    "heroDescription": "Controla nóminas, pagas extra, gastos fijos, cuadre bancario y evolución multi-año desde una interfaz clara. Consulta tus cifras o registra movimientos con el asistente IA, Telegram o conectando ChatGPT, Claude, Gemini o cualquier herramienta con MCP.",
     "demoCta": "Ver demo",
     "heroDemoCta": "Explorar demo",
     "heroNotes": "Demo interactiva sin registro · Confirmación previa en cada cambio con IA · Sin conectar tu banco",
@@ -611,7 +611,7 @@
       "tabs": {
         "web": "Asistente web",
         "telegram": "Telegram",
-        "mcp": "MCP (Claude y Gemini)"
+        "mcp": "Clientes MCP"
       },
       "web": {
         "windowTitle": "Asistente de Gridly",
@@ -646,8 +646,8 @@
       },
       "mcp": {
         "endpointLabel": "Servidor MCP remoto",
-        "oauthTitle": "OAuth 2.1 para Claude y Gemini",
-        "oauthDescription": "Añade la URL en tu cliente, inicia sesión con Google y elige si permites cambios en la pantalla de consentimiento.",
+        "oauthTitle": "Conecta cualquier cliente MCP",
+        "oauthDescription": "Compatible con ChatGPT, Claude, Gemini o cualquier herramienta con MCP. Añade la URL, inicia sesión con Google y elige si permites cambios.",
         "tokensTitle": "Tokens personales con alcance",
         "tokensDescription": "Almacenados solo como hash SHA-256. Crea tokens de solo lectura o con escritura y revócalos en un clic.",
         "scopeRead": "Solo lectura",

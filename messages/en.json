@@ -549,7 +549,7 @@
   },
   "Landing": {
     "heroTitle": "Your finances month by month, on the web or talking to your numbers.",
-    "heroDescription": "Track payslips, extra pay, fixed expenses, bank reconciliation, and multi-year evolution in a clear interface. Ask questions or log entries with the built-in AI assistant, Telegram, or Claude and Gemini via MCP.",
+    "heroDescription": "Track payslips, extra pay, fixed expenses, bank reconciliation, and multi-year evolution in a clear interface. Ask questions or log entries with the built-in AI assistant, Telegram, or ChatGPT, Claude, Gemini, and any other MCP tool.",
     "demoCta": "View demo",
     "heroDemoCta": "Explore demo",
     "heroNotes": "Interactive demo, no sign-up · Confirmation before every AI write · No bank login required",
@@ -611,7 +611,7 @@
       "tabs": {
         "web": "Web assistant",
         "telegram": "Telegram",
-        "mcp": "MCP (Claude & Gemini)"
+        "mcp": "MCP clients"
       },
       "web": {
         "windowTitle": "Gridly Assistant",
@@ -646,8 +646,8 @@
       },
       "mcp": {
         "endpointLabel": "Remote MCP server",
-        "oauthTitle": "OAuth 2.1 for Claude & Gemini",
-        "oauthDescription": "Add the URL in your client, sign in with Google, and decide whether to allow writes on the consent screen.",
+        "oauthTitle": "Connect any MCP client",
+        "oauthDescription": "Works with ChatGPT, Claude, Gemini, or any MCP-compatible tool. Add the URL, sign in with Google, and choose whether to allow writes.",
         "tokensTitle": "Scoped personal tokens",
         "tokensDescription": "Stored only as SHA-256 hashes. Issue read-only or read-write tokens and revoke them in one click.",
         "scopeRead": "Read-only",
