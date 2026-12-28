@@ -16,7 +16,7 @@ export function HelpFeatureRow({ title, summary, detail }: HelpFeatureRowProps) 
   const t = useTranslations("Help");
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border/50 bg-background/60">
+    <div className="overflow-hidden rounded-lg border border-border/50 bg-background/60">
       <div className="flex items-start justify-between gap-3 px-4 py-3">
         <div className="min-w-0">
           <p className="text-sm font-medium text-foreground">{title}</p>

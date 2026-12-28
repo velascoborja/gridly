@@ -9,9 +9,9 @@ export default function HelpLoading() {
           <div className="mt-2 h-4 w-64 rounded bg-muted/55" />
         </div>
 
-        <div className="flex gap-1 rounded-xl border border-border/50 bg-muted/40 p-1">
+        <div className="flex gap-1 rounded-lg border border-border/50 bg-muted/40 p-1">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="flex-1 h-8 rounded-lg bg-muted/60" />
+            <div key={i} className="flex-1 h-8 rounded-md bg-muted/60" />
           ))}
         </div>
 
@@ -19,7 +19,7 @@ export default function HelpLoading() {
           {[1, 2, 3, 4, 5].map((i) => (
             <div
               key={i}
-              className="rounded-xl border border-border/50 bg-background/60 px-4 py-3"
+              className="rounded-lg border border-border/50 bg-background/60 px-4 py-3"
             >
               <div className="h-4 w-40 rounded bg-muted/70" />
               <div className="mt-1.5 h-3 w-72 max-w-full rounded bg-muted/55" />

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
-import { ChevronDown, Receipt, Tags } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { formatSavingsRate } from "@/lib/annual-savings-rate";
 import { TAG_COLORS } from "@/lib/tags";
@@ -28,10 +28,9 @@ export function WrappedSpendingSlide({ data, onInteract }: Props) {
   };
 
   return (
-    <div className="flex flex-col gap-5 py-1">
-      <div style={delay(40)} className="animate-wrapped-stagger space-y-1.5">
-        <p className="text-sm font-medium text-hero-accent">{t("kicker")}</p>
-        <h2 className="text-3xl font-light tracking-[-0.04em] text-hero-foreground sm:text-4xl">
+    <div className="flex flex-col gap-6 py-1">
+      <div style={delay(0)} className="animate-wrapped-stagger space-y-1.5">
+        <h2 className="text-3xl font-light tracking-[-0.035em] text-hero-foreground sm:text-4xl">
           {t("title")}
         </h2>
         {data.topTags.length > 0 && (
@@ -39,30 +38,24 @@ export function WrappedSpendingSlide({ data, onInteract }: Props) {
         )}
       </div>
 
+      {/* Pattern break #2: Ranked hairline editorial table (zero stacked glass cards) */}
       {data.topTags.length > 0 && (
-        <div style={delay(130)} className="animate-wrapped-stagger space-y-2.5">
-          <div className="flex items-center gap-2 text-xs font-medium text-hero-muted-foreground">
-            <Tags className="size-3.5 text-hero-accent" aria-hidden="true" />
-            <span>{t("topTagsTitle")}</span>
-          </div>
+        <div style={delay(80)} className="animate-wrapped-stagger space-y-2.5">
+          <p className="text-xs font-medium text-hero-muted-foreground">{t("topTagsTitle")}</p>
 
-          <div className="space-y-2">
+          <div className="divide-y divide-hero-border border-y border-hero-border">
             {data.topTags.map((item, index) => {
               const colorToken = TAG_COLORS[item.tag.color];
               const isExpanded = expandedTagId === item.tag.id;
-              const barPct = Math.max(10, Math.round((item.totalAmount / maxTagAmount) * 100));
+              const barPct = Math.max(8, Math.round((item.totalAmount / maxTagAmount) * 100));
 
               return (
-                <div
-                  key={item.tag.id}
-                  style={delay(170 + index * 70)}
-                  className="animate-wrapped-stagger surface-wrapped-card overflow-hidden rounded-lg"
-                >
+                <div key={item.tag.id}>
                   <button
                     type="button"
                     onClick={() => toggleTag(item.tag.id)}
                     aria-expanded={isExpanded}
-                    className="w-full px-4 py-3 text-left transition-colors hover:bg-hero-control/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hero-accent"
+                    className="w-full px-1 py-3.5 text-left transition-colors hover:bg-hero-control/6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hero-accent"
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-2.5">
@@ -73,7 +66,7 @@ export function WrappedSpendingSlide({ data, onInteract }: Props) {
                         <span className="truncate text-sm font-medium text-hero-foreground">
                           {item.tag.name}
                         </span>
-                        <span className="shrink-0 text-xs text-hero-muted-foreground">
+                        <span className="shrink-0 text-xs text-hero-muted-foreground finance-number">
                           {t("entriesCount", { count: item.entryCount })}
                         </span>
                       </div>
@@ -83,7 +76,7 @@ export function WrappedSpendingSlide({ data, onInteract }: Props) {
                         </span>
                         <ChevronDown
                           className={cn(
-                            "size-4 text-hero-muted-foreground transition-transform duration-200 motion-reduce:transition-none",
+                            "size-4 text-hero-muted-foreground transition-transform duration-150 motion-reduce:transition-none",
                             isExpanded && "rotate-180"
                           )}
                           aria-hidden="true"
@@ -92,12 +85,12 @@ export function WrappedSpendingSlide({ data, onInteract }: Props) {
                     </div>
 
                     <div className="mt-2.5 flex items-center gap-3">
-                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-wrapped-track">
+                      <div className="h-1 flex-1 overflow-hidden rounded-full bg-wrapped-track">
                         <div
                           style={{
                             width: `${barPct}%`,
                             backgroundColor: colorToken?.text ?? "var(--primary)",
-                            ...delay(240 + index * 70),
+                            ...delay(140 + index * 45),
                           }}
                           className="animate-wrapped-bar-x h-full rounded-full"
                         />
@@ -109,7 +102,7 @@ export function WrappedSpendingSlide({ data, onInteract }: Props) {
                   </button>
 
                   {isExpanded && item.topEntries.length > 0 && (
-                    <div className="border-t border-hero-border bg-hero-control/5 px-4 py-2.5">
+                    <div className="border-t border-hero-border/60 bg-wrapped-surface/70 px-3 py-2.5">
                       <ul className="space-y-1.5">
                         {item.topEntries.map((entry, entryIdx) => (
                           <li
@@ -120,7 +113,7 @@ export function WrappedSpendingSlide({ data, onInteract }: Props) {
                               <span className="capitalize">
                                 {formatMonthName(entry.month, locale, "short")}
                               </span>
-                              {" · "}
+                              {" — "}
                               <span className="text-hero-foreground">{entry.description}</span>
                               {entry.groupName ? ` (${entry.groupName})` : ""}
                             </span>
@@ -139,30 +132,28 @@ export function WrappedSpendingSlide({ data, onInteract }: Props) {
         </div>
       )}
 
+      {/* Single matte focal callout for the largest expense moment */}
       {data.biggestExpenseMoment && (
         <div
-          style={delay(360)}
+          style={delay(190)}
           className="animate-wrapped-stagger surface-wrapped-card rounded-lg p-5"
         >
-          <div className="flex items-center gap-2 text-xs font-medium text-hero-muted-foreground">
-            <Receipt className="size-3.5 text-decorative-magenta" aria-hidden="true" />
-            <span>
-              {data.biggestExpenseMoment.kind === "group"
-                ? t("biggestGroupLabel")
-                : t("biggestExpenseLabel")}
-            </span>
-          </div>
+          <p className="text-xs font-medium text-hero-muted-foreground">
+            {data.biggestExpenseMoment.kind === "group"
+              ? t("biggestGroupLabel")
+              : t("biggestExpenseLabel")}
+          </p>
 
-          <div className="mt-2.5 flex items-baseline justify-between gap-4">
+          <div className="mt-2 flex items-baseline justify-between gap-4">
             <div className="min-w-0">
               <p className="truncate text-lg font-medium text-hero-foreground">
                 {data.biggestExpenseMoment.label}
               </p>
-              <p className="mt-0.5 text-xs capitalize text-hero-muted-foreground">
+              <p className="mt-0.5 text-xs capitalize text-hero-muted-foreground finance-number">
                 {formatMonthName(data.biggestExpenseMoment.month, locale)}
                 {data.biggestExpenseMoment.kind === "group" &&
                 data.biggestExpenseMoment.entryCount
-                  ? ` · ${t("groupEntriesCount", { count: data.biggestExpenseMoment.entryCount })}`
+                  ? ` — ${t("groupEntriesCount", { count: data.biggestExpenseMoment.entryCount })}`
                   : ""}
               </p>
             </div>

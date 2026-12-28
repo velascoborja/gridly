@@ -208,7 +208,7 @@ test("KPI cards render expected entries dialog trigger and annotation lines", ()
   const source = readFileSync(new URL("./kpi-cards.tsx", import.meta.url), "utf8");
 
   assert.match(source, /ExpectedEntriesDialog/, "should import and render ExpectedEntriesDialog");
-  assert.match(source, /Sparkles/, "should use Sparkles icon for the trigger button");
+  assert.match(source, /SlidersHorizontal/, "should use SlidersHorizontal icon for the trigger button");
   assert.match(source, /expectedEntriesButton/, "trigger button should have a localized sr-only label");
   assert.match(source, /expectedIncome:/, "should accept expectedIncome prop");
   assert.match(source, /expectedExpenses:/, "should accept expectedExpenses prop");
@@ -261,8 +261,8 @@ test("balance chart highlights only the current month dot by viewed year", () =>
   assert.match(source, /isCurrentMonth: isCurrentChartMonth\(year, m\.month, now\)/);
   assert.match(source, /function BalanceDot/);
   assert.match(source, /function CurrentMonthAxisTick/);
-  assert.match(source, /<animate attributeName="r"/);
-  assert.match(source, /<animate attributeName="opacity"/);
+  assert.match(source, /r=\{10\} fill="var\(--color-primary\)" opacity=\{0\.14\}/);
+  assert.doesNotMatch(source, /repeatCount="indefinite"/);
   assert.match(source, /dot=\{<BalanceDot \/>}/);
   assert.match(source, /const currentMonthName = data\.find\(\(m\) => m\.isCurrentMonth\)\?\.name/);
   assert.match(source, /tick=\{\(props\) => <CurrentMonthAxisTick \{\.\.\.props\} currentMonthName=\{currentMonthName\} \/>}/);

@@ -13,7 +13,7 @@ interface Props {
 }
 
 const neutral = {
-  badgeClass: "border-border/70 bg-muted/60 text-muted-foreground",
+  iconClass: "text-muted-foreground",
   valueClass: "text-foreground",
 };
 
@@ -25,11 +25,11 @@ export function AdditionalEntriesAverages({ months, className }: Props) {
 
   const expensesTone = avgExpenses === 0
     ? { Icon: Minus, ...neutral }
-    : { Icon: ArrowDownRight, badgeClass: "border-financial-negative/25 bg-financial-negative/10 text-financial-negative", valueClass: "text-financial-negative" };
+    : { Icon: ArrowDownRight, iconClass: "text-financial-negative", valueClass: "text-financial-negative" };
 
   const incomeTone = avgIncome === 0
     ? { Icon: Minus, ...neutral }
-    : { Icon: ArrowUpRight, badgeClass: "border-financial-positive/25 bg-financial-positive/10 text-financial-positive", valueClass: "text-financial-positive" };
+    : { Icon: ArrowUpRight, iconClass: "text-financial-positive", valueClass: "text-financial-positive" };
 
   const items = [
     {
@@ -62,10 +62,8 @@ export function AdditionalEntriesAverages({ months, className }: Props) {
                 }`}
               >
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2.5">
-                    <div className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border ${tone.badgeClass}`}>
-                      <Icon className="h-4.5 w-4.5" />
-                    </div>
+                  <div className="flex items-center gap-2">
+                    <Icon className={`size-4 shrink-0 ${tone.iconClass}`} aria-hidden="true" />
                     <p className="text-base font-medium text-muted-foreground">
                       {label}
                     </p>

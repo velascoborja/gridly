@@ -62,12 +62,13 @@ export function YearMovementsView({ yearData, years, onSummarySelect, pathPrefix
         {t("back")}
       </Link>
 
-      <section className="surface-depth-floating rounded-lg border border-primary/15 bg-card px-5 py-6 sm:px-7">
+      <section className="rounded-lg border border-border/80 bg-card px-5 py-6 shadow-sm sm:px-7">
         <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-start">
           <div className="max-w-xl">
-            <p className="text-xs text-primary">{t("eyebrow", { year })}</p>
-            <h1 className="mt-2 text-3xl font-light tracking-[-0.04em] sm:text-4xl">{t("title")}</h1>
-            <p className="mt-3 text-sm leading-6 text-muted-foreground">{t("description")}</p>
+            <h1 className="text-3xl font-light tracking-[-0.04em] sm:text-4xl">
+              {t("title")} <span className="finance-number text-muted-foreground">{year}</span>
+            </h1>
+            <p className="mt-2.5 text-sm leading-6 text-muted-foreground">{t("description")}</p>
           </div>
           <div role="group" aria-label={t("typeLabel")} className="grid shrink-0 grid-cols-2 gap-1 rounded-md border border-border/70 bg-muted/40 p-1">
             {(["expense", "income"] as const).map((option) => (
@@ -147,7 +148,7 @@ export function YearMovementsView({ yearData, years, onSummarySelect, pathPrefix
           const isCurrentMonth = year === now.getFullYear() && month.month === now.getMonth() + 1;
           const future = year > now.getFullYear() || (year === now.getFullYear() && month.month > now.getMonth() + 1);
           return (
-            <section key={month.month} aria-labelledby={`${monthId}-heading`} className={cn("rounded-md border bg-card transition-shadow duration-200 ease-in-out motion-reduce:transition-none", expanded ? "shadow-sm" : "shadow-none", isPeak ? "border-primary/30" : "border-border/80")}>
+            <section key={month.month} aria-labelledby={`${monthId}-heading`} className={cn("rounded-lg border bg-card transition-shadow duration-200 ease-in-out motion-reduce:transition-none", expanded ? "shadow-sm" : "shadow-none", isPeak ? "border-primary/30" : "border-border/80")}>
               <div className={cn("sticky top-[var(--app-sticky-header-height,0px)] z-20 border-b bg-card/95 backdrop-blur-xl transition-colors duration-200 ease-in-out motion-reduce:transition-none", expanded ? "rounded-t-md border-border/60" : "rounded-md border-transparent")}>
                 <h2 id={`${monthId}-heading`}>
                   <button
@@ -211,7 +212,7 @@ export function YearMovementsView({ yearData, years, onSummarySelect, pathPrefix
                     <div className="px-4 py-2 sm:px-6">
                       {groups.map((group) => (
                         <div key={group.id} className="border-b border-border/50 py-3 last:border-b-0">
-                          <div className="flex items-start justify-between gap-4 border-l-2 border-primary/30 pl-3 text-sm">
+                          <div className="flex items-start justify-between gap-4 text-sm">
                             <span className="flex min-w-0 flex-wrap items-center gap-2">
                               <span className="min-w-0 max-w-full break-words font-medium">{group.label}</span>
                               <span className="rounded-md border border-primary/15 bg-primary/5 px-1.5 py-0.5 text-xs text-primary">{t("group")}</span>

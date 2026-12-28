@@ -1457,7 +1457,7 @@ export function MonthOverview({
               id="month-fixed-editors"
               aria-hidden={!showFixedEditors}
               className={cn(
-                "max-md:hidden overflow-hidden transition-[height,opacity,transform] duration-400 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[height,opacity,transform]",
+                "max-md:hidden overflow-hidden transition-[height,opacity,transform] duration-220 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none will-change-[height,opacity,transform]",
                 fixedEditorsVisible
                   ? "opacity-100 translate-y-0"
                   : "opacity-0 -translate-y-1.5 pointer-events-none"
@@ -1475,10 +1475,10 @@ export function MonthOverview({
               <div ref={fixedEditorsInnerRef} className="overflow-hidden pb-6">
                 <div
                   className={cn(
-                    "pt-1 pb-0.5 transition-[opacity,transform,filter] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]",
+                    "pt-1 pb-0.5 transition-[opacity,transform] duration-220 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
                     fixedEditorsVisible
-                      ? "opacity-100 translate-y-0 blur-0"
-                      : "opacity-0 translate-y-1.5 blur-[2px]"
+                      ? "opacity-100 translate-y-0"
+                      : "opacity-0 translate-y-1.5"
                   )}
                 >
                   {fixedValueCards}

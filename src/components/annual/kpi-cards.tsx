@@ -1,5 +1,5 @@
 import { useLocale, useTranslations } from "next-intl";
-import { ArrowDownRight, ArrowUpRight, ArrowLeftRight, Download, LayoutList, Minus, Percent, PiggyBank, Play, Settings, Sparkles, Tags, type LucideIcon } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ArrowLeftRight, Download, LayoutList, Minus, Percent, PiggyBank, Play, Settings, SlidersHorizontal, Tags, type LucideIcon } from "lucide-react";
 import type { Dispatch, SetStateAction } from "react";
 import { Link, usePathname } from "@/i18n/routing";
 import { buildYearMovementsHref, buildYearWrappedHref, getYearRoutePrefix } from "@/lib/year-routes";
@@ -51,15 +51,10 @@ interface Props {
 
 interface MetricTone {
   valueClassName: string;
-  badgeClassName: string;
-  label: string;
+  iconClassName: string;
+  badgeClassName?: string;
+  badgeLabel?: string;
   Icon: LucideIcon;
-}
-
-interface ToneLabels {
-  positive: string;
-  negative: string;
-  neutral: string;
 }
 
 interface KpiMetric {
@@ -77,12 +72,11 @@ interface KpiMetric {
   expectedAnnotations?: Array<{ text: string; colorClass: string }>;
 }
 
-function getMetricTone(value: number, labels: ToneLabels): MetricTone {
+function getMetricTone(value: number): MetricTone {
   if (value > 0) {
     return {
       valueClassName: "text-financial-positive",
-      badgeClassName: "border-financial-positive/25 bg-financial-positive/10 text-financial-positive",
-      label: labels.positive,
+      iconClassName: "text-financial-positive",
       Icon: ArrowUpRight,
     };
   }
@@ -90,16 +84,14 @@ function getMetricTone(value: number, labels: ToneLabels): MetricTone {
   if (value < 0) {
     return {
       valueClassName: "text-financial-negative",
-      badgeClassName: "border-financial-negative/25 bg-financial-negative/10 text-financial-negative",
-      label: labels.negative,
+      iconClassName: "text-financial-negative",
       Icon: ArrowDownRight,
     };
   }
 
   return {
     valueClassName: "text-foreground",
-    badgeClassName: "border-border/70 bg-muted/60 text-muted-foreground",
-    label: labels.neutral,
+    iconClassName: "text-muted-foreground",
     Icon: Minus,
   };
 }
@@ -186,21 +178,16 @@ export function KpiCards({
   const maxSavings = populated.length > 0 ? Math.max(...populated.map((m) => m.savings)) : 0;
   const endingBalance = months.length > 0 ? months[months.length - 1].endingBalance : startingBalance;
   const balanceDelta = endingBalance - startingBalance;
-  const toneLabels = {
-    positive: t("positiveTrend"),
-    negative: t("negativeTrend"),
-    neutral: t("neutralTrend"),
-  };
-  const investmentTone = {
+  const investmentTone: MetricTone = {
     valueClassName: "text-primary",
+    iconClassName: "text-primary",
     badgeClassName: "border-primary/20 bg-primary/10 text-primary",
-    label: t("investmentBadge", { count: investmentMonths }),
+    badgeLabel: t("investmentBadge", { count: investmentMonths }),
     Icon: PiggyBank,
   };
-  const interestTone = {
+  const interestTone: MetricTone = {
     valueClassName: "text-primary",
-    badgeClassName: "border-primary/20 bg-primary/10 text-primary",
-    label: t("neutralTrend"),
+    iconClassName: "text-primary",
     Icon: Percent,
   };
 
@@ -296,7 +283,7 @@ export function KpiCards({
         ? t("baseValueComparison", { amount: formatCurrency(endingBalance, locale) })
         : t("startingBalanceKpi", { amount: formatCurrency(startingBalance, locale) }),
       comparisonLines: balanceComparisonLines,
-      tone: getMetricTone(hasExpected ? displayedEndingBalance - startingBalance : balanceDelta, toneLabels),
+      tone: getMetricTone(hasExpected ? displayedEndingBalance - startingBalance : balanceDelta),
       isEstimate: hasExpected,
       expectedAnnotations: hasExpected ? expectedAnnotationLines : [],
     },
@@ -309,7 +296,7 @@ export function KpiCards({
         : undefined,
       comparisonLines: savingsComparisonLines,
       savingsRate,
-      tone: getMetricTone(displayedTotalSavings, toneLabels),
+      tone: getMetricTone(displayedTotalSavings),
       isEstimate: hasExpected,
       expectedAnnotations: hasExpected ? expectedAnnotationLines : [],
     },
@@ -333,7 +320,7 @@ export function KpiCards({
         ? t("combinedSavingsAndInvestmentNoteWithExpected")
         : t("combinedSavingsAndInvestmentNote"),
       combinedRate,
-      tone: getMetricTone(displayedCombinedSavingsAndInvestment, toneLabels),
+      tone: getMetricTone(displayedCombinedSavingsAndInvestment),
       isEstimate: hasExpected,
     },
     {
@@ -341,7 +328,7 @@ export function KpiCards({
       value: avgSavings,
       note: t("avgSavingsNote"),
       comparison: t("bestMonthKpi", { amount: formatCurrency(maxSavings, locale) }),
-      tone: getMetricTone(avgSavings, toneLabels),
+      tone: getMetricTone(avgSavings),
     },
     {
       label: t("interestEarned"),
@@ -417,7 +404,7 @@ export function KpiCards({
                             size="icon"
                             className="h-9 w-9 border-border/70 bg-background/80 text-muted-foreground shadow-sm hover:border-primary/30 hover:bg-primary/[0.06] hover:text-primary"
                           >
-                            <Sparkles className="h-4 w-4" />
+                            <SlidersHorizontal className="h-4 w-4" />
                             <span className="sr-only">{tAnnual("expectedEntriesButton")}</span>
                           </Button>
                         }
@@ -523,7 +510,7 @@ export function KpiCards({
                       disabled={savingConfig}
                       aria-label={savingConfig ? tAnnual("saving") : tAnnual("exportExcel")}
                       title={savingConfig ? tAnnual("saving") : tAnnual("exportExcel")}
-                      className="h-9 min-w-9 gap-2 border-primary/20 bg-primary/[0.06] text-primary shadow-sm hover:border-primary/35 hover:bg-primary/[0.1] hover:text-primary max-sm:flex-1 max-sm:shrink sm:h-7"
+                      className="h-9 min-w-9 gap-2 border-primary/20 bg-primary/[0.06] text-primary shadow-sm hover:border-primary/35 hover:bg-primary/[0.1] hover:text-primary max-sm:flex-1 max-sm:shrink sm:h-9"
                     >
                       <Download className="h-4 w-4" aria-hidden="true" />
                       <span className="hidden min-[480px]:inline">
@@ -550,10 +537,12 @@ export function KpiCards({
                 <section key={metric.label} className="min-w-0 border-t border-border/70 pt-4">
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-sm font-medium text-muted-foreground">{metric.label}</p>
-                    <span className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-xs ${metric.tone.badgeClassName}`}>
-                      <Icon className="h-3.5 w-3.5" />
-                      {metric.tone.label}
-                    </span>
+                    {metric.tone.badgeLabel ? (
+                      <span className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-xs ${metric.tone.badgeClassName ?? ""}`}>
+                        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                        {metric.tone.badgeLabel}
+                      </span>
+                    ) : null}
                   </div>
                   <p className={`mt-3 text-3xl font-light leading-none tracking-[-0.04em] finance-number sm:text-4xl md:text-3xl ${metric.tone.valueClassName}`}>
                     {formatCurrency(metric.value, locale)}
@@ -633,10 +622,8 @@ export function KpiCards({
                   }`}
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2.5">
-                      <div className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border ${metric.tone.badgeClassName}`}>
-                        <Icon className="h-4.5 w-4.5" />
-                      </div>
+                    <div className="flex items-center gap-2">
+                      <Icon className={`size-4 shrink-0 ${metric.tone.iconClassName}`} aria-hidden="true" />
                       <p className="text-base font-medium text-muted-foreground">
                         {metric.label}
                       </p>

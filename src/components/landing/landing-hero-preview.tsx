@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowUpRight, Lock, Sparkles } from "lucide-react";
+import { ArrowUpRight, BotMessageSquare, Lock } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { Card, CardContent } from "@/components/ui/card";
 import { LANDING_CURRENT_MONTH, type LandingYearPreview } from "@/lib/landing-preview-data";
 import { TAG_COLORS } from "@/lib/tags";
 import { cn, formatCurrency, formatMonthName } from "@/lib/utils";
@@ -92,12 +91,12 @@ export function LandingHeroPreview({ yearPreview }: LandingHeroPreviewProps) {
   })();
 
   return (
-    <div className="min-w-0 space-y-3">
+    <div className="min-w-0 space-y-2.5">
       {/* Interactive month rail matching MonthOverview temporal tokens */}
       <div
         role="tablist"
         aria-label={t("railAria")}
-        className="grid grid-cols-4 gap-1.5 rounded-lg border border-border/70 bg-card/90 p-1.5 shadow-sm"
+        className="grid grid-cols-4 gap-1.5 rounded-lg border border-border bg-muted/45 p-1"
       >
         {yearPreview.heroMonths.map((item) => {
           const isActive = item.month === selectedMonth.month;
@@ -113,130 +112,119 @@ export function LandingHeroPreview({ yearPreview }: LandingHeroPreviewProps) {
               aria-selected={isActive}
               onClick={() => setSelectedMonthNumber(item.month)}
               className={cn(
-                "flex items-center justify-center gap-1.5 rounded-md border px-2 py-2 text-xs font-medium capitalize transition-colors",
+                "flex items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-xs font-medium capitalize transition-colors",
                 isActive
                   ? isItemPast
-                    ? "border-month-past bg-month-past text-month-past-foreground shadow-sm"
+                    ? "border-month-past bg-month-past text-month-past-foreground"
                     : isItemCurrent
-                      ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                      : "border-month-future bg-month-future text-month-future-foreground shadow-sm"
-                  : isItemCurrent
-                    ? "border-primary/25 bg-primary/[0.06] text-foreground hover:border-primary/40 hover:bg-primary/[0.1]"
-                    : isItemPast
-                      ? "border-border/40 bg-muted/25 text-muted-foreground hover:border-border/70 hover:text-foreground"
-                      : "border-month-future/15 bg-month-future/[0.04] text-month-future/80 hover:border-month-future/30 hover:text-month-future"
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-month-future bg-month-future text-month-future-foreground"
+                  : "border-transparent text-muted-foreground hover:bg-card hover:text-foreground"
               )}
             >
               <span>{formatMonthName(item.month, locale, "short")}</span>
-              {isItemCurrent && (
-                <span
-                  aria-hidden="true"
-                  className={cn("size-1.5 rounded-full", isActive ? "bg-primary-foreground/90" : "bg-primary")}
-                />
-              )}
-              {isItemExtra && !isItemCurrent && (
+              {isItemExtra ? (
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "size-1.5 rounded-full",
-                    isActive ? "bg-month-future-foreground/90" : "bg-primary"
+                    "font-mono text-[10px] leading-none",
+                    isActive ? "text-month-future-foreground/85" : "text-primary"
                   )}
-                />
-              )}
+                >
+                  2×
+                </span>
+              ) : null}
             </button>
           );
         })}
       </div>
 
-      {/* Main composed preview surface: signature dark month hero + unified ledger pane */}
-      <div className="overflow-hidden rounded-lg border border-primary/20 bg-card shadow-featured">
-        <Card
+      {/* Single unified product window: dark month hero + hairline ledger + quiet assistant bar */}
+      <div className="overflow-hidden rounded-lg border border-border bg-card shadow-featured">
+        <div
           className={cn(
-            "rounded-none border-0 border-b border-hero-border py-0 text-hero-foreground shadow-none transition-colors duration-300",
+            "space-y-5 border-b border-hero-border px-5 py-5 text-hero-foreground transition-colors duration-200",
             isPast ? "surface-hero-past" : isCurrent ? "surface-hero" : "surface-hero-future"
           )}
         >
-          <CardContent className="space-y-5 px-5 py-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="text-2xl font-light tracking-[-0.04em] capitalize sm:text-3xl">
-                  {formatMonthName(selectedMonth.month, locale)} {yearPreview.yearData.config.year}
-                </h2>
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-hero-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "size-1.5 rounded-full",
-                        isCurrent ? "bg-hero-positive" : isPast ? "bg-hero-muted-foreground" : "bg-hero-accent"
-                      )}
-                    />
-                    {t(isCurrent ? "currentMonth" : isPast ? "pastMonth" : "futureMonth")}
-                  </span>
-                  <span aria-hidden="true" className="text-hero-foreground/25">/</span>
-                  <span className="finance-number text-hero-foreground/75">
-                    {t("yearEndInline", {
-                      year: yearPreview.yearData.config.year,
-                      amount: formatCurrency(yearPreview.decemberMonth.endingBalance, locale),
-                    })}
-                  </span>
-                </div>
-              </div>
-
-              {hasExtraPay ? (
-                <span className="inline-flex items-center rounded-full border border-hero-positive/30 bg-hero-positive/10 px-2.5 py-1 text-xs font-medium text-hero-positive">
-                  {t("extraPayTag")}
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-2xl font-light tracking-[-0.035em] capitalize sm:text-3xl">
+                {formatMonthName(selectedMonth.month, locale)} {yearPreview.yearData.config.year}
+              </h2>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-hero-muted-foreground">
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "size-1.5 rounded-full",
+                      isCurrent ? "bg-hero-positive" : isPast ? "bg-hero-muted-foreground" : "bg-hero-accent"
+                    )}
+                  />
+                  {t(isCurrent ? "currentMonth" : isPast ? "pastMonth" : "futureMonth")}
                 </span>
-              ) : null}
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <p className="text-xs font-medium text-hero-muted-foreground">{t("netSavings")}</p>
-                <p
-                  className={cn(
-                    "mt-1 text-2xl font-medium tracking-[-0.04em] finance-number sm:text-3xl",
-                    savingsPositive ? "text-hero-positive" : "text-hero-negative"
-                  )}
-                >
-                  {savingsPositive ? "+" : ""}
-                  {formatCurrency(selectedMonth.savings, locale)}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs font-medium text-hero-muted-foreground">{t("endingBalance")}</p>
-                <p className="mt-1 text-2xl font-light tracking-[-0.04em] finance-number text-hero-foreground sm:text-3xl">
-                  {formatCurrency(selectedMonth.endingBalance, locale)}
-                </p>
+                <span className="finance-number text-hero-foreground/80">
+                  {t("yearEndInline", {
+                    year: yearPreview.yearData.config.year,
+                    amount: formatCurrency(yearPreview.decemberMonth.endingBalance, locale),
+                  })}
+                </span>
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 border-t border-hero-border pt-4">
-              <div>
-                <p className="text-xs font-medium text-hero-muted-foreground">{t("startingBalance")}</p>
-                <p className="mt-0.5 text-sm finance-number text-hero-foreground/85">
-                  {formatCurrency(selectedMonth.startingBalance, locale)}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs font-medium text-hero-muted-foreground">{t("totalIncome")}</p>
-                <p className="mt-0.5 text-sm finance-number text-hero-positive">
-                  {formatCurrency(selectedMonth.totalIncome, locale)}
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="text-xs font-medium text-hero-muted-foreground">{t("totalExpenses")}</p>
-                <p className="mt-0.5 text-sm finance-number text-hero-negative">
-                  {formatCurrency(selectedMonth.totalExpenses, locale)}
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+            {hasExtraPay ? (
+              <span className="inline-flex items-center rounded-full border border-hero-positive/30 bg-hero-positive/10 px-2.5 py-0.5 text-xs font-medium text-hero-positive">
+                {t("extraPayTag")}
+              </span>
+            ) : null}
+          </div>
 
-        {/* Unified ledger snapshot (hairline dividers, no nested cards) */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <p className="text-xs font-medium text-hero-muted-foreground">{t("netSavings")}</p>
+              <p
+                className={cn(
+                  "mt-1 text-2xl font-medium tracking-[-0.035em] finance-number sm:text-3xl",
+                  savingsPositive ? "text-hero-positive" : "text-hero-negative"
+                )}
+              >
+                {savingsPositive ? "+" : ""}
+                {formatCurrency(selectedMonth.savings, locale)}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs font-medium text-hero-muted-foreground">{t("endingBalance")}</p>
+              <p className="mt-1 text-2xl font-light tracking-[-0.035em] finance-number text-hero-foreground sm:text-3xl">
+                {formatCurrency(selectedMonth.endingBalance, locale)}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3 border-t border-hero-border pt-4">
+            <div>
+              <p className="text-xs font-medium text-hero-muted-foreground">{t("startingBalance")}</p>
+              <p className="mt-0.5 text-sm finance-number text-hero-foreground/90">
+                {formatCurrency(selectedMonth.startingBalance, locale)}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs font-medium text-hero-muted-foreground">{t("totalIncome")}</p>
+              <p className="mt-0.5 text-sm finance-number text-hero-positive">
+                {formatCurrency(selectedMonth.totalIncome, locale)}
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="text-xs font-medium text-hero-muted-foreground">{t("totalExpenses")}</p>
+              <p className="mt-0.5 text-sm finance-number text-hero-negative">
+                {formatCurrency(selectedMonth.totalExpenses, locale)}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Hairline ledger snapshot */}
         <div className="divide-y divide-border/60 px-5">
-          <div className="flex items-center justify-between py-3">
+          <div className="flex items-center justify-between py-2.5">
             <span className="text-xs font-medium text-muted-foreground">{t("ledgerHeading")}</span>
             <span className="text-xs font-medium text-muted-foreground">EUR</span>
           </div>
@@ -264,7 +252,7 @@ export function LandingHeroPreview({ yearPreview }: LandingHeroPreviewProps) {
                 </div>
                 <span
                   className={cn(
-                    "shrink-0 finance-number font-normal",
+                    "shrink-0 finance-number",
                     row.tone === "positive" ? "finance-number-positive" : "text-foreground"
                   )}
                 >
@@ -275,13 +263,13 @@ export function LandingHeroPreview({ yearPreview }: LandingHeroPreviewProps) {
           })}
         </div>
 
-        {/* Quiet AI entry bar linking down to the interactive AI/Telegram/MCP workbench */}
+        {/* Assistant shortcut bar using Gridly's real BotMessageSquare icon */}
         <a
           href="#ai-channels"
-          className="flex items-center justify-between gap-3 border-t border-border/70 bg-muted/40 px-5 py-3 text-xs text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+          className="flex items-center justify-between gap-3 border-t border-border/70 bg-muted/45 px-5 py-3 text-xs text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
         >
           <span className="flex min-w-0 items-center gap-2">
-            <Sparkles className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+            <BotMessageSquare className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
             <kbd className="hidden rounded border border-border bg-card px-1.5 py-0.5 font-mono text-xs text-foreground sm:inline-block">
               ⌘J
             </kbd>

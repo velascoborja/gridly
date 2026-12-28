@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { TAG_COLORS, TAG_COLOR_KEYS } from "@/lib/tags";
 import type { Tag } from "@/lib/types";
@@ -159,26 +160,23 @@ export function TagManagerCard() {
   }
 
   return (
-    <Card className="gap-0 border-primary/20 bg-primary/[0.03] py-0 shadow-featured">
-      <CardHeader className="relative z-10 gap-3 border-b border-border/60 pt-5 shadow-sm">
+    <Card className="gap-0 border-border bg-card py-0 shadow-sm">
+      <CardHeader className="gap-3 border-b border-border/70 py-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded-lg border border-primary/30 bg-primary/10 text-primary">
-                <TagIcon className="size-4" />
-              </span>
+              <TagIcon className="size-4 text-primary" aria-hidden="true" />
               <CardTitle>{t("title")}</CardTitle>
             </div>
             <CardDescription>{t("description")}</CardDescription>
           </div>
-          <div className="inline-flex w-fit items-center gap-1.5 rounded-md border border-primary/15 bg-background px-2 py-1 text-xs font-medium text-primary shadow-sm">
-            <TagIcon className="size-3" />
-            <span>{t("count", { count: tags.length })}</span>
-          </div>
+          <span className="inline-flex w-fit items-center rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-xs font-medium text-muted-foreground finance-number">
+            {t("count", { count: tags.length })}
+          </span>
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-4 bg-background/95 pt-5 pb-5">
+      <CardContent className="space-y-4 pt-5 pb-5">
         {loadError ? (
           <div className="flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/[0.04] p-3 text-sm text-destructive" role="alert">
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
@@ -194,16 +192,29 @@ export function TagManagerCard() {
         ) : null}
 
         {isLoading ? (
-          <div className="flex items-center gap-2 rounded-lg border border-dashed border-border bg-muted/30 p-4 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin text-primary" />
-            <span>{t("loading")}</span>
+          <div className="space-y-3" aria-busy="true" role="status">
+            <span className="sr-only">{t("loading")}</span>
+            {[1, 2, 3].map((row) => (
+              <div key={row} className="grid gap-3 py-2 sm:grid-cols-[minmax(7rem,12rem)_1fr_auto] sm:items-center">
+                <Skeleton className="h-9 w-full" />
+                <div className="flex items-center justify-center gap-1.5">
+                  {[1, 2, 3, 4, 5, 6].map((dot) => (
+                    <Skeleton key={dot} className="size-3.5 rounded-full" />
+                  ))}
+                </div>
+                <div className="hidden items-center justify-end gap-2 sm:flex">
+                  <Skeleton className="h-8 w-20" />
+                  <Skeleton className="size-8" />
+                </div>
+              </div>
+            ))}
           </div>
         ) : tags.length === 0 && !loadError ? (
-          <div className="rounded-lg border border-dashed border-primary/20 bg-primary/[0.03] p-5 text-sm text-muted-foreground">
+          <div className="rounded-md border border-dashed border-border bg-muted/35 p-5 text-sm text-muted-foreground">
             <p>{t("empty")}</p>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="divide-y divide-border/70">
             {tags.map((tag) => {
               const draft = drafts[tag.id];
               const isSaving = savingTagId === tag.id;
@@ -217,7 +228,7 @@ export function TagManagerCard() {
                 <div
                   key={tag.id}
                   className={cn(
-                    "grid rounded-xl border border-border/70 bg-background p-3 shadow-sm transition-shadow hover:shadow-md sm:grid-cols-[minmax(7rem,12rem)_1fr_auto] sm:items-center sm:gap-2",
+                    "grid py-3 first:pt-0 last:pb-0 sm:grid-cols-[minmax(7rem,12rem)_1fr_auto] sm:items-center sm:gap-2",
                     expandedColorTagId === tag.id && "gap-3"
                   )}
                 >
@@ -231,12 +242,12 @@ export function TagManagerCard() {
                       onChange={(event) => updateDraft(tag.id, { name: event.target.value })}
                       disabled={isRowPending}
                       aria-invalid={draft ? draft.name.trim().length === 0 : false}
-                      className="h-9 rounded-lg bg-background text-sm font-medium"
+                      className="h-9 rounded-md bg-background text-sm font-medium"
                     />
                     <button
                       type="button"
                       className={cn(
-                        "flex size-9 shrink-0 items-center justify-center rounded-lg border bg-background shadow-sm transition-all hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:hidden",
+                        "flex size-9 shrink-0 items-center justify-center rounded-md border bg-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:hidden",
                         isRowPending ? "cursor-not-allowed opacity-60" : ""
                       )}
                       style={{ borderColor: TAG_COLORS[draft?.color ?? tag.color].text }}

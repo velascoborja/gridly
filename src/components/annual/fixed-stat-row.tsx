@@ -14,16 +14,34 @@ interface Props {
 
 const KEY_STYLES = {
   home: {
-    dot: { backgroundColor: "rgb(59 130 246 / 0.3)", borderColor: "rgb(59 130 246 / 0.5)" },
-    bar: { backgroundColor: "rgb(59 130 246 / 0.2)", borderColor: "rgb(59 130 246 / 0.4)" },
+    dot: {
+      backgroundColor: "color-mix(in oklch, var(--color-chart-1) 30%, transparent)",
+      borderColor: "color-mix(in oklch, var(--color-chart-1) 50%, transparent)",
+    },
+    bar: {
+      backgroundColor: "color-mix(in oklch, var(--color-chart-1) 20%, transparent)",
+      borderColor: "color-mix(in oklch, var(--color-chart-1) 40%, transparent)",
+    },
   },
   personal: {
-    dot: { backgroundColor: "rgb(245 158 11 / 0.3)", borderColor: "rgb(245 158 11 / 0.5)" },
-    bar: { backgroundColor: "rgb(245 158 11 / 0.2)", borderColor: "rgb(245 158 11 / 0.4)" },
+    dot: {
+      backgroundColor: "color-mix(in oklch, var(--color-chart-4) 30%, transparent)",
+      borderColor: "color-mix(in oklch, var(--color-chart-4) 50%, transparent)",
+    },
+    bar: {
+      backgroundColor: "color-mix(in oklch, var(--color-chart-4) 20%, transparent)",
+      borderColor: "color-mix(in oklch, var(--color-chart-4) 40%, transparent)",
+    },
   },
   recurring: {
-    dot: { backgroundColor: "rgb(100 116 139 / 0.3)", borderColor: "rgb(100 116 139 / 0.5)" },
-    bar: { backgroundColor: "rgb(100 116 139 / 0.2)", borderColor: "rgb(100 116 139 / 0.4)" },
+    dot: {
+      backgroundColor: "color-mix(in oklch, var(--muted-foreground) 30%, transparent)",
+      borderColor: "color-mix(in oklch, var(--muted-foreground) 50%, transparent)",
+    },
+    bar: {
+      backgroundColor: "color-mix(in oklch, var(--muted-foreground) 20%, transparent)",
+      borderColor: "color-mix(in oklch, var(--muted-foreground) 40%, transparent)",
+    },
   },
 } as const;
 
@@ -36,10 +54,10 @@ export function FixedStatRow({ stat, maxAmount }: Props) {
   const styles = KEY_STYLES[stat.key];
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card">
+    <div className="overflow-hidden rounded-md border border-border bg-card">
       <button
         type="button"
-        className="w-full px-4 py-3 text-left"
+        className="w-full px-4 py-3 text-left transition-colors hover:bg-muted/50"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-expanded={isOpen}
       >

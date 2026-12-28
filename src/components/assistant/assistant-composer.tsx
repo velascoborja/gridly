@@ -91,7 +91,7 @@ export function AssistantComposer({
       {isLimitReached && usage?.limitEur !== null && (
         <div
           role="status"
-          className="rounded-lg border border-destructive/25 bg-destructive/[0.06] px-3 py-2 text-xs text-destructive"
+          className="rounded-md border border-destructive/25 bg-destructive/[0.06] px-3 py-2 text-xs text-destructive"
         >
           {t("limitReachedBanner", {
             limit: formatExactCurrency(usage.limitEur, locale),
@@ -106,7 +106,7 @@ export function AssistantComposer({
 
       <div
         className={cn(
-          "flex items-end gap-2 rounded-xl border border-input bg-card shadow-sm transition-colors focus-within:border-primary focus-within:ring-3 focus-within:ring-ring/25",
+          "flex items-end gap-2 rounded-lg border border-input bg-card shadow-sm transition-colors focus-within:border-primary focus-within:ring-3 focus-within:ring-ring/25",
           variant === "desktop" ? "py-1.5 pr-1.5 pl-4" : "py-1 pr-1 pl-3.5",
           isLimitReached && "opacity-70"
         )}
@@ -133,7 +133,7 @@ export function AssistantComposer({
             size="icon"
             onClick={onStop}
             aria-label={t("stop")}
-            className={cn("shrink-0 rounded-lg", variant === "mobile" ? "size-11" : "size-10")}
+            className={cn("shrink-0 rounded-md", variant === "mobile" ? "size-11" : "size-10")}
           >
             <Square className="size-4 fill-current" aria-hidden="true" />
           </Button>
@@ -144,7 +144,7 @@ export function AssistantComposer({
             size="icon"
             disabled={!canSend}
             aria-label={t("send")}
-            className={cn("shrink-0 rounded-lg", variant === "mobile" ? "size-11" : "size-10")}
+            className={cn("shrink-0 rounded-md", variant === "mobile" ? "size-11" : "size-10")}
           >
             <ArrowUp className="size-4" aria-hidden="true" />
           </Button>

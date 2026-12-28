@@ -61,7 +61,7 @@ const setupMobileStepperQuery = "(max-width: 1023px)";
 const isSetupMobileStepper = () =>
   typeof window !== "undefined" && window.matchMedia(setupMobileStepperQuery).matches;
 const setupInputClassName =
-  "h-11 rounded-md border-border px-3 text-sm text-foreground shadow-none focus-visible:ring-primary/20";
+  "h-11 rounded-md border-border px-3 text-sm finance-number text-foreground shadow-none focus-visible:ring-primary/20";
 
 export function SetupPageClient({
   year,
@@ -323,14 +323,14 @@ export function SetupPageClient({
 
   const summaryContent = (
     <div className="space-y-4">
-      <div className="divide-y divide-border rounded-md border border-border bg-card">
+      <div className="divide-y divide-border/70 rounded-md bg-muted/35">
         {summaryRows.map((row) => (
           <div key={row.label} className="flex items-start justify-between gap-4 px-3 py-3">
             <div className="min-w-0 space-y-1">
               <p className="text-xs font-medium text-muted-foreground">{row.label}</p>
               {row.note ? <p className="text-xs leading-5 text-muted-foreground">{row.note}</p> : null}
             </div>
-            <p className="shrink-0 text-right text-sm font-medium tabular-nums text-foreground">
+            <p className="shrink-0 text-right text-sm font-medium finance-number text-foreground">
               {row.value}
             </p>
           </div>
@@ -382,7 +382,7 @@ export function SetupPageClient({
   };
 
   return (
-    <div className="min-h-screen bg-muted/50 px-4 py-6 text-foreground sm:px-6 lg:px-8">
+    <div className="app-atmosphere min-h-dvh px-4 py-6 text-foreground sm:px-6 lg:px-8">
       <div className="mx-auto w-full max-w-7xl space-y-6">
         <header className="rounded-lg border border-border bg-card px-4 py-4 shadow-sm sm:px-5">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -446,7 +446,7 @@ export function SetupPageClient({
                   >
                     <span
                       className={cn(
-                        "flex size-5 shrink-0 items-center justify-center rounded-sm border text-xs tabular-nums",
+                        "flex size-5 shrink-0 items-center justify-center rounded-sm border text-xs finance-number",
                         showOptionalState
                           ? "border-dashed border-primary/35 bg-card text-muted-foreground"
                           : isStepComplete

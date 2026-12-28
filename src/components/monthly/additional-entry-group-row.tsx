@@ -458,7 +458,7 @@ export function AdditionalEntryGroupRow({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-xl border border-primary/20 bg-primary/[0.03] transition-[border-color,background-color,box-shadow,opacity] duration-150",
+        "overflow-hidden rounded-lg border border-primary/20 bg-primary/[0.03] transition-[border-color,background-color,box-shadow,opacity] duration-150",
         group.isCompleted && "border-financial-positive/15 bg-muted/40",
         canAcceptUngroupedExpense && "border-dashed border-primary/55 bg-primary/[0.045]",
         isExpenseDragHovered && "border-solid border-primary bg-primary/[0.09] shadow-raised",
@@ -834,7 +834,7 @@ export function AdditionalEntryGroupRow({
                 stateKey={isEditingEntry ? "editing" : "resting"}
               >
                 {isEditingEntry ? (
-                  <div className="rounded-xl border border-border/70 bg-muted/20 p-1.5">
+                  <div className="rounded-md border border-border/70 bg-muted/20 p-1.5">
                 <EntryFormRow
                   labelValue={editLabel}
                   onLabelChange={setEditLabel}
@@ -1041,7 +1041,7 @@ export function AdditionalEntryGroupRow({
 
           {/* Add entry to group form */}
           {!groupMutationLocked && addingFormOpen ? (
-            <div className="rounded-xl border border-border/70 bg-muted/20 p-1.5" aria-busy={isAdding}>
+            <div className="rounded-md border border-border/70 bg-muted/20 p-1.5" aria-busy={isAdding}>
               <EntryFormRow
                 labelValue={newLabel}
                 onLabelChange={setNewLabel}

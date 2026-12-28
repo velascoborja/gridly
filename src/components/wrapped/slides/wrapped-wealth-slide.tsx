@@ -1,7 +1,6 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { Percent, PiggyBank, TrendingUp } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { formatSavingsRate } from "@/lib/annual-savings-rate";
 import { formatCurrency } from "@/lib/utils";
@@ -17,81 +16,72 @@ const delay = (ms: number) => ({ "--wrapped-delay": `${ms}ms` }) as CSSPropertie
 export function WrappedWealthSlide({ data }: Props) {
   const t = useTranslations("Wrapped.wealth");
   const locale = useLocale();
-  const animatedInvestment = useCountUp(data.totalInvestment, 780);
-  const animatedInterests = useCountUp(data.totalInterests, 780);
-  const animatedWealth = useCountUp(data.totalWealthAdded, 840);
+  const animatedInvestment = useCountUp(data.totalInvestment, 620);
+  const animatedInterests = useCountUp(data.totalInterests, 620);
+  const animatedWealth = useCountUp(data.totalWealthAdded, 680);
 
   return (
-    <div className="flex flex-col gap-5 py-1">
-      <div style={delay(40)} className="animate-wrapped-stagger space-y-1.5">
-        <p className="text-sm font-medium text-hero-accent">{t("kicker")}</p>
-        <h2 className="text-3xl font-light tracking-[-0.04em] text-hero-foreground sm:text-4xl">
-          {t("title")}
-        </h2>
+    <div className="flex flex-col gap-7 py-1">
+      <h2
+        style={delay(0)}
+        className="animate-wrapped-stagger text-3xl font-light tracking-[-0.035em] text-hero-foreground sm:text-4xl"
+      >
+        {t("title")}
+      </h2>
+
+      {/* Editorial hairline ledger for investment & interest */}
+      <div className="divide-y divide-hero-border border-y border-hero-border">
+        {data.totalInvestment > 0 && (
+          <div style={delay(70)} className="animate-wrapped-stagger space-y-2 py-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <p className="text-sm font-medium text-hero-muted-foreground">{t("totalInvested")}</p>
+              {data.investmentRate !== null && (
+                <p className="text-xs font-medium text-hero-accent finance-number">
+                  {t("investmentRateBadge", {
+                    rate: formatSavingsRate(data.investmentRate, locale),
+                  })}
+                </p>
+              )}
+            </div>
+
+            <p className="text-[clamp(2.5rem,10vw,4.25rem)] font-light leading-none tracking-[-0.04em] text-hero-foreground finance-number">
+              {formatCurrency(animatedInvestment, locale)}
+            </p>
+
+            <p className="text-xs text-hero-muted-foreground finance-number">
+              {t("investmentMonths", { count: data.investmentMonths })}
+            </p>
+          </div>
+        )}
+
+        {data.totalInterests > 0 && (
+          <div style={delay(140)} className="animate-wrapped-stagger space-y-2 py-6">
+            <p className="text-sm font-medium text-hero-muted-foreground">{t("interestsEarned")}</p>
+            <p className="text-3xl font-light leading-none tracking-[-0.035em] text-hero-positive finance-number sm:text-5xl">
+              {formatCurrency(animatedInterests, locale)}
+            </p>
+            <p className="text-xs text-hero-muted-foreground finance-number">
+              {t("interestMonths", { count: data.interestMonths })}
+            </p>
+          </div>
+        )}
       </div>
 
-      {data.totalInvestment > 0 && (
-        <div
-          style={delay(140)}
-          className="animate-wrapped-stagger surface-wrapped-card rounded-lg p-5 sm:p-6"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-medium text-hero-muted-foreground">
-              <PiggyBank className="size-4 text-hero-accent" aria-hidden="true" />
-              <span>{t("totalInvested")}</span>
-            </div>
-            {data.investmentRate !== null && (
-              <span className="rounded-full border border-hero-border bg-hero-control/10 px-2.5 py-0.5 text-xs font-medium text-hero-accent finance-number">
-                {t("investmentRateBadge", {
-                  rate: formatSavingsRate(data.investmentRate, locale),
-                })}
-              </span>
-            )}
-          </div>
-
-          <p className="mt-3 text-4xl font-light leading-none tracking-[-0.04em] text-hero-foreground finance-number sm:text-5xl">
-            {formatCurrency(animatedInvestment, locale)}
-          </p>
-
-          <p className="mt-3 text-xs text-hero-muted-foreground">
-            {t("investmentMonths", { count: data.investmentMonths })}
-          </p>
-        </div>
-      )}
-
-      {data.totalInterests > 0 && (
-        <div
-          style={delay(240)}
-          className="animate-wrapped-stagger surface-wrapped-card rounded-lg p-5"
-        >
-          <div className="flex items-center gap-2 text-sm font-medium text-hero-muted-foreground">
-            <Percent className="size-4 text-hero-positive" aria-hidden="true" />
-            <span>{t("interestsEarned")}</span>
-          </div>
-          <p className="mt-2.5 text-3xl font-light leading-none tracking-[-0.04em] text-hero-positive finance-number sm:text-4xl">
-            {formatCurrency(animatedInterests, locale)}
-          </p>
-          <p className="mt-2.5 text-xs text-hero-muted-foreground">
-            {t("interestMonths", { count: data.interestMonths })}
-          </p>
-        </div>
-      )}
-
+      {/* Single matte highlight surface for combined savings + investment */}
       {data.totalInvestment > 0 && data.totalSavings > 0 && (
         <div
-          style={delay(340)}
-          className="animate-wrapped-stagger surface-wrapped-card flex items-center justify-between gap-4 rounded-lg px-5 py-4"
+          style={delay(210)}
+          className="animate-wrapped-stagger surface-wrapped-card flex flex-wrap items-baseline justify-between gap-4 rounded-lg px-5 py-4"
         >
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 text-sm font-medium text-hero-foreground">
-              <TrendingUp className="size-4 shrink-0 text-hero-positive" aria-hidden="true" />
-              <span>{t("combinedWealthTitle")}</span>
-            </div>
-            <p className="mt-1 text-xs text-hero-muted-foreground">
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-sm font-medium text-hero-foreground">
+              {t("combinedWealthTitle")}
+            </p>
+            <p className="text-xs text-hero-muted-foreground">
               {t("combinedWealthDescription")}
             </p>
           </div>
-          <p className="shrink-0 text-2xl font-light tracking-[-0.03em] text-hero-positive finance-number sm:text-3xl">
+          <p className="shrink-0 text-2xl font-light tracking-[-0.035em] text-hero-positive finance-number sm:text-3xl">
             +{formatCurrency(animatedWealth, locale)}
           </p>
         </div>

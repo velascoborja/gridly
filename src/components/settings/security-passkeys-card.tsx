@@ -25,6 +25,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
   SelectContent,
@@ -297,9 +298,22 @@ export function SecurityPasskeysCard() {
         ) : null}
 
         {isLoading ? (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" />
-            <span>{t("loading")}</span>
+          <div className="space-y-5" aria-busy="true" role="status">
+            <span className="sr-only">{t("loading")}</span>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-2">
+                <Skeleton className="h-4 w-40" />
+                <Skeleton className="h-3.5 w-64 max-w-full" />
+              </div>
+              <Skeleton className="h-8 w-28" />
+            </div>
+            <div className="space-y-3 border-t border-border/60 pt-5">
+              <Skeleton className="h-4 w-32" />
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Skeleton className="h-9 w-full sm:max-w-xs" />
+                <Skeleton className="h-9 w-36 shrink-0" />
+              </div>
+            </div>
           </div>
         ) : (
           <>

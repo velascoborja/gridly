@@ -93,9 +93,9 @@ export function EvolutionKpiCards({ summary, estimatedPortfolioValue, returnRate
   ];
 
   return (
-    <div className="mt-5 flex flex-wrap justify-center gap-3">
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
       {cards.map(({ label, value, note, tag, subItems, Icon, className }) => (
-        <Card key={label} className="w-[calc(50%-6px)] border-border/70 bg-card/90 shadow-sm md:w-[calc(33.333%-8px)] xl:w-[calc(20%-9.6px)]">
+        <Card key={label} className="min-w-0 border-border/70 bg-card shadow-sm">
           <CardContent className="p-3 sm:p-4">
             <div className="flex items-start justify-between gap-2">
               <p className="text-xs font-medium leading-4 text-muted-foreground sm:text-sm">{label}</p>

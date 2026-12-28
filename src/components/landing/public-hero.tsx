@@ -1,6 +1,6 @@
 import { useLocale, useTranslations } from "next-intl";
 import Image from "next/image";
-import { CheckCircle2, Info } from "lucide-react";
+import { BotMessageSquare, CheckCircle2, Info, Send, Terminal } from "lucide-react";
 import { Link } from "@/i18n/routing";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { Badge } from "@/components/ui/badge";
@@ -28,7 +28,7 @@ function LanguageSwitch({ currentLocale, ariaLabel }: { currentLocale: string; a
     <div
       role="group"
       aria-label={ariaLabel}
-      className="inline-flex items-center rounded-md border border-border/70 bg-card/80 p-0.5 text-xs"
+      className="inline-flex items-center rounded-md border border-border bg-card p-0.5 text-xs"
     >
       <Link
         href="/"
@@ -70,6 +70,27 @@ export function PublicHero({ accountDeleted = false, authError = false }: Public
   const reconciliationPreview = getLandingReconciliationPreview(yearPreview);
   const evolutionPreview = getLandingEvolutionPreview(yearPreview);
 
+  const heroChannels = [
+    {
+      key: "web",
+      icon: BotMessageSquare,
+      label: t("heroChannels.web"),
+      meta: t("heroChannels.webMeta"),
+    },
+    {
+      key: "telegram",
+      icon: Send,
+      label: t("heroChannels.telegram"),
+      meta: t("heroChannels.telegramMeta"),
+    },
+    {
+      key: "mcp",
+      icon: Terminal,
+      label: t("heroChannels.mcp"),
+      meta: t("heroChannels.mcpMeta"),
+    },
+  ];
+
   const trustItems = [
     { key: "noBank", title: t("trust.noBank.title"), description: t("trust.noBank.description") },
     { key: "security", title: t("trust.security.title"), description: t("trust.security.description") },
@@ -78,9 +99,7 @@ export function PublicHero({ accountDeleted = false, authError = false }: Public
   ];
 
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-background text-foreground">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[36rem] landing-atmosphere" />
-
+    <div className="min-h-dvh bg-background text-foreground">
       <header className="sticky top-0 z-40 app-header-surface">
         <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <Link href="/" className="group inline-flex shrink-0 items-center gap-2">
@@ -89,7 +108,7 @@ export function PublicHero({ accountDeleted = false, authError = false }: Public
               alt="Gridly"
               width={216}
               height={64}
-              className="h-9 w-[122px] transition-transform duration-200 group-hover:-translate-y-0.5 sm:h-10 sm:w-[135px]"
+              className="h-9 w-[122px] sm:h-10 sm:w-[135px]"
               priority
             />
             {process.env.NODE_ENV === "development" && (
@@ -99,8 +118,8 @@ export function PublicHero({ accountDeleted = false, authError = false }: Public
             )}
           </Link>
 
-          <nav aria-label={t("nav.ariaLabel")} className="hidden items-center gap-6 text-sm text-muted-foreground lg:flex">
-            <a href="#ai-channels" className="transition-colors hover:text-foreground">
+          <nav aria-label={t("nav.ariaLabel")} className="hidden items-center gap-7 text-sm text-muted-foreground lg:flex">
+            <a href="#ai-channels" className="font-medium text-foreground transition-colors hover:text-primary">
               {t("nav.ai")}
             </a>
             <a href="#monthly" className="transition-colors hover:text-foreground">
@@ -117,7 +136,7 @@ export function PublicHero({ accountDeleted = false, authError = false }: Public
               href={demoHref}
               className={cn(
                 buttonVariants({ variant: "outline", size: "sm" }),
-                "rounded-md border-primary/30 bg-card/90 px-3 text-primary hover:bg-primary/[0.06] hover:text-primary"
+                "h-8 rounded-md border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted"
               )}
             >
               {t("demoCta")}
@@ -126,97 +145,138 @@ export function PublicHero({ accountDeleted = false, authError = false }: Public
         </div>
       </header>
 
-      <div className="relative z-10 mx-auto w-full max-w-7xl space-y-3 px-4 pt-4 sm:px-6 lg:px-8">
-        {accountDeleted ? (
-          <div className="flex max-w-2xl items-start gap-3 rounded-md border border-financial-positive/40 bg-financial-positive/15 px-4 py-3 text-financial-positive shadow-sm">
-            <CheckCircle2 className="mt-0.5 size-5 shrink-0" />
-            <div className="space-y-1">
-              <p className="text-sm font-medium">{t("accountDeletedTitle")}</p>
-              <p className="text-sm leading-6 text-financial-positive/85">{t("accountDeletedDescription")}</p>
+      {(accountDeleted || authError) ? (
+        <div className="mx-auto w-full max-w-7xl space-y-3 px-4 pt-5 sm:px-6 lg:px-8">
+          {accountDeleted ? (
+            <div className="flex max-w-2xl items-start gap-3 rounded-md border border-financial-positive/35 bg-financial-positive/10 px-4 py-3 text-financial-positive">
+              <CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+              <div className="space-y-1">
+                <p className="text-sm font-medium">{t("accountDeletedTitle")}</p>
+                <p className="text-sm leading-6 text-financial-positive/85">{t("accountDeletedDescription")}</p>
+              </div>
             </div>
-          </div>
-        ) : null}
+          ) : null}
 
-        {authError ? (
-          <div className="flex max-w-2xl items-start gap-3 rounded-md border border-primary/35 bg-card/90 px-4 py-3 text-primary shadow-sm">
-            <Info className="mt-0.5 size-5 shrink-0" />
-            <div className="space-y-1">
-              <p className="text-sm font-medium text-foreground">{t("authErrorTitle")}</p>
-              <p className="text-sm leading-6 text-muted-foreground">{t("authErrorDescription")}</p>
+          {authError ? (
+            <div className="flex max-w-2xl items-start gap-3 rounded-md border border-primary/30 bg-card px-4 py-3 text-primary">
+              <Info className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-foreground">{t("authErrorTitle")}</p>
+                <p className="text-sm leading-6 text-muted-foreground">{t("authErrorDescription")}</p>
+              </div>
             </div>
-          </div>
-        ) : null}
-      </div>
+          ) : null}
+        </div>
+      ) : null}
 
-      <main className="relative z-10 mx-auto w-full max-w-7xl space-y-20 px-4 pb-16 pt-8 sm:px-6 lg:space-y-28 lg:px-8 lg:pb-24 lg:pt-14">
-        {/* 1. Asymmetric Hero */}
-        <section className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,0.92fr)_minmax(24rem,1.08fr)] lg:items-center">
-          <div className="min-w-0 space-y-7">
-            <div className="max-w-2xl space-y-5">
-              <h1 className="text-4xl font-light leading-[1.04] tracking-[-0.04em] text-foreground sm:text-5xl lg:text-6xl">
-                {t("heroTitle")}
-              </h1>
-              <p className="max-w-xl text-base font-light leading-7 text-muted-foreground sm:text-lg">
-                {t("heroDescription")}
+      <main>
+        {/* 1. Asymmetric Hero on clean architectural paper */}
+        <section className="mx-auto w-full max-w-7xl px-4 pb-16 pt-10 sm:px-6 lg:px-8 lg:pb-22 lg:pt-14">
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,0.92fr)_minmax(24rem,1.08fr)] lg:items-center lg:gap-12">
+            <div className="min-w-0 space-y-6">
+              <div className="max-w-xl space-y-4">
+                <h1 className="text-4xl font-light leading-[1.06] tracking-[-0.04em] text-foreground sm:text-5xl">
+                  {t("heroTitle")}
+                </h1>
+                <p className="max-w-[56ch] text-base font-normal leading-7 text-muted-foreground sm:text-lg">
+                  {t("heroDescription")}
+                </p>
+              </div>
+
+              <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+                <GoogleSignInButton
+                  className="w-full sm:w-auto"
+                  buttonClassName="w-full justify-center sm:w-auto"
+                />
+                <Link
+                  href={demoHref}
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "lg" }),
+                    "h-10 w-full justify-center rounded-md border-border bg-card px-5 text-sm font-medium text-foreground hover:bg-muted sm:w-auto"
+                  )}
+                >
+                  {t("heroDemoCta")}
+                </Link>
+              </div>
+
+              {/* Connected AI channels strip right above the fold */}
+              <div className="grid grid-cols-1 gap-2 border-t border-border/70 pt-5 sm:grid-cols-3 sm:gap-4">
+                {heroChannels.map((channel) => {
+                  const Icon = channel.icon;
+                  return (
+                    <a
+                      key={channel.key}
+                      href="#ai-channels"
+                      className="group flex items-start gap-2.5 rounded-md py-1 transition-colors hover:text-primary"
+                    >
+                      <Icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                      <span className="min-w-0">
+                        <span className="block text-xs font-medium text-foreground transition-colors group-hover:text-primary">
+                          {channel.label}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          {channel.meta}
+                        </span>
+                      </span>
+                    </a>
+                  );
+                })}
+              </div>
+
+              <p className="max-w-lg text-xs leading-5 text-muted-foreground">
+                {t("heroNotes")}
               </p>
             </div>
 
-            <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
-              <GoogleSignInButton
-                className="w-full sm:w-auto"
-                buttonClassName="w-full justify-center sm:w-auto"
-              />
-              <Link
-                href={demoHref}
-                className={cn(
-                  buttonVariants({ variant: "outline", size: "lg" }),
-                  "h-10 w-full justify-center rounded-md border-primary/30 bg-card/90 px-5 text-base font-normal text-primary shadow-sm hover:bg-primary/[0.05] hover:text-primary sm:w-auto"
-                )}
-              >
-                {t("heroDemoCta")}
-              </Link>
-            </div>
-
-            <p className="text-xs leading-5 text-muted-foreground">
-              {t("heroNotes")}
-            </p>
+            <LandingHeroPreview yearPreview={yearPreview} />
           </div>
-
-          <LandingHeroPreview yearPreview={yearPreview} />
         </section>
 
-        {/* 2. AI Assistant, Telegram & MCP */}
-        <LandingAiChannels aiPreview={aiPreview} />
+        {/* 2. Flagship Centerpiece: AI Assistant, Telegram Bot & Remote MCP — deep matte navy band */}
+        <section
+          id="ai-channels"
+          className="scroll-mt-20 border-y border-hero-border bg-wrapped-bg py-16 text-hero-foreground sm:py-22 lg:py-26"
+        >
+          <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+            <LandingAiChannels aiPreview={aiPreview} />
+          </div>
+        </section>
 
-        {/* 3. Monthly Workspace & End-of-Month Reconciliation */}
-        <LandingMonthlySection
-          yearPreview={yearPreview}
-          reconciliation={reconciliationPreview}
-        />
+        {/* 3. Monthly Workspace & End-of-Month Reconciliation — open ledger + card */}
+        <section id="monthly" className="scroll-mt-20 mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
+          <LandingMonthlySection
+            yearPreview={yearPreview}
+            reconciliation={reconciliationPreview}
+          />
+        </section>
 
-        {/* 4. Annual Summary & Multi-Year Evolution */}
-        <LandingAnnualEvolution
-          yearPreview={yearPreview}
-          evolutionPreview={evolutionPreview}
-        />
+        {/* 4. Annual Summary & Multi-Year Evolution — quiet tonal band */}
+        <section id="evolution" className="scroll-mt-20 border-t border-border/70 bg-muted/30 py-16 sm:py-20 lg:py-24">
+          <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+            <LandingAnnualEvolution
+              yearPreview={yearPreview}
+              evolutionPreview={evolutionPreview}
+            />
+          </div>
+        </section>
 
-        {/* 5. Privacy, Craftsmanship & Calm Closing CTA */}
-        <section className="space-y-12">
-          <div className="grid gap-8 border-y border-border/70 py-8 sm:grid-cols-2 lg:grid-cols-4">
+        {/* 5. Trust Facts & Clean Architectural Closing Band */}
+        <section className="mx-auto w-full max-w-7xl space-y-12 px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
+          <div className="grid gap-8 border-t border-border/70 pt-10 sm:grid-cols-2 lg:grid-cols-4">
             {trustItems.map((item) => (
               <div key={item.key} className="space-y-1.5">
                 <h3 className="text-sm font-medium text-foreground">{item.title}</h3>
-                <p className="text-sm font-light leading-6 text-muted-foreground">{item.description}</p>
+                <p className="text-sm leading-6 text-muted-foreground">{item.description}</p>
               </div>
             ))}
           </div>
 
-          <div className="flex flex-col gap-6 rounded-lg border border-primary/20 bg-linear-to-b from-primary/[0.06] to-card p-6 shadow-sm sm:p-8 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-6 rounded-lg border border-border bg-card p-7 shadow-sm sm:p-10 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-xl space-y-2">
-              <h2 className="text-2xl font-light tracking-[-0.04em] text-foreground sm:text-3xl">
+              <h2 className="text-2xl font-light tracking-[-0.035em] text-foreground sm:text-3xl">
                 {t("closing.title")}
               </h2>
-              <p className="text-sm font-light leading-6 text-muted-foreground sm:text-base">
+              <p className="text-sm leading-6 text-muted-foreground sm:text-base">
                 {t("closing.description")}
               </p>
             </div>
@@ -229,7 +289,7 @@ export function PublicHero({ accountDeleted = false, authError = false }: Public
                 href={demoHref}
                 className={cn(
                   buttonVariants({ variant: "outline", size: "lg" }),
-                  "h-10 w-full justify-center rounded-md border-primary/30 bg-card/90 px-5 text-base font-normal text-primary shadow-sm hover:bg-primary/[0.05] hover:text-primary sm:w-auto"
+                  "h-10 w-full justify-center rounded-md border-border bg-background px-5 text-sm font-medium text-foreground hover:bg-muted sm:w-auto"
                 )}
               >
                 {t("demoCta")}
@@ -237,20 +297,20 @@ export function PublicHero({ accountDeleted = false, authError = false }: Public
             </div>
           </div>
         </section>
-
-        <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-border/60 pt-8 text-xs font-light text-muted-foreground">
-          <div className="flex flex-wrap items-center gap-4">
-            <span>{t("footer.copyright", { year: new Date().getFullYear() })}</span>
-            <Link href="/privacy" className="transition-colors hover:text-foreground">
-              {t("footer.privacy")}
-            </Link>
-            <Link href="/terms" className="transition-colors hover:text-foreground">
-              {t("footer.terms")}
-            </Link>
-          </div>
-          <LanguageSwitch currentLocale={locale} ariaLabel={t("nav.languageLabel")} />
-        </footer>
       </main>
+
+      <footer className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-4 border-t border-border/70 px-4 py-8 text-xs text-muted-foreground sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-center gap-5">
+          <span>{t("footer.copyright", { year: new Date().getFullYear() })}</span>
+          <Link href="/privacy" className="transition-colors hover:text-foreground">
+            {t("footer.privacy")}
+          </Link>
+          <Link href="/terms" className="transition-colors hover:text-foreground">
+            {t("footer.terms")}
+          </Link>
+        </div>
+        <LanguageSwitch currentLocale={locale} ariaLabel={t("nav.languageLabel")} />
+      </footer>
     </div>
   );
 }

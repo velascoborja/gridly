@@ -68,10 +68,10 @@ export function ShortcutsCard() {
         <CardDescription>{t("description")}</CardDescription>
       </CardHeader>
       <CardContent className="pt-0">
-        <div className="grid grid-cols-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2">
           {groups.map((group) => (
             <Fragment key={group.label}>
-              <div className="col-span-2 pb-1 pt-3 text-xs font-medium text-muted-foreground">
+              <div className="col-span-full pb-1 pt-3 text-xs font-medium text-muted-foreground">
                 {group.label}
               </div>
               {group.shortcuts.map((shortcut) => (

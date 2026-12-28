@@ -100,13 +100,13 @@ export function UserMenu({
           href="/settings"
           onNavigate={handleSettingsNavigate}
           className={cn(
-            "flex w-full items-center justify-center gap-2 rounded-lg border transition-all duration-200",
+            "flex w-full items-center justify-center gap-2 rounded-md border py-2 text-sm font-medium transition-colors",
             active
               ? "border-primary bg-primary text-primary-foreground"
               : "border-border/70 bg-background/85 text-muted-foreground hover:bg-muted hover:text-foreground"
           )}
         >
-          <Settings className="size-4.5" />
+          <Settings className="size-4" aria-hidden="true" />
           {t("settings")}
         </Link>
 
@@ -175,7 +175,7 @@ export function UserMenu({
           size="icon-sm"
           onClick={handleLockNow}
           disabled={locking || pending}
-          className="size-9 rounded-full border-border/70 bg-background/85 text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="size-9 rounded-md border-border/70 bg-background/85 text-muted-foreground hover:bg-muted hover:text-foreground"
           aria-label={tLock("lockNowButton")}
           title={tLock("lockNowButton")}
         >
@@ -187,14 +187,15 @@ export function UserMenu({
         href="/settings"
         onClick={handleSettingsNavigate}
         className={cn(
-          "flex size-9 items-center justify-center rounded-full border transition-all duration-200 hover:shadow-sm",
+          "flex size-9 items-center justify-center rounded-md border transition-colors",
           active
             ? "border-primary bg-primary text-primary-foreground"
             : "border-border/70 bg-background/85 text-muted-foreground hover:bg-muted hover:text-foreground"
         )}
+        aria-label={t("settings")}
         title={t("settings")}
       >
-        <Settings className="size-4.5" />
+        <Settings className="size-4" aria-hidden="true" />
       </Link>
       
       <Dialog>
@@ -202,7 +203,7 @@ export function UserMenu({
           <Button
             variant="outline"
             size="sm"
-            className="h-9 w-9 rounded-full border-border/70 bg-background/85 px-0 sm:h-7 sm:w-auto sm:px-2.5"
+            className="h-9 w-9 rounded-md border-border/70 bg-background/85 px-0 sm:h-7 sm:w-auto sm:px-2.5"
             aria-label={t("logout")}
             title={t("logout")}
           >

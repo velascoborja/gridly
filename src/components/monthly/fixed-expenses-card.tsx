@@ -128,7 +128,7 @@ export function FixedExpensesCard({
         valueClassName={fixedPlanValueClassName(plan.personal, temporalContext)}
       />
       {isPast ? (
-        <div className="-mt-1 flex flex-col gap-1.5 pl-11.5 pr-2 pb-1">
+        <div className="-mt-1 flex flex-col gap-1.5 pl-8.5 pr-2 pb-1">
           <div
             className="h-1.5 overflow-hidden rounded-full bg-primary/10"
             role="img"
@@ -156,7 +156,7 @@ export function FixedExpensesCard({
           </p>
         </div>
       ) : (
-        <p className="-mt-2 pl-11.5 pr-2 text-xs text-muted-foreground tabular-nums">
+        <p className="-mt-2 pl-8.5 pr-2 text-xs text-muted-foreground finance-number">
           {t("personalNet", { amount: formatCurrency(plan.personalNet, locale) })}
         </p>
       )}

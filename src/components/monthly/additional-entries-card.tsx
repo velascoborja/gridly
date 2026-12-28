@@ -472,7 +472,7 @@ export function AdditionalEntriesCard({
               {t(type === "income" ? "descriptionIncome" : "descriptionExpense")}
             </CardDescription>
           </div>
-          <div className="grid shrink-0 justify-items-center rounded-md border border-border/70 bg-background/80 px-2.5 py-1 text-center shadow-sm">
+          <div className="shrink-0 text-right">
             <p className="text-xs font-medium text-muted-foreground">
               {t("total")}
             </p>
@@ -509,7 +509,7 @@ export function AdditionalEntriesCard({
           ) : null}
 
           {!readOnly && addingFormOpen ? (
-            <div className="rounded-xl border border-border/70 bg-muted/20 p-1.5" aria-busy={isAdding}>
+            <div className="rounded-md border border-border/70 bg-muted/20 p-1.5" aria-busy={isAdding}>
               <EntryFormRow
                 labelValue={newLabel}
                 onLabelChange={setNewLabel}
@@ -579,7 +579,7 @@ export function AdditionalEntriesCard({
           ) : null}
 
           {!readOnly && type === "expense" && addingGroupOpen ? (
-            <div className="rounded-xl border border-border/70 bg-muted/20 p-1.5" aria-busy={isAddingGroup}>
+            <div className="rounded-md border border-border/70 bg-muted/20 p-1.5" aria-busy={isAddingGroup}>
               <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
                 <Input
                   className="h-9 min-w-0 text-sm"
@@ -668,7 +668,7 @@ export function AdditionalEntriesCard({
 
         <div className="flex flex-col gap-2">
           {sortedEntries.length === 0 && groups.length === 0 && (readOnly || !addingFormOpen) && (
-            <div className="rounded-xl border border-dashed border-border/70 bg-muted/20 px-3 py-3 text-sm text-muted-foreground">
+            <div className="rounded-md border border-dashed border-border/70 bg-muted/20 px-3 py-3 text-sm text-muted-foreground">
               {t("noEntries")}
             </div>
           )}
@@ -692,7 +692,7 @@ export function AdditionalEntriesCard({
                 stateKey={isEditing ? "editing" : "resting"}
               >
                 {isEditing ? (
-                  <div className="rounded-xl border border-border/70 bg-muted/20 p-1.5">
+                  <div className="rounded-md border border-border/70 bg-muted/20 p-1.5">
                 <EntryFormRow
                   labelValue={editLabel}
                   onLabelChange={setEditLabel}
@@ -835,7 +835,7 @@ export function AdditionalEntriesCard({
                 onDragStart={(event) => handleDragStart(event, entry)}
                 onDragEnd={handleDragEnd}
                 className={cn(
-                  "min-h-10 rounded-xl border border-transparent px-2 py-1.5 transition-[border-color,background-color,box-shadow,opacity] duration-150 hover:border-border/70 hover:bg-muted/40",
+                  "min-h-10 rounded-lg border border-transparent px-2 py-1.5 transition-[border-color,background-color,box-shadow,opacity] duration-150 hover:border-border/70 hover:bg-muted/40",
                   entry.isCompleted && "border-financial-positive/10 bg-muted/45 hover:border-financial-positive/15 hover:bg-muted/55",
                   canMoveEntry(entry) && "cursor-grab active:cursor-grabbing",
                   (deletingId === entry.id || movingEntryId === entry.id) && "pointer-events-none opacity-60",

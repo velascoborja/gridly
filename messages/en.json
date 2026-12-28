@@ -548,18 +548,26 @@
     }
   },
   "Landing": {
-    "heroTitle": "Your finances month by month, on the web or talking to your numbers.",
-    "heroDescription": "Track payslips, extra pay, fixed expenses, bank reconciliation, and multi-year evolution in a clear interface. Ask questions or log entries with the built-in AI assistant, Telegram, or ChatGPT, Claude, Gemini, and any other MCP tool.",
+    "heroTitle": "Your finances month by month, on web, Telegram, or AI.",
+    "heroDescription": "Track payslips, extra pay, fixed expenses, and bank reconciliation on a live balance chain. Query numbers or log entries from the built-in AI assistant, the Telegram bot, or ChatGPT, Claude, and Gemini over MCP.",
     "demoCta": "View demo",
     "heroDemoCta": "Explore demo",
-    "heroNotes": "Interactive demo, no sign-up · Confirmation before every AI write · No bank login required",
+    "heroNotes": "Interactive demo without signing up. Confirmation before every AI write. No bank credentials required.",
+    "heroChannels": {
+      "web": "AI Assistant",
+      "webMeta": "⌘J in-app",
+      "telegram": "Telegram bot",
+      "telegramMeta": "Chat & commands",
+      "mcp": "MCP server",
+      "mcpMeta": "ChatGPT, Claude, Gemini"
+    },
     "accountDeletedTitle": "Account deleted",
     "accountDeletedDescription": "Your account and data have been deleted successfully.",
     "authErrorTitle": "Sign-in cancelled",
     "authErrorDescription": "You are not signed in. You can try again whenever you want.",
     "nav": {
       "ariaLabel": "Page sections",
-      "ai": "AI & channels",
+      "ai": "AI, Telegram & MCP",
       "monthly": "Monthly & balance check",
       "evolution": "Year & evolution",
       "languageLabel": "Language"
@@ -591,9 +599,26 @@
       "assistantAction": "See confirmation"
     },
     "ai": {
-      "title": "Manage your money from the built-in assistant, Telegram, or MCP.",
-      "description": "No guesswork and no blind edits. Every query reads your real balance chain, and every write shows its exact impact before saving.",
+      "title": "Talk to your finances via the AI assistant, Telegram, or MCP.",
+      "description": "One financial engine connected to the tools you already use. Every query reads your live balance chain, and every write previews its exact impact and waits for your approval before saving.",
       "tablistAria": "AI access channels",
+      "channels": {
+        "web": {
+          "title": "Built-in AI assistant",
+          "meta": "⌘J shortcut",
+          "description": "Ask about savings, compare months, or record entries right inside Gridly with a confirmation card before writing."
+        },
+        "telegram": {
+          "title": "Telegram bot",
+          "meta": "Linked in Settings",
+          "description": "Log expenses on the go from your phone, run quick slash commands, and approve every write with inline buttons."
+        },
+        "mcp": {
+          "title": "Remote MCP server",
+          "meta": "OAuth 2.1 & tokens",
+          "description": "Connect ChatGPT, Claude, Gemini, or any MCP client to /api/mcp with read-only or atomic write permissions."
+        }
+      },
       "pillars": {
         "read": {
           "title": "Your real numbers",
@@ -1657,15 +1682,15 @@
       "personalSavedLabel": "Personal budget saved"
     },
     "wealth": {
-      "kicker": "Money at work",
-      "title": "Investments and interest",
+      "kicker": "Investment and interest",
+      "title": "Invested capital and interest",
       "totalInvested": "Total invested",
       "investmentRateBadge": "{rate} of your income",
       "investmentMonths": "{count, plural, one {Invested in # month} other {Invested in # months}}",
       "interestsEarned": "Interest earned",
       "interestMonths": "{count, plural, one {Across # month} other {Across # months}}",
-      "combinedWealthTitle": "Total wealth momentum",
-      "combinedWealthDescription": "Cash savings plus invested contributions"
+      "combinedWealthTitle": "Combined savings and investment",
+      "combinedWealthDescription": "Net cash savings plus capital invested this year"
     },
     "spending": {
       "kicker": "Your spending",
@@ -1679,10 +1704,10 @@
     },
     "archetypes": {
       "investor": "Investment-led year",
-      "consistentSaver": "Steady all year long",
-      "strongGrowth": "Strong savings leap",
-      "steadyProgress": "Finished in the green",
-      "rebuilding": "A year of reset"
+      "consistentSaver": "Steady saving all year",
+      "strongGrowth": "Strong savings growth",
+      "steadyProgress": "Closed in positive territory",
+      "rebuilding": "Transition and reset year"
     },
     "card": {
       "brandTag": "{year} Wrapped",

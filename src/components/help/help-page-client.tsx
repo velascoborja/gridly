@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Sparkles } from "lucide-react";
+import { BookOpen } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { HelpFeatureRow } from "./help-feature-row";
 import { cn } from "@/lib/utils";
@@ -72,12 +72,12 @@ export function HelpPageClient({ telegramEnabled = false }: { telegramEnabled?: 
         <p className="mt-1 text-sm text-muted-foreground">{t("pageSubtitle")}</p>
       </div>
 
-      <div className="flex gap-3 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3.5">
-        <Sparkles className="mt-0.5 size-4 shrink-0 text-primary/60" aria-hidden="true" />
+      <div className="flex gap-3 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3.5">
+        <BookOpen className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
         <p className="text-sm leading-relaxed text-foreground/80">{t("overviewText")}</p>
       </div>
 
-      <div role="tablist" className="flex gap-1 rounded-xl border border-border/50 bg-muted/40 p-1">
+      <div role="tablist" className="flex gap-1 rounded-lg border border-border/50 bg-muted/40 p-1">
         {tabs.map((tab) => (
           <button
             key={tab.id}
@@ -87,7 +87,7 @@ export function HelpPageClient({ telegramEnabled = false }: { telegramEnabled?: 
             aria-controls={`tabpanel-${tab.id}`}
             onClick={() => setActiveTab(tab.id)}
             className={cn(
-              "flex-1 rounded-lg px-3 py-1.5 text-sm font-medium transition-all",
+              "flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
               activeTab === tab.id
                 ? "bg-background text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground"

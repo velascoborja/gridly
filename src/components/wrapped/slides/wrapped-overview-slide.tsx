@@ -31,12 +31,8 @@ function formatSignedPercent(value: number, locale: string): string {
 export function WrappedOverviewSlide({ data }: Props) {
   const t = useTranslations("Wrapped.overview");
   const locale = useLocale();
-  const animatedBalance = useCountUp(data.endingBalance, 760);
-  const animatedSavings = useCountUp(data.totalSavings, 820);
-  const animatedRate = useCountUp(
-    data.savingsRate !== null ? Math.max(0, Math.min(1, data.savingsRate)) : 0,
-    850
-  );
+  const animatedBalance = useCountUp(data.endingBalance, 620);
+  const animatedSavings = useCountUp(data.totalSavings, 680);
 
   const deltaTone =
     data.balanceDelta > 0
@@ -55,116 +51,87 @@ export function WrappedOverviewSlide({ data }: Props) {
   const DeltaIcon =
     data.balanceDelta > 0 ? ArrowUpRight : data.balanceDelta < 0 ? ArrowDownRight : Minus;
 
-  const ringRadius = 38;
-  const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringOffset = ringCircumference * (1 - animatedRate);
+  const clampedRatePct =
+    data.savingsRate !== null
+      ? Math.max(0, Math.min(100, Math.round(data.savingsRate * 100)))
+      : 0;
 
   return (
-    <div className="flex flex-col gap-5 py-1">
-      <div style={delay(40)} className="animate-wrapped-stagger space-y-1.5">
-        <p className="text-sm font-medium text-hero-accent">{t("kicker", { year: data.year })}</p>
-        <h2 className="text-3xl font-light tracking-[-0.04em] text-hero-foreground sm:text-4xl">
-          {t("title")}
-        </h2>
-      </div>
-
-      <div
-        style={delay(140)}
-        className="animate-wrapped-stagger surface-wrapped-card rounded-lg p-5 sm:p-6"
+    <div className="flex flex-col gap-7 py-1">
+      <h2
+        style={delay(0)}
+        className="animate-wrapped-stagger text-2xl font-light tracking-[-0.035em] text-hero-muted-foreground sm:text-3xl"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-medium text-hero-muted-foreground">{t("endingBalance")}</p>
-          <span
-            className={cn(
-              "inline-flex items-center gap-1 rounded-full border border-hero-border bg-hero-control/10 px-2.5 py-0.5 text-xs font-medium finance-number",
-              deltaTone
-            )}
-          >
-            <DeltaIcon className="size-3.5" aria-hidden="true" />
-            {formatSignedCurrency(data.balanceDelta, locale)}
-          </span>
-        </div>
+        {t("title")}
+      </h2>
 
-        <p className="mt-3 text-4xl font-light leading-none tracking-[-0.04em] text-hero-foreground finance-number sm:text-6xl">
+      {/* Primary monumental figure: Ending balance */}
+      <div style={delay(70)} className="animate-wrapped-stagger space-y-3">
+        <p className="text-xs font-medium text-hero-muted-foreground">{t("endingBalance")}</p>
+        <p className="text-[clamp(2.75rem,11vw,4.75rem)] font-light leading-[0.98] tracking-[-0.04em] text-hero-foreground finance-number">
           {formatCurrency(animatedBalance, locale)}
         </p>
 
-        <p className="mt-3 text-xs text-hero-muted-foreground finance-number">
-          {t("startedAt", { amount: formatCurrency(data.startingBalance, locale) })}
-          {data.balanceGrowthPercent !== null && (
-            <>
-              {" · "}
-              <span className={deltaTone}>
-                {formatSignedPercent(data.balanceGrowthPercent, locale)}
-              </span>
-            </>
-          )}
-        </p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm finance-number">
+          <span className={cn("inline-flex items-center gap-1 font-medium", deltaTone)}>
+            <DeltaIcon className="size-4" aria-hidden="true" />
+            {formatSignedCurrency(data.balanceDelta, locale)}
+            {data.balanceGrowthPercent !== null ? (
+              <span>({formatSignedPercent(data.balanceGrowthPercent, locale)})</span>
+            ) : null}
+          </span>
+          <span className="text-xs text-hero-muted-foreground">
+            {t("startedAt", { amount: formatCurrency(data.startingBalance, locale) })}
+          </span>
+        </div>
       </div>
 
+      {/* Hairline-divided 2-column ledger: Net Savings + Savings Rate */}
       <div
-        style={delay(250)}
-        className="animate-wrapped-stagger grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]"
+        style={delay(150)}
+        className="animate-wrapped-stagger grid gap-6 border-y border-hero-border py-6 sm:grid-cols-2 sm:gap-0 sm:divide-x sm:divide-hero-border"
       >
-        <div className="surface-wrapped-card flex flex-col justify-between rounded-lg p-5">
-          <div>
-            <p className="text-sm font-medium text-hero-muted-foreground">{t("totalSavings")}</p>
-            <p
-              className={cn(
-                "mt-2 text-3xl font-light leading-none tracking-[-0.04em] finance-number sm:text-4xl",
-                savingsTone
-              )}
-            >
-              {formatSignedCurrency(animatedSavings, locale)}
-            </p>
-          </div>
-
-          <p className="mt-3 text-xs text-hero-muted-foreground finance-number">
+        <div className="space-y-2 sm:pr-6">
+          <p className="text-xs font-medium text-hero-muted-foreground">{t("totalSavings")}</p>
+          <p
+            className={cn(
+              "text-3xl font-light leading-none tracking-[-0.035em] finance-number sm:text-4xl",
+              savingsTone
+            )}
+          >
+            {formatSignedCurrency(animatedSavings, locale)}
+          </p>
+          <p className="text-xs text-hero-muted-foreground finance-number">
             {t("monthlyAverage", { amount: formatSignedCurrency(data.avgMonthlySavings, locale) })}
           </p>
         </div>
 
-        <div className="surface-wrapped-card flex items-center gap-4 rounded-lg p-5 sm:flex-col sm:justify-center sm:px-6">
-          <div className="relative flex size-24 shrink-0 items-center justify-center">
-            <svg viewBox="0 0 92 92" className="-rotate-90 size-24" aria-hidden="true">
-              <circle
-                cx="46"
-                cy="46"
-                r={ringRadius}
-                fill="none"
-                stroke="var(--wrapped-track)"
-                strokeWidth="6"
-              />
-              <circle
-                cx="46"
-                cy="46"
-                r={ringRadius}
-                fill="none"
-                stroke={data.totalSavings < 0 ? "var(--hero-negative)" : "var(--hero-positive)"}
-                strokeWidth="6"
-                strokeLinecap="round"
-                strokeDasharray={ringCircumference}
-                strokeDashoffset={ringOffset}
-              />
-            </svg>
-            <span className="absolute text-base font-medium text-hero-foreground finance-number">
-              {data.savingsRate !== null ? formatSavingsRate(data.savingsRate, locale) : "—"}
-            </span>
+        <div className="space-y-2.5 sm:pl-6">
+          <p className="text-xs font-medium text-hero-muted-foreground">{t("savingsRate")}</p>
+          <p className="text-3xl font-light leading-none tracking-[-0.035em] text-hero-foreground finance-number sm:text-4xl">
+            {data.savingsRate !== null ? formatSavingsRate(data.savingsRate, locale) : "—"}
+          </p>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-wrapped-track">
+            <div
+              style={{ width: `${clampedRatePct}%`, ...delay(220) }}
+              className={cn(
+                "animate-wrapped-bar-x h-full rounded-full",
+                data.totalSavings < 0 ? "bg-hero-negative" : "bg-hero-positive"
+              )}
+            />
           </div>
-          <div className="sm:text-center">
-            <p className="text-sm font-medium text-hero-foreground">{t("savingsRate")}</p>
-            <p className="mt-0.5 text-xs text-hero-muted-foreground">{t("savingsRateHint")}</p>
-          </div>
+          <p className="text-xs text-hero-muted-foreground">{t("savingsRateHint")}</p>
         </div>
       </div>
 
+      {/* Quiet inline comparison metadata */}
       {(data.comparison.previousYear || data.comparison.savingsVsAverageDiff !== null) && (
         <div
-          style={delay(360)}
-          className="animate-wrapped-stagger flex flex-wrap gap-2"
+          style={delay(230)}
+          className="animate-wrapped-stagger flex flex-wrap gap-x-6 gap-y-2 text-xs text-hero-muted-foreground finance-number"
         >
           {data.comparison.previousYear && (
-            <div className="surface-wrapped-card rounded-md px-3.5 py-2 text-xs text-hero-muted-foreground finance-number">
+            <p>
               {t("vsPreviousYear", { year: data.comparison.previousYear.year })}{" "}
               <span
                 className={cn(
@@ -178,10 +145,10 @@ export function WrappedOverviewSlide({ data }: Props) {
               >
                 {formatSignedCurrency(data.comparison.previousYear.savingsDiff, locale)}
               </span>
-            </div>
+            </p>
           )}
           {data.comparison.savingsVsAverageDiff !== null && (
-            <div className="surface-wrapped-card rounded-md px-3.5 py-2 text-xs text-hero-muted-foreground finance-number">
+            <p>
               {t("vsAverage")}{" "}
               <span
                 className={cn(
@@ -195,7 +162,7 @@ export function WrappedOverviewSlide({ data }: Props) {
               >
                 {formatSignedCurrency(data.comparison.savingsVsAverageDiff, locale)}
               </span>
-            </div>
+            </p>
           )}
         </div>
       )}

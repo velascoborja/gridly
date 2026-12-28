@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { MCP_TOKEN_NAME_MAX_LENGTH, type McpTokenScope } from "@/lib/mcp-tokens";
 import { PasskeyClientError, fetchWithStepUp } from "@/lib/client/passkey-client";
 import { OAuthGrantsSection } from "./oauth-grants-section";
@@ -254,9 +255,21 @@ export function McpTokensCard() {
         </form>
 
         {isLoading ? (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin text-primary" />
-            <span>{t("loading")}</span>
+          <div className="divide-y divide-border/60 border-t border-border/60" aria-busy="true" role="status">
+            <span className="sr-only">{t("loading")}</span>
+            {[1, 2].map((row) => (
+              <div key={row} className="flex items-center justify-between gap-3 py-3">
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-5 w-14 rounded-full" />
+                  </div>
+                  <Skeleton className="h-3 w-24" />
+                  <Skeleton className="h-3 w-48 max-w-full" />
+                </div>
+                <Skeleton className="size-8 shrink-0" />
+              </div>
+            ))}
           </div>
         ) : tokens.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("empty")}</p>

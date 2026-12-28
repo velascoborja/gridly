@@ -38,7 +38,7 @@ export function PublicDemoShell({
       </header>
 
       <main className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pb-10 pt-4 sm:px-6 lg:px-8">
-        <Card className="border-border/70 shadow-featured">
+        <Card className="border-border/70 shadow-sm">
           <CardContent className="space-y-2 px-6 py-6 sm:px-8">
             <h1 className="text-3xl font-light tracking-[-0.04em] text-foreground sm:text-4xl">
               {title}

@@ -24,17 +24,17 @@ export function TagStatRow({ stat, maxAmount }: Props) {
 
   const dotStyle = tagColor
     ? { backgroundColor: tagColor.bg, borderColor: tagColor.border }
-    : { backgroundColor: "#d1d5db", borderColor: "#9ca3af" };
+    : { backgroundColor: "var(--border)", borderColor: "var(--muted-foreground)" };
 
   const barFillStyle = tagColor
     ? { backgroundColor: tagColor.bg, borderColor: tagColor.border, width: `${barWidth}%` }
-    : { backgroundColor: "#e5e7eb", borderColor: "#d1d5db", width: `${barWidth}%` };
+    : { backgroundColor: "var(--muted)", borderColor: "var(--border)", width: `${barWidth}%` };
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card">
+    <div className="overflow-hidden rounded-md border border-border bg-card">
       <button
         type="button"
-        className="w-full px-4 py-3 text-left"
+        className="w-full px-4 py-3 text-left transition-colors hover:bg-muted/50"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-expanded={isOpen}
       >

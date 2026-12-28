@@ -25,14 +25,15 @@ export function GoogleSignInButton({ className, buttonClassName, redirectTo = "/
         type="submit" 
         size="lg" 
         className={cn(
-          "group relative flex h-10 items-center gap-3 rounded-md px-5 text-base font-normal shadow-featured transition-[background-color,box-shadow,transform] duration-200 active:scale-[0.98] motion-reduce:active:scale-100",
+          "group relative flex h-10 items-center gap-3 rounded-md px-5 text-sm font-medium shadow-sm transition-[background-color,box-shadow,transform] duration-150 active:scale-[0.97] motion-reduce:active:scale-100",
           buttonClassName,
         )}
       >
         <svg 
           viewBox="0 0 24 24" 
-          className="size-4 fill-current text-primary-foreground/90 transition-transform duration-200 group-hover:scale-110 motion-reduce:group-hover:scale-100"
+          className="size-4 fill-current text-primary-foreground/90"
           xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
         >
           <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
           <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-1 .67-2.28 1.07-3.71 1.07-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />

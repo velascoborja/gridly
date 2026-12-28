@@ -58,28 +58,28 @@ export function EvolutionDetailTable({ metrics, historicalYears, onEditHistorica
   };
 
   return (
-    <Card className="border-border/70 bg-card/90 shadow-sm">
+    <Card className="border-border/70 bg-card shadow-sm">
       <CardHeader className="space-y-1 pb-2">
         <CardTitle>{t("title")}</CardTitle>
         <p className="text-sm leading-5 text-muted-foreground">{t("description")}</p>
       </CardHeader>
-      <CardContent className="pt-0">
-        <div className="overflow-x-auto rounded-lg border border-border/60">
+      <CardContent className="px-0 pt-0">
+        <div className="overflow-x-auto border-t border-border/60">
           <table className="min-w-[1040px] w-full text-left text-sm">
             <thead className="bg-muted/40 text-xs font-medium text-muted-foreground">
               <tr>
-                <th className="px-3 py-3 font-medium text-center">{t("sourceLabel")}</th>
-                <th className="px-3 py-3 font-medium text-center">{t("year")}</th>
-                <th className="px-3 py-3 font-medium text-center">{t("startingBalance")}</th>
-                <th className="px-3 py-3 font-medium text-center">{t("finalBalance")}</th>
-                <th className="px-3 py-3 font-medium text-center">{t("savedAmount")}</th>
-                <th className="px-3 py-3 font-medium text-center">{t("investedAmount")}</th>
-                <th className="px-3 py-3 font-medium text-center">{t("accumulatedInvested")}</th>
-                <th className="px-3 py-3 font-medium text-center">{t("totalIncome")}</th>
-                <th className="px-3 py-3 font-medium text-center">{t("totalExpenses")}</th>
-                <th className="px-3 py-3 font-medium text-center">{t("savingsRate")}</th>
-                <th className="px-3 py-3 font-medium text-center">{t("interestEarned")}</th>
-                <th className="px-3 py-3 font-medium text-center">{t("actions")}</th>
+                <th className="py-3 pl-5 pr-3 text-left font-medium">{t("sourceLabel")}</th>
+                <th className="px-3 py-3 text-left font-medium">{t("year")}</th>
+                <th className="px-3 py-3 text-right font-medium">{t("startingBalance")}</th>
+                <th className="px-3 py-3 text-right font-medium">{t("finalBalance")}</th>
+                <th className="px-3 py-3 text-right font-medium">{t("savedAmount")}</th>
+                <th className="px-3 py-3 text-right font-medium">{t("investedAmount")}</th>
+                <th className="px-3 py-3 text-right font-medium">{t("accumulatedInvested")}</th>
+                <th className="px-3 py-3 text-right font-medium">{t("totalIncome")}</th>
+                <th className="px-3 py-3 text-right font-medium">{t("totalExpenses")}</th>
+                <th className="px-3 py-3 text-right font-medium">{t("savingsRate")}</th>
+                <th className="px-3 py-3 text-right font-medium">{t("interestEarned")}</th>
+                <th className="py-3 pl-3 pr-5 text-right font-medium">{t("actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
@@ -87,23 +87,23 @@ export function EvolutionDetailTable({ metrics, historicalYears, onEditHistorica
                 const historicalYear = metric.source === "historical" ? historicalByYear.get(metric.year) : undefined;
 
                 return (
-                  <tr key={`${metric.source}-${metric.year}`} className="bg-card/70">
-                    <td className="px-3 py-3 text-center text-muted-foreground">{t(`source.${metric.source}`)}</td>
-                    <td className="px-3 py-3 text-center font-medium text-foreground">{metric.year}</td>
-                    <td className="px-3 py-3 text-center finance-number">{formatCurrency(metric.startingBalance, locale)}</td>
-                    <td className="px-3 py-3 text-center finance-number">{formatCurrency(metric.finalBalance, locale)}</td>
-                    <td className="px-3 py-3 text-center finance-number">{formatCurrency(metric.savedAmount, locale)}</td>
-                    <td className="px-3 py-3 text-center finance-number">{formatCurrency(metric.investedAmount, locale)}</td>
-                    <td className="px-3 py-3 text-center finance-number">{formatCurrency(metric.accumulatedInvested, locale)}</td>
-                    <td className="px-3 py-3 text-center finance-number">{formatOptionalCurrency(metric.totalIncome, locale, t("notAvailable"))}</td>
-                    <td className="px-3 py-3 text-center finance-number">{formatOptionalCurrency(metric.totalExpenses, locale, t("notAvailable"))}</td>
-                    <td className="px-3 py-3 text-center finance-number">
+                  <tr key={`${metric.source}-${metric.year}`} className="transition-colors hover:bg-muted/50">
+                    <td className="py-3 pl-5 pr-3 text-left text-muted-foreground">{t(`source.${metric.source}`)}</td>
+                    <td className="px-3 py-3 text-left font-medium finance-number text-foreground">{metric.year}</td>
+                    <td className="px-3 py-3 text-right finance-number">{formatCurrency(metric.startingBalance, locale)}</td>
+                    <td className="px-3 py-3 text-right finance-number">{formatCurrency(metric.finalBalance, locale)}</td>
+                    <td className="px-3 py-3 text-right finance-number">{formatCurrency(metric.savedAmount, locale)}</td>
+                    <td className="px-3 py-3 text-right finance-number">{formatCurrency(metric.investedAmount, locale)}</td>
+                    <td className="px-3 py-3 text-right finance-number">{formatCurrency(metric.accumulatedInvested, locale)}</td>
+                    <td className="px-3 py-3 text-right finance-number">{formatOptionalCurrency(metric.totalIncome, locale, t("notAvailable"))}</td>
+                    <td className="px-3 py-3 text-right finance-number">{formatOptionalCurrency(metric.totalExpenses, locale, t("notAvailable"))}</td>
+                    <td className="px-3 py-3 text-right finance-number">
                       {metric.savingsRate === null ? t("notAvailable") : formatPercent(metric.savingsRate, locale)}
                     </td>
-                    <td className="px-3 py-3 text-center finance-number">{formatCurrency(metric.interestsEarned, locale)}</td>
-                    <td className="px-3 py-3 text-center">
+                    <td className="px-3 py-3 text-right finance-number">{formatCurrency(metric.interestsEarned, locale)}</td>
+                    <td className="py-3 pl-3 pr-5 text-right">
                       {historicalYear ? (
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center justify-end gap-1">
                           <Button
                             type="button"
                             variant="ghost"

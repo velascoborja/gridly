@@ -234,7 +234,7 @@ export function AssistantMessages({
           return (
             <div
               key={message.id}
-              className="max-w-[85%] self-end rounded-xl bg-muted px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap text-foreground"
+              className="max-w-[85%] self-end rounded-lg bg-muted px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap text-foreground"
             >
               {text}
             </div>
@@ -331,7 +331,7 @@ export function AssistantMessages({
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-xl border border-destructive/25 bg-destructive/[0.05] px-3.5 py-2.5 text-xs text-destructive"
+          className="flex items-start gap-2 rounded-lg border border-destructive/25 bg-destructive/[0.05] px-3.5 py-2.5 text-xs text-destructive"
         >
           <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{t("genericError")}</span>

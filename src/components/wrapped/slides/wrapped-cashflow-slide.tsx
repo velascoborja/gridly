@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
-import { Gift, PiggyBank } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { formatSavingsRate } from "@/lib/annual-savings-rate";
 import { cn, formatCurrency } from "@/lib/utils";
@@ -20,8 +19,8 @@ const delay = (ms: number) => ({ "--wrapped-delay": `${ms}ms` }) as CSSPropertie
 export function WrappedCashflowSlide({ data, onInteract }: Props) {
   const t = useTranslations("Wrapped.cashflow");
   const locale = useLocale();
-  const animatedIncome = useCountUp(data.totalIncome, 760);
-  const animatedExpenses = useCountUp(data.totalExpenses, 760);
+  const animatedIncome = useCountUp(data.totalIncome, 620);
+  const animatedExpenses = useCountUp(data.totalExpenses, 620);
 
   const segments: Array<{
     key: SegmentKey;
@@ -44,8 +43,8 @@ export function WrappedCashflowSlide({ data, onInteract }: Props) {
       label: t("variable"),
       amount: data.fixedVsVariable.variableTotal,
       share: data.fixedVsVariable.variableShare,
-      barClass: "bg-decorative-magenta/85",
-      dotClass: "bg-decorative-magenta",
+      barClass: "bg-hero-accent",
+      dotClass: "bg-hero-accent",
     },
     ...(data.fixedVsVariable.investmentTotal > 0
       ? [
@@ -54,7 +53,7 @@ export function WrappedCashflowSlide({ data, onInteract }: Props) {
             label: t("investment"),
             amount: data.fixedVsVariable.investmentTotal,
             share: data.fixedVsVariable.investmentShare,
-            barClass: "bg-hero-positive/85",
+            barClass: "bg-hero-positive",
             dotClass: "bg-hero-positive",
           },
         ]
@@ -62,35 +61,37 @@ export function WrappedCashflowSlide({ data, onInteract }: Props) {
   ];
 
   const [activeSegment, setActiveSegment] = useState<SegmentKey>(segments[0]?.key ?? "fixed");
-  const selected = segments.find((item) => item.key === activeSegment) ?? segments[0];
 
   const maxFlow = Math.max(1, data.totalIncome, data.totalExpenses);
   const incomePct = Math.round((data.totalIncome / maxFlow) * 100);
   const expensePct = Math.round((data.totalExpenses / maxFlow) * 100);
 
-  return (
-    <div className="flex flex-col gap-5 py-1">
-      <div style={delay(40)} className="animate-wrapped-stagger space-y-1.5">
-        <p className="text-sm font-medium text-hero-accent">{t("kicker")}</p>
-        <h2 className="text-3xl font-light tracking-[-0.04em] text-hero-foreground sm:text-4xl">
-          {t("title")}
-        </h2>
-      </div>
+  const handleSelectSegment = (key: SegmentKey) => {
+    setActiveSegment(key);
+    onInteract();
+  };
 
-      <div
-        style={delay(130)}
-        className="animate-wrapped-stagger surface-wrapped-card space-y-4 rounded-lg p-5"
+  return (
+    <div className="flex flex-col gap-7 py-1">
+      <h2
+        style={delay(0)}
+        className="animate-wrapped-stagger text-3xl font-light tracking-[-0.035em] text-hero-foreground sm:text-4xl"
       >
+        {t("title")}
+      </h2>
+
+      {/* Unboxed proportional income vs expenses comparison */}
+      <div style={delay(70)} className="animate-wrapped-stagger space-y-5">
         <div className="space-y-2">
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-sm font-medium text-hero-muted-foreground">{t("income")}</span>
-            <span className="text-2xl font-light tracking-[-0.03em] text-hero-positive finance-number">
+            <span className="text-3xl font-light tracking-[-0.035em] text-hero-positive finance-number sm:text-4xl">
               {formatCurrency(animatedIncome, locale)}
             </span>
           </div>
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-wrapped-track">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-wrapped-track">
             <div
-              style={{ width: `${incomePct}%`, ...delay(220) }}
+              style={{ width: `${incomePct}%`, ...delay(140) }}
               className="animate-wrapped-bar-x h-full rounded-full bg-hero-positive"
             />
           </div>
@@ -99,123 +100,105 @@ export function WrappedCashflowSlide({ data, onInteract }: Props) {
         <div className="space-y-2">
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-sm font-medium text-hero-muted-foreground">{t("expenses")}</span>
-            <span className="text-2xl font-light tracking-[-0.03em] text-hero-foreground finance-number">
+            <span className="text-3xl font-light tracking-[-0.035em] text-hero-foreground finance-number sm:text-4xl">
               {formatCurrency(animatedExpenses, locale)}
             </span>
           </div>
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-wrapped-track">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-wrapped-track">
             <div
-              style={{ width: `${expensePct}%`, ...delay(300) }}
+              style={{ width: `${expensePct}%`, ...delay(200) }}
               className="animate-wrapped-bar-x h-full rounded-full bg-hero-accent"
             />
           </div>
         </div>
       </div>
 
+      {/* Expense mix segmented bar + unified interactive ledger rows (zero duplicate button cards) */}
       <div
-        style={delay(240)}
-        className="animate-wrapped-stagger surface-wrapped-card space-y-4 rounded-lg p-5"
+        style={delay(160)}
+        className="animate-wrapped-stagger space-y-4 border-t border-hero-border pt-6"
       >
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-baseline justify-between gap-2">
           <p className="text-sm font-medium text-hero-foreground">{t("expenseMixTitle")}</p>
           <p className="text-xs text-hero-muted-foreground">{t("tapSegmentHint")}</p>
         </div>
 
-        <div className="flex h-4 w-full overflow-hidden rounded-full bg-wrapped-track">
+        <div className="flex h-3 w-full overflow-hidden rounded-full bg-wrapped-track">
           {segments.map((segment, index) => (
             <button
               key={segment.key}
               type="button"
-              onClick={() => {
-                setActiveSegment(segment.key);
-                onInteract();
-              }}
+              onClick={() => handleSelectSegment(segment.key)}
               aria-pressed={activeSegment === segment.key}
               aria-label={`${segment.label}: ${formatCurrency(segment.amount, locale)}`}
               style={{
                 width: `${Math.max(segment.share * 100, segment.amount > 0 ? 4 : 0)}%`,
-                ...delay(280 + index * 70),
+                ...delay(200 + index * 50),
               }}
               className={cn(
                 "animate-wrapped-bar-x h-full transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hero-foreground",
                 segment.barClass,
-                activeSegment === segment.key ? "opacity-100" : "opacity-55 hover:opacity-85"
+                activeSegment === segment.key ? "opacity-100" : "opacity-45 hover:opacity-80"
               )}
             />
           ))}
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="divide-y divide-hero-border border-y border-hero-border">
           {segments.map((segment) => {
             const isSelected = segment.key === activeSegment;
             return (
               <button
                 key={segment.key}
                 type="button"
-                onClick={() => {
-                  setActiveSegment(segment.key);
-                  onInteract();
-                }}
+                onClick={() => handleSelectSegment(segment.key)}
                 aria-pressed={isSelected}
                 className={cn(
-                  "rounded-md border px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hero-accent",
-                  isSelected
-                    ? "border-hero-accent/50 bg-hero-control/12"
-                    : "border-hero-border bg-hero-control/5 hover:bg-hero-control/10"
+                  "flex w-full items-center justify-between gap-4 px-2 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hero-accent",
+                  isSelected ? "bg-hero-control/8" : "hover:bg-hero-control/5"
                 )}
               >
-                <div className="flex items-center gap-1.5">
-                  <span className={cn("size-2 shrink-0 rounded-full", segment.dotClass)} />
-                  <span className="truncate text-xs font-medium text-hero-muted-foreground">
+                <span className="flex items-center gap-2.5 text-sm">
+                  <span className={cn("size-2.5 shrink-0 rounded-full", segment.dotClass)} />
+                  <span className={cn(isSelected ? "font-medium text-hero-foreground" : "text-hero-muted-foreground")}>
                     {segment.label}
                   </span>
-                </div>
-                <p className="mt-1 text-sm font-medium text-hero-foreground finance-number">
-                  {formatSavingsRate(segment.share, locale)}
-                </p>
+                </span>
+                <span className="flex items-baseline gap-4 finance-number">
+                  <span className="text-xs text-hero-muted-foreground">
+                    {formatSavingsRate(segment.share, locale)}
+                  </span>
+                  <span className={cn("text-sm", isSelected ? "font-medium text-hero-foreground" : "text-hero-foreground/80")}>
+                    {formatCurrency(segment.amount, locale)}
+                  </span>
+                </span>
               </button>
             );
           })}
         </div>
-
-        {selected && (
-          <div className="flex items-baseline justify-between border-t border-hero-border pt-3 text-sm">
-            <span className="text-hero-muted-foreground">{selected.label}</span>
-            <span className="font-medium text-hero-foreground finance-number">
-              {formatCurrency(selected.amount, locale)}
-            </span>
-          </div>
-        )}
       </div>
 
+      {/* Quiet contextual footnote for extra payslips & personal budget saved */}
       {(data.extraPaysTotal > 0 || data.personalBudgetSaved > 0) && (
         <div
-          style={delay(360)}
-          className="animate-wrapped-stagger grid gap-2.5 sm:grid-cols-2"
+          style={delay(240)}
+          className="animate-wrapped-stagger flex flex-wrap gap-x-8 gap-y-2 text-xs text-hero-muted-foreground"
         >
           {data.extraPaysTotal > 0 && (
-            <div className="surface-wrapped-card flex items-center gap-3 rounded-lg px-4 py-3">
-              <Gift className="size-4 shrink-0 text-hero-accent" aria-hidden="true" />
-              <div className="min-w-0">
-                <p className="text-xs text-hero-muted-foreground">
-                  {t("extraPaysLabel", { count: data.extraPaysCount })}
-                </p>
-                <p className="text-sm font-medium text-hero-foreground finance-number">
-                  {formatCurrency(data.extraPaysTotal, locale)}
-                </p>
-              </div>
-            </div>
+            <p>
+              {t("extraPaysLabel", { count: data.extraPaysCount })}{" "}
+              <span className="font-medium text-hero-foreground finance-number">
+                {formatCurrency(data.extraPaysTotal, locale)}
+              </span>
+            </p>
           )}
           {data.personalBudgetSaved > 0 && (
-            <div className="surface-wrapped-card flex items-center gap-3 rounded-lg px-4 py-3">
-              <PiggyBank className="size-4 shrink-0 text-hero-positive" aria-hidden="true" />
-              <div className="min-w-0">
-                <p className="text-xs text-hero-muted-foreground">{t("personalSavedLabel")}</p>
-                <p className="text-sm font-medium text-hero-positive finance-number">
-                  {formatCurrency(data.personalBudgetSaved, locale)}
-                </p>
-              </div>
-            </div>
+            <p>
+              {t("personalSavedLabel")}{" "}
+              <span className="font-medium text-hero-positive finance-number">
+                {formatCurrency(data.personalBudgetSaved, locale)}
+              </span>
+            </p>
           )}
         </div>
       )}

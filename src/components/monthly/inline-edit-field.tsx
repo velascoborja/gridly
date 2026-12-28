@@ -151,7 +151,7 @@ export function InlineEditField({
   return (
     <div
       className={cn(
-        "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-2 py-1.5 transition-colors hover:bg-muted/30",
+        "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md px-2 py-1.5 transition-colors hover:bg-muted/30",
         isRowInteractive && "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
         className,
       )}
@@ -173,7 +173,7 @@ export function InlineEditField({
         <span className="flex min-w-0 items-center gap-2.5">
           <span
             aria-hidden="true"
-            className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary [&_svg]:size-3.5"
+            className="inline-flex size-4 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4"
           >
             {icon}
           </span>
@@ -190,7 +190,7 @@ export function InlineEditField({
           <div className="relative min-w-0">
             <input
               ref={inputRef}
-              className={`h-10 w-full min-w-0 rounded-md border bg-background px-3 pr-8 text-right text-sm outline-none transition-colors focus:ring-4 focus:ring-ring/20 ${error ? "border-destructive" : "border-border"}`}
+              className={`h-10 w-full min-w-0 rounded-md border bg-background px-3 pr-8 text-right text-sm finance-number outline-none transition-colors focus:ring-4 focus:ring-ring/20 ${error ? "border-destructive" : "border-border"}`}
               value={inputVal}
               onChange={(e) => {
                 setInputVal(sanitizeNumericInput(e.target.value));
@@ -273,7 +273,7 @@ export function InlineEditField({
           id={hintId}
           className={cn(
             "col-span-2 text-xs text-muted-foreground",
-            editing ? "-mt-1" : cn("-mt-2", icon && "pl-9.5"),
+            editing ? "-mt-1" : cn("-mt-2", icon && "pl-6.5"),
           )}
         >
           {hint}

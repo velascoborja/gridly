@@ -36,7 +36,7 @@ export function RecurringExpenseTemplateEditor({
   };
 
   return (
-    <section className="rounded-2xl border border-border/70 bg-muted/20 p-4">
+    <section className="rounded-lg border border-border/70 bg-muted/20 p-4">
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-1">
           <h3 className="text-sm font-medium text-foreground">{title}</h3>
@@ -57,7 +57,7 @@ export function RecurringExpenseTemplateEditor({
 
       <div className="mt-4 space-y-2">
         {entries.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border/70 bg-background/50 px-3 py-3 text-sm text-muted-foreground">
+          <div className="rounded-md border border-dashed border-border/70 bg-background/50 px-3 py-3 text-sm text-muted-foreground">
             {t("empty")}
           </div>
         ) : null}
@@ -84,7 +84,7 @@ export function RecurringExpenseTemplateEditor({
                 }}
                 aria-invalid={!isValidRecurringExpenseAmount(entry.amount) || undefined}
                 aria-describedby={!isValidRecurringExpenseAmount(entry.amount) ? `recurring-amount-error-${index}` : undefined}
-                className={cn("h-10 text-right text-sm", showCurrencySuffix && "pr-8")}
+                className={cn("h-10 text-right text-sm finance-number", showCurrencySuffix && "pr-8")}
               />
               {showCurrencySuffix ? (
                 <span

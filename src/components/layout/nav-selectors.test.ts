@@ -37,8 +37,8 @@ test("landing messages include localized public copy for web, AI, Telegram and M
   const spanish = JSON.parse(readFileSync(new URL("../../../messages/es.json", import.meta.url), "utf8"));
   const english = JSON.parse(readFileSync(new URL("../../../messages/en.json", import.meta.url), "utf8"));
 
-  assert.equal(spanish.Landing.heroTitle, "Tus finanzas mes a mes, en la web o hablando con tus números.");
-  assert.equal(english.Landing.heroTitle, "Your finances month by month, on the web or talking to your numbers.");
+  assert.equal(spanish.Landing.heroTitle, "Tus finanzas mes a mes, en la web, Telegram o tu IA.");
+  assert.equal(english.Landing.heroTitle, "Your finances month by month, on web, Telegram, or AI.");
   assert.equal(spanish.Landing.annualEvolution.annual.extraPayMarker, "Pagas extra en junio y diciembre");
   assert.equal(english.Landing.annualEvolution.annual.extraPayMarker, "Extra pay in June and December");
 });

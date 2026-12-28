@@ -23,6 +23,12 @@ export function LandingAnnualEvolution({
   const locale = useLocale();
   const [activeTab, setActiveTab] = useState<ViewTab>("annual");
   const [applyReturnRate, setApplyReturnRate] = useState(true);
+  const [activeMonth, setActiveMonth] = useState<number>(
+    yearPreview.monthBars.find((bar) => bar.isExtraPay)?.month ?? 6
+  );
+
+  const inspectedBar =
+    yearPreview.monthBars.find((bar) => bar.month === activeMonth) ?? yearPreview.monthBars[0];
 
   const displayedPortfolio = applyReturnRate
     ? evolutionPreview.estimatedPortfolioValue
@@ -32,13 +38,13 @@ export function LandingAnnualEvolution({
     : evolutionPreview.summary.totalWealth;
 
   return (
-    <section id="evolution" className="scroll-mt-24 space-y-8">
+    <div className="space-y-8">
       <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-2xl space-y-3">
-          <h2 className="text-3xl font-light tracking-[-0.04em] text-foreground sm:text-4xl">
+          <h2 className="text-3xl font-light tracking-[-0.035em] text-foreground sm:text-4xl">
             {t("title")}
           </h2>
-          <p className="text-base font-light leading-7 text-muted-foreground">
+          <p className="max-w-[60ch] text-base leading-7 text-muted-foreground">
             {t("description")}
           </p>
         </div>
@@ -46,7 +52,7 @@ export function LandingAnnualEvolution({
         <div
           role="tablist"
           aria-label={t("tablistAria")}
-          className="grid w-full grid-cols-2 gap-1 rounded-lg border border-border/60 bg-muted/40 p-1 sm:w-auto"
+          className="grid w-full grid-cols-2 gap-1 rounded-lg border border-border bg-card p-1 sm:w-auto"
         >
           <button
             type="button"
@@ -57,8 +63,8 @@ export function LandingAnnualEvolution({
             className={cn(
               "rounded-md px-3.5 py-2 text-xs font-medium transition-colors sm:text-sm",
               activeTab === "annual"
-                ? "bg-card text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >
             {t("tabAnnual")}
@@ -72,8 +78,8 @@ export function LandingAnnualEvolution({
             className={cn(
               "rounded-md px-3.5 py-2 text-xs font-medium transition-colors sm:text-sm",
               activeTab === "evolution"
-                ? "bg-card text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >
             {t("tabEvolution")}
@@ -85,14 +91,14 @@ export function LandingAnnualEvolution({
         <Card
           id="landing-panel-annual"
           role="tabpanel"
-          className="gap-0 border-border/80 bg-card py-0 shadow-sm"
+          className="gap-0 border-border bg-card py-0 shadow-sm"
         >
           <CardContent className="divide-y divide-border/70 px-5 py-0 sm:px-6">
-            {/* Annual KPI strip mirroring KpiCards */}
+            {/* Annual KPI strip */}
             <div className="grid gap-6 py-6 sm:grid-cols-2 lg:grid-cols-4">
               <div className="space-y-1.5">
                 <p className="text-xs font-medium text-muted-foreground">{t("annual.finalBalance")}</p>
-                <p className="finance-number text-3xl font-light tracking-[-0.04em] text-financial-positive">
+                <p className="finance-number text-3xl font-light tracking-[-0.035em] text-financial-positive">
                   {formatCurrency(yearPreview.decemberMonth.endingBalance, locale)}
                 </p>
                 <p className="finance-number text-xs text-muted-foreground">
@@ -104,7 +110,7 @@ export function LandingAnnualEvolution({
 
               <div className="space-y-1.5">
                 <p className="text-xs font-medium text-muted-foreground">{t("annual.totalSavings")}</p>
-                <p className="finance-number text-3xl font-light tracking-[-0.04em] text-foreground">
+                <p className="finance-number text-3xl font-light tracking-[-0.035em] text-foreground">
                   +{formatCurrency(yearPreview.annualSavings, locale)}
                 </p>
                 <p className="text-xs text-muted-foreground">
@@ -117,7 +123,7 @@ export function LandingAnnualEvolution({
 
               <div className="space-y-1.5">
                 <p className="text-xs font-medium text-muted-foreground">{t("annual.totalInvestment")}</p>
-                <p className="finance-number text-3xl font-light tracking-[-0.04em] text-primary">
+                <p className="finance-number text-3xl font-light tracking-[-0.035em] text-primary">
                   {formatCurrency(yearPreview.annualInvestment, locale)}
                 </p>
                 <p className="text-xs text-muted-foreground">
@@ -130,50 +136,80 @@ export function LandingAnnualEvolution({
 
               <div className="space-y-1.5">
                 <p className="text-xs font-medium text-muted-foreground">{t("annual.totalInterests")}</p>
-                <p className="finance-number text-3xl font-light tracking-[-0.04em] text-primary">
+                <p className="finance-number text-3xl font-light tracking-[-0.035em] text-foreground">
                   {formatCurrency(yearPreview.annualInterests, locale)}
                 </p>
                 <p className="text-xs text-muted-foreground">{t("annual.interestRateNote")}</p>
               </div>
             </div>
 
-            {/* 12-month savings bar trajectory with localized short month names */}
+            {/* Interactive 12-month savings bar trajectory with live readout */}
             <div className="py-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm font-medium text-foreground">{t("annual.chartTitle")}</p>
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span className="size-2 rounded-sm bg-primary" aria-hidden="true" />
-                  <span>{t("annual.extraPayMarker")}</span>
+              <div className="flex flex-wrap items-baseline justify-between gap-3">
+                <div className="space-y-0.5">
+                  <p className="text-sm font-medium text-foreground">{t("annual.chartTitle")}</p>
+                  <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span className="size-2 rounded-xs bg-primary" aria-hidden="true" />
+                    <span>{t("annual.extraPayMarker")}</span>
+                  </p>
                 </div>
-              </div>
 
-              <div className="mt-6 grid h-44 grid-cols-12 items-end gap-1.5 sm:gap-2.5">
-                {yearPreview.monthBars.map((bar) => (
-                  <div
-                    key={bar.month}
-                    className="flex h-full min-w-0 flex-col items-center justify-end gap-2"
-                  >
-                    <div
-                      className={cn(
-                        "w-full rounded-sm border transition-colors",
-                        bar.isExtraPay
-                          ? "border-primary bg-primary shadow-sm"
-                          : "border-primary/20 bg-primary/25"
-                      )}
-                      style={{ height: `${bar.heightPercent}%` }}
-                      title={`${formatMonthName(bar.month, locale)}: ${formatCurrency(bar.savings, locale)}`}
-                    />
-                    <span
-                      className={cn(
-                        "text-xs capitalize",
-                        bar.isExtraPay ? "font-medium text-primary" : "text-muted-foreground"
-                      )}
-                    >
-                      <span className="sm:hidden">{formatMonthName(bar.month, locale, "short").slice(0, 1)}</span>
-                      <span className="hidden sm:inline">{formatMonthName(bar.month, locale, "short").slice(0, 3)}</span>
+                {inspectedBar ? (
+                  <div className="flex items-baseline gap-2.5 text-sm">
+                    <span className="font-medium capitalize text-foreground">
+                      {formatMonthName(inspectedBar.month, locale)}
+                    </span>
+                    <span className="finance-number font-medium text-financial-positive">
+                      {inspectedBar.savings > 0 ? "+" : ""}
+                      {formatCurrency(inspectedBar.savings, locale)}
                     </span>
                   </div>
-                ))}
+                ) : null}
+              </div>
+
+              <div className="mt-6 grid h-44 grid-cols-12 items-end gap-1.5 border-b border-border/70 pb-2 sm:gap-2.5">
+                {yearPreview.monthBars.map((bar) => {
+                  const isSelected = bar.month === activeMonth;
+                  return (
+                    <button
+                      key={bar.month}
+                      type="button"
+                      onClick={() => setActiveMonth(bar.month)}
+                      onMouseEnter={() => setActiveMonth(bar.month)}
+                      onFocus={() => setActiveMonth(bar.month)}
+                      aria-pressed={isSelected}
+                      aria-label={`${formatMonthName(bar.month, locale)}: ${formatCurrency(bar.savings, locale)}`}
+                      className="group flex h-full min-w-0 flex-col items-center justify-end gap-2 focus-visible:outline-none"
+                    >
+                      <div
+                        className={cn(
+                          "w-full rounded-t-sm transition-colors duration-100",
+                          bar.isExtraPay
+                            ? isSelected
+                              ? "bg-primary"
+                              : "bg-primary/80 group-hover:bg-primary"
+                            : isSelected
+                              ? "bg-primary/55"
+                              : "bg-primary/22 group-hover:bg-primary/45"
+                        )}
+                        style={{ height: `${bar.heightPercent}%` }}
+                      />
+                      <span
+                        className={cn(
+                          "text-xs capitalize leading-none transition-colors",
+                          isSelected
+                            ? "font-medium text-foreground"
+                            : bar.isExtraPay
+                              ? "font-medium text-primary"
+                              : "text-muted-foreground"
+                        )}
+                      >
+                        <span className="sm:hidden">{formatMonthName(bar.month, locale, "short").slice(0, 1)}</span>
+                        <span className="hidden sm:inline">{formatMonthName(bar.month, locale, "short").slice(0, 3)}</span>
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -189,7 +225,7 @@ export function LandingAnnualEvolution({
         <Card
           id="landing-panel-evolution"
           role="tabpanel"
-          className="gap-0 border-border/80 bg-card py-0 shadow-sm"
+          className="gap-0 border-border bg-card py-0 shadow-sm"
         >
           <CardContent className="divide-y divide-border/70 px-5 py-0 sm:px-6">
             {/* Total Wealth header + interactive estimated return toggle */}
@@ -198,7 +234,7 @@ export function LandingAnnualEvolution({
                 <p className="text-xs font-medium text-muted-foreground">
                   {applyReturnRate ? t("evolution.totalWealth") : t("evolution.totalWealthBase")}
                 </p>
-                <p className="finance-number text-4xl font-light tracking-[-0.04em] text-foreground">
+                <p className="finance-number text-4xl font-light tracking-[-0.035em] text-foreground">
                   {formatCurrency(displayedWealth, locale)}
                 </p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -222,7 +258,7 @@ export function LandingAnnualEvolution({
 
               <div className="space-y-1.5">
                 <p className="text-xs font-medium text-muted-foreground">{t("evolution.returnToggleLabel")}</p>
-                <div className="inline-flex rounded-lg border border-border/70 bg-muted/40 p-1">
+                <div className="inline-flex rounded-lg border border-border bg-muted/45 p-1">
                   <button
                     type="button"
                     aria-pressed={!applyReturnRate}
@@ -307,6 +343,6 @@ export function LandingAnnualEvolution({
           </CardContent>
         </Card>
       )}
-    </section>
+    </div>
   );
 }

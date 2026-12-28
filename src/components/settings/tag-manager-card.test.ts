@@ -55,23 +55,22 @@ test("TagManagerCard translations exist in Spanish and English", () => {
   assert.match(enMessages, /"deleteConfirmDescription":/);
 });
 
-test("TagManagerCard uses elevated card and header shadow treatments", () => {
-  assert.match(source, /<Card className="[^"]*gap-0[^"]*bg-primary\/\[0\.03\][^"]*py-0/);
-  assert.match(source, /<Card className="[^"]*shadow-featured/);
-  assert.match(source, /CardHeader className="[^"]*pt-5/);
-  assert.match(source, /CardHeader className="[^"]*relative[^"]*z-10[^"]*shadow-sm/);
-  assert.doesNotMatch(source, /CardHeader className="[^"]*bg-primary\/\[0\.03\]/);
-  assert.match(source, /CardContent className="[^"]*bg-background\/95[^"]*pb-5/);
+test("TagManagerCard uses a calm solid card matching sibling settings panels", () => {
+  assert.match(source, /<Card className="[^"]*gap-0[^"]*bg-card[^"]*py-0[^"]*shadow-sm/);
+  assert.doesNotMatch(source, /shadow-featured/);
+  assert.doesNotMatch(source, /bg-primary\/\[0\.03\]/);
+  assert.match(source, /CardHeader className="[^"]*py-5/);
+  assert.match(source, /CardContent className="[^"]*pt-5 pb-5/);
 });
 
-test("TagManagerCard icon badge avoids a pale seam inside the border", () => {
-  assert.match(source, /border-primary\/30 bg-primary\/10/);
-  assert.doesNotMatch(source, /border-primary\/15 bg-primary\/10/);
+test("TagManagerCard renders a clean inline title icon without a boxed wrapper", () => {
+  assert.match(source, /<TagIcon className="size-4 text-primary"/);
+  assert.doesNotMatch(source, /border-primary\/30 bg-primary\/10/);
 });
 
 test("TagManagerCard rows use compact single-line controls on desktop", () => {
   assert.match(source, /sm:grid-cols-\[minmax\(7rem,12rem\)_1fr_auto\]/);
-  assert.match(source, /className="h-9 rounded-lg/);
+  assert.match(source, /className="h-9 rounded-md/);
   assert.match(source, /"flex flex-nowrap items-center justify-center gap-1\.5/);
   assert.match(source, /sm:gap-1/);
   assert.match(source, /"size-3\.5 rounded-full/);
@@ -81,14 +80,15 @@ test("TagManagerCard rows use compact single-line controls on desktop", () => {
   assert.doesNotMatch(source, /className="flex flex-wrap gap-1\.5"/);
 });
 
-test("TagManagerCard rows show mobile input, color button, save, and delete in one row", () => {
+test("TagManagerCard rows show mobile input, color button, save, and delete in one hairline-divided row", () => {
   assert.match(
     source,
     /const \[expandedColorTagId, setExpandedColorTagId\] = useState<number \| null>\(null\)/
   );
+  assert.match(source, /className="divide-y divide-border\/70"/);
   assert.match(
     source,
-    /cn\(\s*"grid rounded-xl border border-border\/70 bg-background p-3 shadow-sm transition-shadow hover:shadow-md sm:grid-cols-\[minmax\(7rem,12rem\)_1fr_auto\] sm:items-center sm:gap-2"/
+    /cn\(\s*"grid py-3 first:pt-0 last:pb-0 sm:grid-cols-\[minmax\(7rem,12rem\)_1fr_auto\] sm:items-center sm:gap-2"/
   );
   assert.match(source, /expandedColorTagId === tag\.id && "gap-3"/);
   assert.match(source, /<div className="flex min-w-0 items-center gap-2 sm:max-w-48">/);

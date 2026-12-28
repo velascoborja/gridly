@@ -233,7 +233,7 @@ test("evolution KPI cards render five cards without total saved", () => {
   assert.match(source, /t\("averageSavingsPerYear"\)/);
   assert.match(source, /t\("bestYear"\)/);
   assert.match(source, /t\("totalInterestEarned"\)/);
-  assert.match(source, /xl:w-\[calc\(20%-9\.6px\)\]/);
+  assert.match(source, /grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5/);
   assert.doesNotMatch(source, /t\("totalSaved"\)/);
   assert.doesNotMatch(source, /summary\.totalSaved/);
 

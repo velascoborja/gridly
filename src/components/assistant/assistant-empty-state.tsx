@@ -89,7 +89,7 @@ export function AssistantEmptyState({ context, variant, onSelectPrompt, disabled
               type="button"
               disabled={disabled}
               onClick={() => onSelectPrompt(chip.prompt)}
-              className="min-h-10 rounded-full border border-border/80 bg-card px-3.5 py-2 text-left text-sm text-foreground transition-colors hover:border-primary/40 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              className="min-h-10 rounded-md border border-border/80 bg-card px-3.5 py-2 text-left text-sm text-foreground transition-colors hover:border-primary/40 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
             >
               {chip.mobileLabel}
             </button>
@@ -116,7 +116,7 @@ export function AssistantEmptyState({ context, variant, onSelectPrompt, disabled
             type="button"
             disabled={disabled}
             onClick={() => onSelectPrompt(item.prompt)}
-            className="flex min-h-16 flex-col gap-0.5 rounded-lg border border-border/80 bg-card px-3.5 py-3 text-left text-sm transition-colors hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            className="flex min-h-16 flex-col gap-0.5 rounded-md border border-border/80 bg-card px-3.5 py-3 text-left text-sm transition-colors hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
           >
             <span className="font-medium text-foreground">{item.title}</span>
             <span className="text-xs text-muted-foreground">{item.subtitle}</span>

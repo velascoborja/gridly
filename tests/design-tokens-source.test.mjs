@@ -34,6 +34,8 @@ const RULES = [
   { name: "uppercase eyebrow label", pattern: /\buppercase\b[^"`]*tracking-(?:\[0\.|wide|wider|widest)|tracking-(?:\[0\.|wide|wider|widest)[^"`]*\buppercase\b/ },
   { name: "one-off shadow", pattern: /\bshadow-\[/ },
   { name: "rgba literal", pattern: /rgba\(/ },
+  { name: "raw hsl literal", pattern: /\bhsl\(/ },
+  { name: "raw rgb literal", pattern: /\brgb\(/ },
 ];
 
 for (const rule of RULES) {
@@ -44,3 +46,11 @@ for (const rule of RULES) {
     assert.deepEqual(hits, [], `Use a token from src/app/globals.css instead (DESIGN.md):\n${hits.join("\n")}`);
   });
 }
+
+test("components avoid inline hex string literals", () => {
+  const componentSources = sources.filter(({ path }) => path.startsWith("src/components/"));
+  const hits = componentSources.flatMap(({ path, lines }) =>
+    lines.flatMap((line, index) => (/["']#[0-9a-fA-F]{3,8}["']/.test(line) ? [`${path}:${index + 1}: ${line.trim()}`] : [])),
+  );
+  assert.deepEqual(hits, [], `Use a token from src/app/globals.css instead (DESIGN.md):\n${hits.join("\n")}`);
+});

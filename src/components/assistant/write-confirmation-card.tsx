@@ -145,7 +145,7 @@ export function WriteConfirmationCard({ toolName, part, onRespond, onNavigate }:
   // Cancelled state
   if (part.state === "output-denied") {
     return (
-      <div className="flex items-center gap-2 rounded-xl border border-border/60 bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground">
+      <div className="flex items-center gap-2 rounded-lg border border-border/60 bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground">
         <X className="size-3.5 shrink-0" aria-hidden="true" />
         <span>
           {actionTitle} · {t("actions.cancelled")}
@@ -162,7 +162,7 @@ export function WriteConfirmationCard({ toolName, part, onRespond, onNavigate }:
 
     if (isError) {
       return (
-        <div className="rounded-xl border border-destructive/30 bg-destructive/[0.04] px-4 py-3 text-xs text-destructive">
+        <div className="rounded-lg border border-destructive/30 bg-destructive/[0.04] px-4 py-3 text-xs text-destructive">
           <div className="flex items-center gap-2 font-medium">
             <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
             <span>
@@ -210,7 +210,7 @@ export function WriteConfirmationCard({ toolName, part, onRespond, onNavigate }:
       (typeof rawInput.name === "string" ? rawInput.name : undefined);
 
     return (
-      <div className="rounded-xl border border-border/80 bg-card px-4 py-3">
+      <div className="rounded-lg border border-border/80 bg-card px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-foreground">
             <Check className="size-4 shrink-0 text-financial-positive" aria-hidden="true" />
@@ -260,7 +260,7 @@ export function WriteConfirmationCard({ toolName, part, onRespond, onNavigate }:
   // Input still streaming before approval prompt arrives
   if (part.state === "input-streaming" || part.state === "input-available") {
     return (
-      <div className="rounded-xl border border-border/70 bg-card px-4 py-3">
+      <div className="rounded-lg border border-border/70 bg-card px-4 py-3">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
           <span>{actionTitle}…</span>
@@ -297,7 +297,7 @@ export function WriteConfirmationCard({ toolName, part, onRespond, onNavigate }:
     summary?.fromMonth !== undefined ? formatMonthName(summary.fromMonth, locale) : undefined;
 
   return (
-    <div className="overflow-hidden rounded-xl border border-primary/35 bg-card shadow-sm">
+    <div className="overflow-hidden rounded-lg border border-primary/35 bg-card shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="text-xs font-medium text-primary">

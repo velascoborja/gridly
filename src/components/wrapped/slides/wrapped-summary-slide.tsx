@@ -158,136 +158,144 @@ export function WrappedSummarySlide({
   const topTagColor = data.topTags[0] ? TAG_COLORS[data.topTags[0].tag.color] : undefined;
 
   return (
-    <div className="flex flex-col gap-4 py-1">
+    <div className="flex flex-col gap-5 py-1">
+      {/* Swiss-editorial poster miniature matching the 1080×1350 PNG export (zero nested cards) */}
       <div
-        style={delay(40)}
-        className="animate-wrapped-stagger surface-wrapped-card rounded-lg p-5 shadow-hero sm:p-6"
+        style={delay(0)}
+        className="animate-wrapped-stagger surface-wrapped-card overflow-hidden rounded-lg"
       >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-xs font-medium text-hero-accent">
-              {tCard("brandTag", { year: data.year })}
-            </p>
-            <h2 className="mt-1 text-2xl font-light tracking-[-0.04em] text-hero-foreground sm:text-3xl">
-              {tArchetype(data.archetype)}
-            </h2>
-          </div>
-          <span className="text-2xl font-light tracking-[-0.04em] text-hero-muted-foreground finance-number sm:text-3xl">
-            {data.year}
-          </span>
-        </div>
+        <div aria-hidden="true" className="h-1 w-full bg-primary" />
 
-        <div className="mt-4 grid grid-cols-2 gap-3 border-t border-hero-border pt-4">
-          <div>
-            <p className="text-xs text-hero-muted-foreground">{tCard("endingBalance")}</p>
-            <p className="mt-1 text-2xl font-light tracking-[-0.04em] text-hero-foreground finance-number sm:text-3xl">
-              {formatCurrency(data.endingBalance, locale)}
-            </p>
+        <div className="divide-y divide-hero-border px-5 py-5 sm:px-6">
+          <div className="flex items-baseline justify-between gap-3 pb-4">
+            <div>
+              <h2 className="text-2xl font-light tracking-[-0.035em] text-hero-foreground sm:text-3xl">
+                {tArchetype(data.archetype)}
+              </h2>
+              <p className="mt-1 text-xs text-hero-muted-foreground">
+                {tCard("brandTag", { year: data.year })}
+              </p>
+            </div>
+            <span className="text-3xl font-light tracking-[-0.04em] text-hero-foreground finance-number sm:text-4xl">
+              {data.year}
+            </span>
           </div>
-          <div>
-            <p className="text-xs text-hero-muted-foreground">{tCard("totalSavings")}</p>
-            <p
-              className={cn(
-                "mt-1 text-2xl font-light tracking-[-0.04em] finance-number sm:text-3xl",
-                data.totalSavings > 0
-                  ? "text-hero-positive"
-                  : data.totalSavings < 0
-                    ? "text-hero-negative"
-                    : "text-hero-foreground"
-              )}
-            >
-              {formatSignedCurrency(data.totalSavings, locale)}
-            </p>
-          </div>
-        </div>
 
-        {/* Mini 12-month sparkline bars */}
-        <div
-          aria-hidden="true"
-          className="mt-4 grid h-12 grid-cols-12 items-end gap-1 rounded-md border border-hero-border bg-hero-control/5 px-2.5 py-2"
-        >
-          {data.monthlySeries.map((point) => {
-            const pct =
-              point.savings === 0
-                ? 10
-                : Math.max(18, Math.round((Math.abs(point.savings) / maxAbs) * 100));
-            const isBest = data.bestSavingsMonth?.month === point.month && point.savings > 0;
-            return (
-              <div
-                key={point.month}
-                style={{ height: `${pct}%` }}
+          <div className="grid grid-cols-2 divide-x divide-hero-border py-4">
+            <div className="pr-4">
+              <p className="text-xs text-hero-muted-foreground">{tCard("endingBalance")}</p>
+              <p className="mt-1 text-2xl font-light tracking-[-0.035em] text-hero-foreground finance-number sm:text-3xl">
+                {formatCurrency(data.endingBalance, locale)}
+              </p>
+            </div>
+            <div className="pl-4">
+              <p className="text-xs text-hero-muted-foreground">{tCard("totalSavings")}</p>
+              <p
                 className={cn(
-                  "w-full rounded-sm",
-                  isBest
-                    ? "bg-primary"
-                    : point.savings > 0
-                      ? "bg-hero-positive/80"
-                      : point.savings < 0
-                        ? "bg-hero-negative/80"
-                        : "bg-wrapped-track"
+                  "mt-1 text-2xl font-light tracking-[-0.035em] finance-number sm:text-3xl",
+                  data.totalSavings > 0
+                    ? "text-hero-positive"
+                    : data.totalSavings < 0
+                      ? "text-hero-negative"
+                      : "text-hero-foreground"
                 )}
-              />
-            );
-          })}
-        </div>
-
-        <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs">
-          <div className="rounded-md border border-hero-border bg-hero-control/5 px-3 py-2.5">
-            <p className="text-hero-muted-foreground">{tCard("savingsRate")}</p>
-            <p className="mt-0.5 text-sm font-medium text-hero-foreground finance-number">
-              {data.savingsRate !== null ? formatSavingsRate(data.savingsRate, locale) : "—"}
-            </p>
+              >
+                {formatSignedCurrency(data.totalSavings, locale)}
+              </p>
+            </div>
           </div>
 
-          <div className="rounded-md border border-hero-border bg-hero-control/5 px-3 py-2.5">
-            <p className="text-hero-muted-foreground">{tCard("bestMonth")}</p>
-            <p className="mt-0.5 truncate text-sm font-medium capitalize text-hero-positive finance-number">
-              {data.bestSavingsMonth
-                ? `${formatMonthName(data.bestSavingsMonth.month, locale, "short")} · ${formatSignedCurrency(data.bestSavingsMonth.savings, locale)}`
-                : "—"}
-            </p>
-          </div>
-
-          <div className="rounded-md border border-hero-border bg-hero-control/5 px-3 py-2.5">
-            <p className="text-hero-muted-foreground">
-              {data.totalInvestment > 0 ? tCard("invested") : tCard("positiveMonths")}
-            </p>
-            <p className="mt-0.5 text-sm font-medium text-hero-foreground finance-number">
-              {data.totalInvestment > 0
-                ? formatCurrency(data.totalInvestment, locale)
-                : `${data.positiveMonthsCount} / ${Math.max(data.activeMonthsCount, 12)}`}
-            </p>
-          </div>
-
-          <div className="rounded-md border border-hero-border bg-hero-control/5 px-3 py-2.5">
-            <p className="text-hero-muted-foreground">
-              {data.topTags[0] ? tCard("topTag") : tCard("interests")}
-            </p>
-            <p className="mt-0.5 flex items-center gap-1.5 truncate text-sm font-medium text-hero-foreground finance-number">
-              {data.topTags[0] ? (
-                <>
-                  <span
-                    className="size-2 shrink-0 rounded-full"
-                    style={topTagColor ? { backgroundColor: topTagColor.text } : undefined}
+          {/* Unboxed 12-month sparkline bars on a crisp hairline baseline */}
+          <div className="py-4">
+            <div
+              aria-hidden="true"
+              className="grid h-12 grid-cols-12 items-end gap-1 border-b border-hero-border pb-1"
+            >
+              {data.monthlySeries.map((point) => {
+                const pct =
+                  point.savings === 0
+                    ? 10
+                    : Math.max(18, Math.round((Math.abs(point.savings) / maxAbs) * 100));
+                const isBest = data.bestSavingsMonth?.month === point.month && point.savings > 0;
+                return (
+                  <div
+                    key={point.month}
+                    style={{ height: `${pct}%` }}
+                    className={cn(
+                      "w-full rounded-t-xs",
+                      isBest
+                        ? "bg-primary"
+                        : point.savings > 0
+                          ? "bg-hero-positive/85"
+                          : point.savings < 0
+                            ? "bg-hero-negative/85"
+                            : "bg-wrapped-track"
+                    )}
                   />
-                  <span className="truncate">{data.topTags[0].tag.name}</span>
-                </>
-              ) : (
-                formatCurrency(data.totalInterests, locale)
-              )}
-            </p>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Hairline 2×2 data matrix (zero inner cards) */}
+          <div className="grid grid-cols-2 gap-x-6 gap-y-4 pt-4 text-xs">
+            <div>
+              <p className="text-hero-muted-foreground">{tCard("savingsRate")}</p>
+              <p className="mt-0.5 text-sm font-medium text-hero-foreground finance-number">
+                {data.savingsRate !== null ? formatSavingsRate(data.savingsRate, locale) : "—"}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-hero-muted-foreground">{tCard("bestMonth")}</p>
+              <p className="mt-0.5 truncate text-sm font-medium capitalize text-hero-positive finance-number">
+                {data.bestSavingsMonth
+                  ? `${formatMonthName(data.bestSavingsMonth.month, locale, "short")} ${formatSignedCurrency(data.bestSavingsMonth.savings, locale)}`
+                  : "—"}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-hero-muted-foreground">
+                {data.totalInvestment > 0 ? tCard("invested") : tCard("positiveMonths")}
+              </p>
+              <p className="mt-0.5 text-sm font-medium text-hero-foreground finance-number">
+                {data.totalInvestment > 0
+                  ? formatCurrency(data.totalInvestment, locale)
+                  : `${data.positiveMonthsCount} / ${Math.max(data.activeMonthsCount, 12)}`}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-hero-muted-foreground">
+                {data.topTags[0] ? tCard("topTag") : tCard("interests")}
+              </p>
+              <p className="mt-0.5 flex items-center gap-1.5 truncate text-sm font-medium text-hero-foreground finance-number">
+                {data.topTags[0] ? (
+                  <>
+                    <span
+                      className="size-2 shrink-0 rounded-full"
+                      style={topTagColor ? { backgroundColor: topTagColor.text } : undefined}
+                    />
+                    <span className="truncate">{data.topTags[0].tag.name}</span>
+                  </>
+                ) : (
+                  formatCurrency(data.totalInterests, locale)
+                )}
+              </p>
+            </div>
           </div>
         </div>
       </div>
 
       {/* Share / PNG Download Row */}
-      <div style={delay(160)} className="animate-wrapped-stagger flex flex-wrap items-center gap-2">
+      <div style={delay(100)} className="animate-wrapped-stagger flex flex-wrap items-center gap-2">
         <Button
           type="button"
           variant="outline"
           disabled={exportState === "busy"}
           onClick={() => void handleExportPng("download")}
-          className="h-10 flex-1 gap-2 rounded-md border-hero-border bg-hero-control/10 text-hero-foreground hover:bg-hero-control/15 hover:text-hero-foreground"
+          className="h-10 flex-1 gap-2 rounded-md border-hero-border bg-wrapped-surface text-hero-foreground hover:bg-wrapped-surface-hover hover:text-hero-foreground"
         >
           {exportState === "busy" ? (
             <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
@@ -311,7 +319,7 @@ export function WrappedSummarySlide({
             variant="outline"
             disabled={exportState === "busy"}
             onClick={() => void handleExportPng("share")}
-            className="h-10 gap-2 rounded-md border-hero-border bg-hero-control/10 px-4 text-hero-foreground hover:bg-hero-control/15 hover:text-hero-foreground"
+            className="h-10 gap-2 rounded-md border-hero-border bg-wrapped-surface px-4 text-hero-foreground hover:bg-wrapped-surface-hover hover:text-hero-foreground"
           >
             <Share2 className="size-4" aria-hidden="true" />
             <span>{t("sharePng")}</span>
@@ -325,7 +333,7 @@ export function WrappedSummarySlide({
           onClick={onReplay}
           aria-label={t("replay")}
           title={t("replay")}
-          className="h-10 w-10 rounded-md border border-hero-border bg-hero-control/5 text-hero-muted-foreground hover:bg-hero-control/12 hover:text-hero-foreground"
+          className="h-10 w-10 rounded-md border border-hero-border bg-transparent text-hero-muted-foreground hover:bg-wrapped-surface hover:text-hero-foreground"
         >
           <RotateCcw className="size-4" aria-hidden="true" />
         </Button>
@@ -339,7 +347,7 @@ export function WrappedSummarySlide({
 
       {/* Next Year / Primary Action Panel */}
       <div
-        style={delay(260)}
+        style={delay(170)}
         className="animate-wrapped-stagger flex flex-col gap-2.5 border-t border-hero-border pt-4"
       >
         {!hasCurrentYear ? (
@@ -352,7 +360,7 @@ export function WrappedSummarySlide({
               onClick={onExitAction}
               className={cn(
                 buttonVariants({ size: "lg" }),
-                "h-11 w-full justify-center gap-2 rounded-md bg-primary text-sm font-medium text-primary-foreground shadow-hero-current hover:bg-primary/90"
+                "h-11 w-full justify-center gap-2 rounded-md bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90"
               )}
             >
               <CreateYearLinkLabel year={currentYear} />
@@ -375,7 +383,7 @@ export function WrappedSummarySlide({
               onClick={onExitAction}
               className={cn(
                 buttonVariants({ size: "lg" }),
-                "h-11 w-full justify-center gap-2 rounded-md bg-primary text-sm font-medium text-primary-foreground shadow-hero-current hover:bg-primary/90"
+                "h-11 w-full justify-center gap-2 rounded-md bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90"
               )}
             >
               <span>{t("enterNewYear", { year: currentYear })}</span>
@@ -399,7 +407,7 @@ export function WrappedSummarySlide({
               onClick={onExitAction}
               className={cn(
                 buttonVariants({ size: "lg" }),
-                "h-11 w-full justify-center gap-2 rounded-md bg-primary text-sm font-medium text-primary-foreground shadow-hero-current hover:bg-primary/90"
+                "h-11 w-full justify-center gap-2 rounded-md bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90"
               )}
             >
               <span>{t("backToSummary", { year: data.year })}</span>

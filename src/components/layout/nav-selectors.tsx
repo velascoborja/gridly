@@ -209,7 +209,7 @@ export function NavSelectors({
                       handler();
                     }}
                     aria-current={active ? "page" : undefined}
-                    className={`inline-flex items-center rounded-md px-3 py-1.5 text-sm font-medium transition-all sm:px-4 sm:py-2 ${
+                    className={`inline-flex items-center rounded-md px-3 py-1.5 text-sm font-medium transition-colors sm:px-4 sm:py-2 ${
                       active
                         ? "bg-primary text-primary-foreground shadow-sm"
                         : "text-muted-foreground hover:bg-background/70 hover:text-foreground"
@@ -229,8 +229,8 @@ export function NavSelectors({
               aria-label={t("assistant")}
               aria-expanded={assistantOpen}
               className={cn(
-                "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-primary/30 bg-primary/[0.08] px-2.5 text-sm font-medium text-primary shadow-sm transition-all hover:border-primary/40 hover:bg-primary/[0.14] focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-11 sm:px-4",
-                assistantOpen && "ring-2 ring-primary/20"
+                "inline-flex h-8 shrink-0 items-center justify-center gap-2 rounded-md border border-border bg-card px-2.5 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-muted focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-9 sm:px-3.5",
+                assistantOpen && "border-primary/40 bg-accent text-primary"
               )}
             >
               <BotMessageSquare className="size-4 shrink-0" aria-hidden="true" />

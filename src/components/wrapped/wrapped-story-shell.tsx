@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/routing";
 import { Button } from "@/components/ui/button";
-import { getSwipeAxis, getSwipeReleaseDirection, type SwipeAxis } from "@/lib/mobile-swipe";
+import { getSwipeAxis, getSwipeDragOffset, getSwipeReleaseDirection, type SwipeAxis } from "@/lib/mobile-swipe";
 import { cn } from "@/lib/utils";
-import type { WrappedSlideId, YearWrappedData } from "@/lib/wrapped";
+import type { YearWrappedData } from "@/lib/wrapped";
 import { buildYearMonthHref, buildYearSummaryHref } from "@/lib/year-routes";
 import { WrappedCashflowSlide } from "./slides/wrapped-cashflow-slide";
 import { WrappedIntroSlide } from "./slides/wrapped-intro-slide";
@@ -26,7 +26,7 @@ interface Props {
   isAutoEntry: boolean;
 }
 
-const SLIDE_AUTO_ADVANCE_MS = 8000;
+const SLIDE_AUTO_ADVANCE_MS = 10000;
 const INTERACTIVE_SELECTOR = "a, button, input, textarea, select, [role='button'], [aria-pressed]";
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
@@ -50,23 +50,6 @@ type SwipeState = {
   axis: SwipeAxis | null;
 };
 
-const ORB_MOODS: Record<WrappedSlideId, { top: string; bottom: string }> = {
-  intro: { top: "wrapped-orb-primary", bottom: "wrapped-orb-positive" },
-  overview: { top: "wrapped-orb-positive", bottom: "wrapped-orb-primary" },
-  rhythm: { top: "wrapped-orb-primary", bottom: "wrapped-orb-positive" },
-  cashflow: { top: "wrapped-orb-magenta", bottom: "wrapped-orb-primary" },
-  wealth: { top: "wrapped-orb-positive", bottom: "wrapped-orb-primary" },
-  spending: { top: "wrapped-orb-ruby", bottom: "wrapped-orb-magenta" },
-  summary: { top: "wrapped-orb-primary", bottom: "wrapped-orb-positive" },
-};
-
-const SPARK_POSITIONS: Array<{ left: string; top: string; delayMs: number }> = [
-  { left: "12%", top: "22%", delayMs: 0 },
-  { left: "84%", top: "18%", delayMs: 800 },
-  { left: "78%", top: "74%", delayMs: 1600 },
-  { left: "16%", top: "78%", delayMs: 2200 },
-];
-
 export function YearWrappedClient({
   data,
   calendarYear,
@@ -88,6 +71,7 @@ export function YearWrappedClient({
   );
   const markedSeenRef = useRef(false);
   const swipeRef = useRef<SwipeState | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
 
   const activeSlide = slides[slideIndex] ?? "intro";
   const isFirst = slideIndex === 0;
@@ -97,6 +81,17 @@ export function YearWrappedClient({
     hasTargetYear && isAutoEntry
       ? buildYearMonthHref(undefined, targetYear, targetMonth)
       : buildYearSummaryHref(undefined, data.year);
+
+  const resetStageTransform = useCallback((animate: boolean) => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    if (animate && !reducedMotion) {
+      stage.style.transition = "transform 180ms var(--ease-out)";
+    } else {
+      stage.style.transition = "";
+    }
+    stage.style.transform = "";
+  }, [reducedMotion]);
 
   const markWrappedSeen = useCallback(() => {
     if (!canMarkSeen || markedSeenRef.current) return;
@@ -126,34 +121,38 @@ export function YearWrappedClient({
   }, [isAutoEntry, markWrappedSeen]);
 
   const goNext = useCallback(() => {
+    resetStageTransform(false);
     setSlideIndex((current) => {
       if (current >= slides.length - 1) return current;
       setDirection("next");
       return current + 1;
     });
-  }, [slides.length]);
+  }, [resetStageTransform, slides.length]);
 
   const goPrev = useCallback(() => {
+    resetStageTransform(false);
     setSlideIndex((current) => {
       if (current <= 0) return current;
       setDirection("prev");
       return current - 1;
     });
-  }, []);
+  }, [resetStageTransform]);
 
   const jumpTo = useCallback((targetIndex: number) => {
+    resetStageTransform(false);
     setSlideIndex((current) => {
       if (targetIndex < 0 || targetIndex >= slides.length || targetIndex === current) return current;
       setDirection(targetIndex > current ? "next" : "prev");
       return targetIndex;
     });
-  }, [slides.length]);
+  }, [resetStageTransform, slides.length]);
 
   const handleReplay = useCallback(() => {
+    resetStageTransform(false);
     setDirection("prev");
     setSlideIndex(0);
     setIsPaused(false);
-  }, []);
+  }, [resetStageTransform]);
 
   const handlePauseOnInteract = useCallback(() => {
     setIsPaused(true);
@@ -222,6 +221,10 @@ export function YearWrappedClient({
     const deltaY = event.clientY - state.startY;
     if (!state.axis) {
       state.axis = getSwipeAxis(deltaX, deltaY);
+      if (state.axis === "vertical") {
+        swipeRef.current = null;
+        return;
+      }
     }
 
     const now = performance.now();
@@ -231,6 +234,15 @@ export function YearWrappedClient({
     }
     state.lastX = event.clientX;
     state.lastTime = now;
+
+    if (state.axis === "horizontal" && event.pointerType !== "mouse" && !reducedMotion && stageRef.current) {
+      const offset = getSwipeDragOffset(deltaX, {
+        canGoPrevious: !isFirst,
+        canGoNext: !isLast,
+      });
+      stageRef.current.style.transition = "none";
+      stageRef.current.style.transform = `translate3d(${offset}px, 0, 0)`;
+    }
   };
 
   const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
@@ -246,12 +258,19 @@ export function YearWrappedClient({
         deltaX,
         velocityX: state.velocityX,
       });
-      if (swipeDirection === "next") goNext();
-      else if (swipeDirection === "previous") goPrev();
+      if (swipeDirection === "next" && !isLast) {
+        goNext();
+        return;
+      }
+      if (swipeDirection === "previous" && !isFirst) {
+        goPrev();
+        return;
+      }
+      resetStageTransform(true);
       return;
     }
 
-    // Light tap on empty left/right third of the stage advances/rewinds on touch
+    // Light tap on empty left/right edges advances or rewinds on touch screens
     if (
       event.pointerType === "touch" &&
       Math.hypot(deltaX, deltaY) < 12 &&
@@ -264,9 +283,6 @@ export function YearWrappedClient({
     }
   };
 
-  const mood = ORB_MOODS[activeSlide];
-  const showPositiveSparks = data.isPositiveYear && (activeSlide === "intro" || activeSlide === "summary");
-
   return (
     <div
       onPointerDown={handlePointerDown}
@@ -274,43 +290,12 @@ export function YearWrappedClient({
       onPointerUp={handlePointerUp}
       onPointerCancel={() => {
         swipeRef.current = null;
+        resetStageTransform(true);
       }}
-      className="surface-wrapped-stage relative flex min-h-dvh flex-col overflow-x-clip text-hero-foreground select-none"
+      className="surface-wrapped-stage relative flex min-h-dvh flex-col overflow-x-clip text-hero-foreground"
     >
-      {/* Subtle architectural grid & ambient shifting orbs */}
-      <div aria-hidden="true" className="wrapped-grid-overlay pointer-events-none fixed inset-0" />
-      <div
-        aria-hidden="true"
-        className={cn(
-          "animate-wrapped-orb pointer-events-none fixed -top-32 -left-24 size-[26rem] rounded-full blur-3xl transition-all duration-700 sm:size-[34rem]",
-          mood.top
-        )}
-      />
-      <div
-        aria-hidden="true"
-        className={cn(
-          "animate-wrapped-orb pointer-events-none fixed -right-24 -bottom-32 size-[24rem] rounded-full blur-3xl transition-all duration-700 sm:size-[32rem]",
-          mood.bottom
-        )}
-      />
-
-      {showPositiveSparks && (
-        <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
-          {SPARK_POSITIONS.map((spark, index) => (
-            <span
-              key={index}
-              style={
-                {
-                  left: spark.left,
-                  top: spark.top,
-                  "--wrapped-delay": `${spark.delayMs}ms`,
-                } as CSSProperties
-              }
-              className="animate-wrapped-spark absolute size-2 rounded-full bg-hero-accent/60 blur-[1px]"
-            />
-          ))}
-        </div>
-      )}
+      {/* Crisp brand architectural top rule */}
+      <div aria-hidden="true" className="h-0.5 w-full bg-primary" />
 
       {/* Top Story Chrome */}
       <header className="relative z-20 mx-auto w-full max-w-2xl px-4 pt-4 sm:px-6 sm:pt-6">
@@ -333,7 +318,7 @@ export function YearWrappedClient({
                 onClick={() => jumpTo(index)}
                 className="group relative h-6 flex-1 py-2.5 focus-visible:outline-none"
               >
-                <span className="block h-1 w-full overflow-hidden rounded-full bg-wrapped-track group-focus-visible:ring-2 group-focus-visible:ring-hero-accent">
+                <span className="block h-0.5 w-full overflow-hidden rounded-full bg-wrapped-track group-focus-visible:ring-2 group-focus-visible:ring-hero-accent">
                   {isPast ? (
                     <span className="block h-full w-full rounded-full bg-hero-foreground" />
                   ) : isCurrent ? (
@@ -356,8 +341,8 @@ export function YearWrappedClient({
         </div>
 
         <div className="mt-2 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="text-sm font-medium text-hero-foreground">Gridly</span>
+          <div className="flex items-baseline gap-3">
+            <span className="text-sm font-medium tracking-tight text-hero-foreground">Gridly</span>
             <span className="text-xs text-hero-muted-foreground finance-number">
               {t("nav.headerMeta", {
                 year: data.year,
@@ -367,7 +352,7 @@ export function YearWrappedClient({
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
             {!isLast && !reducedMotion && (
               <Button
                 type="button"
@@ -397,54 +382,54 @@ export function YearWrappedClient({
       </header>
 
       {/* Active Slide Stage */}
-      <main className="relative z-10 mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-4 py-4 sm:px-6 sm:py-6">
-        <section
-          key={`${activeSlide}-${slideIndex}`}
-          aria-live="polite"
-          className={cn(
-            "w-full",
-            direction === "next" ? "animate-wrapped-enter-next" : "animate-wrapped-enter-prev"
-          )}
-        >
-          {activeSlide === "intro" && (
-            <WrappedIntroSlide data={data} onStart={goNext} />
-          )}
-          {activeSlide === "overview" && <WrappedOverviewSlide data={data} />}
-          {activeSlide === "rhythm" && (
-            <WrappedRhythmSlide data={data} onInteract={handlePauseOnInteract} />
-          )}
-          {activeSlide === "cashflow" && (
-            <WrappedCashflowSlide data={data} onInteract={handlePauseOnInteract} />
-          )}
-          {activeSlide === "wealth" && <WrappedWealthSlide data={data} />}
-          {activeSlide === "spending" && (
-            <WrappedSpendingSlide data={data} onInteract={handlePauseOnInteract} />
-          )}
-          {activeSlide === "summary" && (
-            <WrappedSummarySlide
-              data={data}
-              currentYear={targetYear}
-              currentMonth={targetMonth}
-              hasCurrentYear={hasTargetYear}
-              isAutoEntry={isAutoEntry}
-              onReplay={handleReplay}
-              onExitAction={markWrappedSeen}
-            />
-          )}
-        </section>
+      <main className="relative z-10 mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-4 py-6 sm:px-6 sm:py-8">
+        <div ref={stageRef} className="w-full">
+          <section
+            key={`${activeSlide}-${slideIndex}`}
+            aria-live="polite"
+            className={cn(
+              "w-full",
+              direction === "next" ? "animate-wrapped-enter-next" : "animate-wrapped-enter-prev"
+            )}
+          >
+            {activeSlide === "intro" && (
+              <WrappedIntroSlide data={data} onStart={goNext} />
+            )}
+            {activeSlide === "overview" && <WrappedOverviewSlide data={data} />}
+            {activeSlide === "rhythm" && (
+              <WrappedRhythmSlide data={data} onInteract={handlePauseOnInteract} />
+            )}
+            {activeSlide === "cashflow" && (
+              <WrappedCashflowSlide data={data} onInteract={handlePauseOnInteract} />
+            )}
+            {activeSlide === "wealth" && <WrappedWealthSlide data={data} />}
+            {activeSlide === "spending" && (
+              <WrappedSpendingSlide data={data} onInteract={handlePauseOnInteract} />
+            )}
+            {activeSlide === "summary" && (
+              <WrappedSummarySlide
+                data={data}
+                currentYear={targetYear}
+                currentMonth={targetMonth}
+                hasCurrentYear={hasTargetYear}
+                isAutoEntry={isAutoEntry}
+                onReplay={handleReplay}
+                onExitAction={markWrappedSeen}
+              />
+            )}
+          </section>
+        </div>
       </main>
 
       {/* Bottom Story Navigation */}
-      <footer className="relative z-20 mx-auto flex w-full max-w-2xl items-center justify-between gap-3 px-4 pb-6 pt-2 sm:px-6 sm:pb-8">
+      <footer className="relative z-20 mx-auto flex w-full max-w-2xl items-center justify-between gap-3 border-t border-hero-border px-4 py-4 sm:px-6 sm:py-5">
         <Button
           type="button"
           variant="ghost"
           size="sm"
           onClick={goPrev}
           disabled={isFirst}
-          className={cn(
-            "h-10 gap-1.5 rounded-md border border-hero-border bg-hero-control/8 px-3.5 text-hero-foreground hover:bg-hero-control/15 hover:text-hero-foreground disabled:pointer-events-none disabled:opacity-0"
-          )}
+          className="h-9 gap-1.5 rounded-md border border-hero-border bg-transparent px-3.5 text-hero-foreground hover:bg-hero-control/10 hover:text-hero-foreground disabled:pointer-events-none disabled:opacity-0"
         >
           <ChevronLeft className="size-4" aria-hidden="true" />
           <span>{t("nav.previous")}</span>
@@ -455,7 +440,7 @@ export function YearWrappedClient({
             type="button"
             size="sm"
             onClick={goNext}
-            className="h-10 gap-1.5 rounded-md bg-hero-control/15 px-4 text-hero-foreground hover:bg-hero-control/25"
+            className="h-9 gap-1.5 rounded-md bg-hero-control/14 px-4 text-hero-foreground hover:bg-hero-control/22"
           >
             <span>{t("nav.next")}</span>
             <ChevronRight className="size-4" aria-hidden="true" />

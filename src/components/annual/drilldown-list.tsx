@@ -56,7 +56,7 @@ export function DrilldownList({ entries, fallbackLabel }: Props) {
                   className={`size-3.5 shrink-0 transition-transform duration-150 ${isExpanded ? "rotate-90" : ""}`}
                 />
                 <span className="flex-1">{year}</span>
-                <span className="shrink-0 tabular-nums text-foreground">
+                <span className="shrink-0 finance-number text-foreground">
                   {formatCurrency(totalAmount, locale)}
                 </span>
               </button>
@@ -75,7 +75,7 @@ export function DrilldownList({ entries, fallbackLabel }: Props) {
                           <div className="truncate text-xs text-muted-foreground">{entry.groupName}</div>
                         )}
                       </div>
-                      <span className="shrink-0 font-medium tabular-nums text-foreground">
+                      <span className="shrink-0 font-medium finance-number text-foreground">
                         {formatCurrency(entry.amount, locale)}
                       </span>
                     </div>
@@ -122,7 +122,7 @@ export function DrilldownList({ entries, fallbackLabel }: Props) {
                   <div className="truncate text-xs text-muted-foreground">{entry.groupName}</div>
                 )}
               </div>
-              <span className="shrink-0 font-medium tabular-nums text-foreground">
+              <span className="shrink-0 font-medium finance-number text-foreground">
                 {formatCurrency(entry.amount, locale)}
               </span>
             </div>

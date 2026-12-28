@@ -5,6 +5,7 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import { ChevronLeft, ChevronRight, LayoutList, Plus, Tags } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
   DialogContent,
@@ -64,19 +65,18 @@ function DrilldownLoading({ label }: { label: string }) {
         <div
           key={item}
           aria-hidden="true"
-          className="relative overflow-hidden rounded-xl border border-border bg-card px-4 py-3"
+          className="rounded-md border border-border bg-card px-4 py-3"
         >
           <div className="mb-2.5 flex items-center gap-3">
-            <div className="size-2.5 shrink-0 rounded-full bg-primary/20" />
-            <div className="h-4 w-1/3 rounded bg-muted-foreground/20" />
-            <div className="ml-auto h-4 w-20 rounded bg-muted-foreground/20" />
+            <Skeleton className="size-2.5 shrink-0 rounded-full motion-reduce:animate-none" />
+            <Skeleton className="h-4 w-1/3 motion-reduce:animate-none" />
+            <Skeleton className="ml-auto h-4 w-20 motion-reduce:animate-none" />
           </div>
-          <div className="mb-1.5 h-1.5 w-full rounded-full bg-primary/15" />
+          <Skeleton className="mb-1.5 h-1.5 w-full rounded-full motion-reduce:animate-none" />
           <div className="flex justify-between">
-            <div className="h-3 w-24 rounded bg-muted-foreground/15" />
-            <div className="h-3 w-16 rounded bg-muted-foreground/15" />
+            <Skeleton className="h-3 w-24 motion-reduce:animate-none" />
+            <Skeleton className="h-3 w-16 motion-reduce:animate-none" />
           </div>
-          <div className="pointer-events-none absolute inset-y-0 left-0 w-1/2 animate-shimmer-slide bg-gradient-to-r from-transparent via-primary/10 to-transparent motion-reduce:hidden" />
         </div>
       ))}
     </div>
@@ -174,14 +174,16 @@ export function EvolutionDashboard({ metrics, historicalYears, calendarYear, tag
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      <section className="surface-depth-floating rounded-lg border border-primary/20 bg-linear-to-b from-primary/[0.08] via-card/98 to-card/95 px-4 py-4 sm:px-5 sm:py-5 md:px-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-light tracking-[-0.04em] text-foreground sm:text-3xl md:text-4xl">
-              {t("title")}
-            </h1>
-          </div>
-          <div className="flex w-full flex-col items-start gap-2 sm:w-auto sm:items-end">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-light tracking-[-0.04em] text-foreground sm:text-3xl md:text-4xl">
+            {t("title")}
+          </h1>
+          <p className="mt-1.5 hidden max-w-2xl text-sm leading-6 text-muted-foreground sm:mt-2 sm:block">
+            {t("description")}
+          </p>
+        </div>
+        <div className="flex w-full flex-col items-start gap-2 sm:w-auto sm:items-end">
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
               {hasFixedData && (
                 <Dialog
@@ -377,53 +379,49 @@ export function EvolutionDashboard({ metrics, historicalYears, calendarYear, tag
               </label>
             )}
           </div>
-        </div>
-        <p className="mt-1.5 hidden max-w-2xl text-sm leading-6 text-muted-foreground sm:mt-2 sm:block">
-          {t("description")}
+      </header>
+
+      <section className="rounded-lg border border-primary/20 bg-linear-to-b from-primary/[0.07] via-card to-card px-4 py-4 shadow-sm sm:px-5 sm:py-5">
+        <p className="text-sm font-medium text-primary">
+          {t("totalWealth")}
         </p>
-        <div className="mt-4 rounded-lg border border-primary/25 bg-primary/[0.06] px-4 py-3 sm:mt-5 sm:px-5 sm:py-4">
-          <p className="text-sm font-medium text-primary">
-            {t("totalWealth")}
-          </p>
-          <p key={String(includeFuture)} className="finance-number mt-1.5 text-3xl font-light tracking-[-0.04em] text-primary animate-in fade-in slide-in-from-bottom-1 duration-300 sm:mt-2 sm:text-4xl md:text-5xl">
-            {formatCurrency(displayedWealth, locale)}
-          </p>
-          <p className="mt-1.5 text-xs text-muted-foreground sm:mt-2">{wealthNote}</p>
-          <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-t border-primary/15 pt-3">
-            <label
-              htmlFor="evolution-return-rate"
-              className="text-xs font-medium text-muted-foreground"
-            >
-              {t("returnRateLabel")}
-            </label>
-            <div className="flex items-center gap-1.5">
-              <Input
-                id="evolution-return-rate"
-                type="number"
-                min="-100"
-                max="1000"
-                step="0.1"
-                value={returnRate ?? ""}
-                onChange={handleRateChange}
-                placeholder={t("returnRatePlaceholder")}
-                className="h-7 w-20 px-2 text-right text-xs"
-              />
-              <span className="text-xs text-muted-foreground">%</span>
-            </div>
-            <span className="text-xs text-muted-foreground">{t("returnRateNote")}</span>
+        <p className="finance-number mt-1.5 text-3xl font-light tracking-[-0.04em] text-primary sm:mt-2 sm:text-4xl md:text-5xl">
+          {formatCurrency(displayedWealth, locale)}
+        </p>
+        <p className="mt-1.5 text-xs text-muted-foreground sm:mt-2">{wealthNote}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-t border-primary/15 pt-3">
+          <label
+            htmlFor="evolution-return-rate"
+            className="text-xs font-medium text-muted-foreground"
+          >
+            {t("returnRateLabel")}
+          </label>
+          <div className="flex items-center gap-1.5">
+            <Input
+              id="evolution-return-rate"
+              type="number"
+              min="-100"
+              max="1000"
+              step="0.1"
+              value={returnRate ?? ""}
+              onChange={handleRateChange}
+              placeholder={t("returnRatePlaceholder")}
+              className="finance-number h-7 w-20 px-2 text-right text-xs"
+            />
+            <span className="text-xs text-muted-foreground">%</span>
           </div>
-        </div>
-        <div key={String(includeFuture)} className="animate-in fade-in slide-in-from-bottom-1 duration-300">
-          <EvolutionKpiCards
-            summary={summary}
-            estimatedPortfolioValue={latestEstimatedPortfolio}
-            returnRate={returnRate}
-          />
+          <span className="text-xs text-muted-foreground">{t("returnRateNote")}</span>
         </div>
       </section>
 
+      <EvolutionKpiCards
+        summary={summary}
+        estimatedPortfolioValue={latestEstimatedPortfolio}
+        returnRate={returnRate}
+      />
+
       {showEmptyState ? (
-        <section className="rounded-lg border border-dashed border-primary/30 bg-card/85 px-5 py-6 shadow-sm md:px-6">
+        <section className="rounded-lg border border-dashed border-primary/30 bg-card px-5 py-6 shadow-sm md:px-6">
           <div className="max-w-2xl">
             <h2 className="text-2xl font-light tracking-[-0.04em] text-foreground">
               {t("emptyState.title")}
@@ -442,7 +440,7 @@ export function EvolutionDashboard({ metrics, historicalYears, calendarYear, tag
           </div>
         </section>
       ) : (
-        <div key={String(includeFuture)} className="animate-in fade-in slide-in-from-bottom-1 duration-300 space-y-4 sm:space-y-5">
+        <div className="space-y-4 sm:space-y-5">
           <EvolutionCharts metrics={visibleMetrics} estimatedValues={estimatedValues} />
           <EvolutionDetailTable
             metrics={visibleMetrics}

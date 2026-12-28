@@ -135,69 +135,67 @@ export function InvestmentChart({ months, year }: Props) {
   };
 
   return (
-    <Card className="border-border/70 bg-card/90 shadow-sm">
+    <Card className="border-border/70 bg-card shadow-sm">
       <CardHeader className="space-y-1 pb-2">
         <CardTitle>{t("investmentTitle")}</CardTitle>
         <p className="text-sm leading-5 text-muted-foreground">{t("investmentDescription")}</p>
       </CardHeader>
       <CardContent className="pt-0">
-        <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
-          {!hasInvestment ? (
-            <div className="flex h-[240px] items-center justify-center px-4 text-center text-sm text-muted-foreground">
-              {t("investmentEmptyState")}
-            </div>
-          ) : (
-            <div className="h-[240px] min-w-0 overflow-hidden">
-              <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
-                <BarChart data={data} stackOffset="sign" margin={{ top: 10, right: 8, bottom: 4, left: 8 }}>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-border/80" />
-                  <XAxis
-                    dataKey="name"
-                    height={34}
-                    tick={(props) => <CurrentMonthAxisTick {...props} currentMonthName={currentMonthName} />}
-                  />
-                  <YAxis
-                    tickFormatter={formatAxisValue}
-                    tick={{ fontSize: 11 }}
-                    width={40}
-                  />
-                  <Tooltip
-                    formatter={(v) => formatCurrency(Number(v), locale)}
-                    labelFormatter={(label, payload) => {
-                      const entry = payload?.[0]?.payload as
-                        | { isCurrentMonth?: boolean; programada?: number; adicional?: number; total?: number }
-                        | undefined;
-                      const parts = [String(label)];
-                      if (entry?.isCurrentMonth) parts.push(t("currentMonthLabel"));
-                      if (entry && entry.programada !== 0 && entry.adicional !== 0 && entry.total !== undefined) {
-                        parts.push(t("investmentTotalTooltip", { amount: formatCurrency(entry.total, locale) }));
-                      }
-                      return parts.join(" · ");
-                    }}
-                    labelClassName="font-medium"
-                  />
-                  {hasAdditionalInvestment ? <Legend wrapperStyle={{ fontSize: 11, paddingTop: 8 }} /> : null}
+        {!hasInvestment ? (
+          <div className="flex h-[240px] items-center justify-center px-4 text-center text-sm text-muted-foreground">
+            {t("investmentEmptyState")}
+          </div>
+        ) : (
+          <div className="h-[240px] min-w-0 overflow-hidden">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
+              <BarChart data={data} stackOffset="sign" margin={{ top: 10, right: 8, bottom: 4, left: 8 }}>
+                <CartesianGrid strokeDasharray="3 3" className="stroke-border/80" />
+                <XAxis
+                  dataKey="name"
+                  height={34}
+                  tick={(props) => <CurrentMonthAxisTick {...props} currentMonthName={currentMonthName} />}
+                />
+                <YAxis
+                  tickFormatter={formatAxisValue}
+                  tick={{ fontSize: 11 }}
+                  width={40}
+                />
+                <Tooltip
+                  formatter={(v) => formatCurrency(Number(v), locale)}
+                  labelFormatter={(label, payload) => {
+                    const entry = payload?.[0]?.payload as
+                      | { isCurrentMonth?: boolean; programada?: number; adicional?: number; total?: number }
+                      | undefined;
+                    const parts = [String(label)];
+                    if (entry?.isCurrentMonth) parts.push(t("currentMonthLabel"));
+                    if (entry && entry.programada !== 0 && entry.adicional !== 0 && entry.total !== undefined) {
+                      parts.push(t("investmentTotalTooltip", { amount: formatCurrency(entry.total, locale) }));
+                    }
+                    return parts.join(" · ");
+                  }}
+                  labelClassName="font-medium"
+                />
+                {hasAdditionalInvestment ? <Legend wrapperStyle={{ fontSize: 11, paddingTop: 8 }} /> : null}
+                <Bar
+                  stackId="investment"
+                  name={t("programmedInvestmentLabel")}
+                  dataKey="programada"
+                  fill="var(--color-primary)"
+                  shape={<InvestmentBarShape segment="programmed" />}
+                />
+                {hasAdditionalInvestment ? (
                   <Bar
                     stackId="investment"
-                    name={t("programmedInvestmentLabel")}
-                    dataKey="programada"
-                    fill="var(--color-primary)"
-                    shape={<InvestmentBarShape segment="programmed" />}
+                    name={t("additionalInvestmentLabel")}
+                    dataKey="adicional"
+                    fill="var(--color-chart-2)"
+                    shape={<InvestmentBarShape segment="additional" />}
                   />
-                  {hasAdditionalInvestment ? (
-                    <Bar
-                      stackId="investment"
-                      name={t("additionalInvestmentLabel")}
-                      dataKey="adicional"
-                      fill="var(--color-chart-2)"
-                      shape={<InvestmentBarShape segment="additional" />}
-                    />
-                  ) : null}
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </div>
+                ) : null}
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
