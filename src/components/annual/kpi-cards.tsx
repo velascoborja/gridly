@@ -528,17 +528,25 @@ export function KpiCards({
             </div>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-3 md:grid-rows-[auto_auto_auto_1fr_auto] md:gap-x-4 md:gap-y-0">
             {primaryMetrics.map((metric) => {
               const { Icon } = metric.tone;
               const showValueEstimateMarker = metric.isEstimate && metric.investmentRate === undefined;
+              const hasFooterBlocks = Boolean(
+                (metric.detailLines && metric.detailLines.length > 0) ||
+                  (metric.comparisonLines && metric.comparisonLines.length > 0) ||
+                  (metric.expectedAnnotations && metric.expectedAnnotations.length > 0)
+              );
 
               return (
-                <section key={metric.label} className="min-w-0 border-t border-border/70 pt-4">
-                  <div className="flex items-start justify-between gap-2">
+                <section
+                  key={metric.label}
+                  className="min-w-0 border-t border-border/70 pt-4 md:row-span-5 md:grid md:grid-rows-subgrid"
+                >
+                  <div className="flex items-center justify-between gap-2">
                     <p className="text-sm font-medium text-muted-foreground">{metric.label}</p>
                     {metric.tone.badgeLabel ? (
-                      <span className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-xs ${metric.tone.badgeClassName ?? ""}`}>
+                      <span className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-xs ${metric.tone.badgeClassName ?? ""}`}>
                         <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                         {metric.tone.badgeLabel}
                       </span>
@@ -548,10 +556,12 @@ export function KpiCards({
                     {formatCurrency(metric.value, locale)}
                     {showValueEstimateMarker ? <sup className="ml-0.5 align-top text-base font-medium">*</sup> : null}
                   </p>
-                  <div className="mt-4 space-y-1 text-sm leading-5 text-muted-foreground">
-                    <p className={showValueEstimateMarker ? "text-warning" : undefined}>{metric.note}</p>
+                  <p className={`mt-4 text-sm leading-5 ${showValueEstimateMarker ? "text-warning" : "text-muted-foreground"}`}>
+                    {metric.note}
+                  </p>
+                  <div className="mt-1 space-y-1 text-xs text-muted-foreground/80">
                     {metric.savingsRate !== undefined ? (
-                      <p className="text-xs text-muted-foreground/80">
+                      <p>
                         {t(metric.isEstimate ? "estimatedSavingsRate" : "savingsRate")}{" "}
                         <span className={`finance-number ${getComparisonColorClassName(metric.savingsRate ?? 0)}`}>
                           {metric.savingsRate === null
@@ -561,7 +571,7 @@ export function KpiCards({
                       </p>
                     ) : null}
                     {metric.investmentRate !== undefined ? (
-                      <p className="text-xs text-muted-foreground/80">
+                      <p>
                         {t(metric.isEstimate ? "estimatedInvestmentRate" : "investmentRate")}{" "}
                         <span className={`finance-number ${getComparisonColorClassName(metric.investmentRate ?? 0)}`}>
                           {metric.investmentRate === null
@@ -571,36 +581,42 @@ export function KpiCards({
                       </p>
                     ) : null}
                     {metric.comparison ? (
-                      <p className="finance-number text-xs text-muted-foreground/80">{metric.comparison}</p>
-                    ) : null}
-                    {metric.detailLines && metric.detailLines.length > 0 ? (
-                      <div className="mt-2 space-y-0.5 border-t border-border/40 pt-2">
-                        {metric.detailLines.map((line) => (
-                          <p key={line} className="finance-number text-xs text-muted-foreground/80">
-                            {line}
-                          </p>
-                        ))}
-                      </div>
-                    ) : null}
-                    {metric.comparisonLines && metric.comparisonLines.length > 0 ? (
-                      <div className="mt-2 space-y-0.5 border-t border-border/40 pt-2">
-                        {metric.comparisonLines.map((line) => (
-                          <p key={line.text} className="finance-number text-xs text-muted-foreground/80">
-                            {renderComparisonLine(line)}
-                          </p>
-                        ))}
-                      </div>
-                    ) : null}
-                    {metric.expectedAnnotations && metric.expectedAnnotations.length > 0 ? (
-                      <div className="mt-2 space-y-0.5 border-t border-border/40 pt-2">
-                        {metric.expectedAnnotations.map((annotation) => (
-                          <p key={annotation.text} className={`finance-number text-xs ${annotation.colorClass}`}>
-                            {annotation.text}
-                          </p>
-                        ))}
-                      </div>
+                      <p className="finance-number">{metric.comparison}</p>
                     ) : null}
                   </div>
+                  {hasFooterBlocks ? (
+                    <div className="mt-3 space-y-2">
+                      {metric.detailLines && metric.detailLines.length > 0 ? (
+                        <div className="space-y-0.5 border-t border-border/40 pt-2">
+                          {metric.detailLines.map((line) => (
+                            <p key={line} className="finance-number text-xs text-muted-foreground/80">
+                              {line}
+                            </p>
+                          ))}
+                        </div>
+                      ) : null}
+                      {metric.comparisonLines && metric.comparisonLines.length > 0 ? (
+                        <div className="space-y-0.5 border-t border-border/40 pt-2">
+                          {metric.comparisonLines.map((line) => (
+                            <p key={line.text} className="finance-number text-xs text-muted-foreground/80">
+                              {renderComparisonLine(line)}
+                            </p>
+                          ))}
+                        </div>
+                      ) : null}
+                      {metric.expectedAnnotations && metric.expectedAnnotations.length > 0 ? (
+                        <div className="space-y-0.5 border-t border-border/40 pt-2">
+                          {metric.expectedAnnotations.map((annotation) => (
+                            <p key={annotation.text} className={`finance-number text-xs ${annotation.colorClass}`}>
+                              {annotation.text}
+                            </p>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <div className="hidden md:block" aria-hidden="true" />
+                  )}
                 </section>
               );
             })}

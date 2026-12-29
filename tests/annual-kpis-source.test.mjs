@@ -89,6 +89,21 @@ test("annual KPI cards promote total investment to the hero and place combined s
   assert.match(source, /const displayedCombinedSavingsAndInvestment = displayedTotalSavings \+ totalInvestment/);
   assert.match(source, /const combinedRate = calculateSavingsRate\(displayedCombinedSavingsAndInvestment, adjustedTotalIncome\)/);
   assert.match(source, /md:grid-cols-3/, "primary annual KPIs should render as three equal columns");
+  assert.match(
+    source,
+    /md:grid-cols-3 md:grid-rows-\[auto_auto_auto_1fr_auto\]/,
+    "primary annual KPI grid should define shared row tracks on desktop so all bands align across columns",
+  );
+  assert.match(
+    source,
+    /md:row-span-5 md:grid md:grid-rows-subgrid/,
+    "each primary annual KPI column should participate in the shared subgrid rows on desktop",
+  );
+  assert.match(
+    source,
+    /flex items-center justify-between gap-2/,
+    "primary annual KPI headers should vertically center labels alongside optional badges",
+  );
   assert.doesNotMatch(
     source,
     /getMetricTone\(totalInvestment/,
