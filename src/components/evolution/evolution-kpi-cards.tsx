@@ -1,6 +1,6 @@
 "use client";
 
-import { Award, CalendarDays, Landmark, Percent, PiggyBank } from "lucide-react";
+import { Award, CalendarDays, Percent, PiggyBank, TrendingUp } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Card, CardContent } from "@/components/ui/card";
 import type { EvolutionSummary } from "@/lib/evolution";
@@ -8,8 +8,6 @@ import { formatCurrency } from "@/lib/utils";
 
 interface Props {
   summary: EvolutionSummary;
-  estimatedPortfolioValue?: number | null;
-  returnRate?: number | null;
 }
 
 function formatPercent(value: number, locale: string) {
@@ -20,49 +18,26 @@ function formatPercent(value: number, locale: string) {
   }).format(value);
 }
 
-export function EvolutionKpiCards({ summary, estimatedPortfolioValue, returnRate }: Props) {
+export function EvolutionKpiCards({ summary }: Props) {
   const t = useTranslations("Evolution.kpis");
   const locale = useLocale();
   const savingsRateTag =
     summary.averageSavingsRate !== null
       ? t("totalSavedSavingsRate", { rate: formatPercent(summary.averageSavingsRate, locale) })
       : t("totalSavedSavingsRateEmpty");
+  const investmentRateTag =
+    summary.averageInvestmentRate !== null
+      ? t("averageInvestmentRate", { rate: formatPercent(summary.averageInvestmentRate, locale) })
+      : t("averageInvestmentRateEmpty");
 
-  const hasEstimate = estimatedPortfolioValue != null && returnRate != null;
-
-  const investedCard = hasEstimate
-    ? {
-        label: t("estimatedPortfolioValue"),
-        value: formatCurrency(estimatedPortfolioValue, locale),
-        note: t("estimatedPortfolioValueNote", { rate: returnRate }),
-        tag: t("estimatedPortfolioInvestedTag", { amount: formatCurrency(summary.accumulatedInvested, locale) }),
-        Icon: PiggyBank,
-        className: "text-primary",
-      }
-    : {
-        label: t("accumulatedInvested"),
-        value: formatCurrency(summary.accumulatedInvested, locale),
-        note: t("accumulatedInvestedNote"),
-        tag: undefined as string | undefined,
-        Icon: PiggyBank,
-        className: "text-primary",
-      };
-
-  const bestYearRunnerUps = summary.topYears.slice(1).map((y) =>
+  const bestSavingsRunnerUps = summary.topYears.slice(1).map((y) =>
     t("bestYearRunnerUp", { year: String(y.year), amount: formatCurrency(y.savedAmount, locale) })
+  );
+  const bestInvestmentRunnerUps = summary.topInvestmentYears.slice(1).map((y) =>
+    t("bestYearRunnerUp", { year: String(y.year), amount: formatCurrency(y.investedAmount, locale) })
   );
 
   const cards = [
-    {
-      label: t("latestFinalBalance"),
-      value: formatCurrency(summary.latestFinalBalance, locale),
-      note: t("latestFinalBalanceNote"),
-      tag: undefined as string | undefined,
-      subItems: undefined as string[] | undefined,
-      Icon: Landmark,
-      className: "text-primary",
-    },
-    { ...investedCard, subItems: undefined as string[] | undefined },
     {
       label: t("averageSavingsPerYear"),
       value: formatCurrency(summary.averageSavingsPerYear, locale),
@@ -73,12 +48,38 @@ export function EvolutionKpiCards({ summary, estimatedPortfolioValue, returnRate
       className: summary.averageSavingsPerYear >= 0 ? "text-financial-positive" : "text-financial-negative",
     },
     {
-      label: t("bestYear"),
+      label: t("averageInvestmentPerYear"),
+      value: formatCurrency(summary.averageInvestmentPerYear, locale),
+      note: t("averageInvestmentPerYearNote"),
+      tag: investmentRateTag,
+      subItems: undefined as string[] | undefined,
+      Icon: PiggyBank,
+      className: "text-primary",
+    },
+    {
+      label: t("bestSavingsYear"),
       value: summary.topYears[0] ? String(summary.topYears[0].year) : t("notAvailable"),
-      note: summary.topYears[0] ? t("bestYearNote", { amount: formatCurrency(summary.topYears[0].savedAmount, locale) }) : t("bestYearEmpty"),
+      note: summary.topYears[0]
+        ? t("bestSavingsYearNote", { amount: formatCurrency(summary.topYears[0].savedAmount, locale) })
+        : t("bestSavingsYearEmpty"),
       tag: undefined as string | undefined,
-      subItems: bestYearRunnerUps.length > 0 ? bestYearRunnerUps : undefined,
+      subItems: bestSavingsRunnerUps.length > 0 ? bestSavingsRunnerUps : undefined,
       Icon: Award,
+      className: "text-foreground",
+    },
+    {
+      label: t("bestInvestmentYear"),
+      value: summary.topInvestmentYears[0]
+        ? String(summary.topInvestmentYears[0].year)
+        : t("notAvailable"),
+      note: summary.topInvestmentYears[0]
+        ? t("bestInvestmentYearNote", {
+            amount: formatCurrency(summary.topInvestmentYears[0].investedAmount, locale),
+          })
+        : t("bestInvestmentYearEmpty"),
+      tag: undefined as string | undefined,
+      subItems: bestInvestmentRunnerUps.length > 0 ? bestInvestmentRunnerUps : undefined,
+      Icon: TrendingUp,
       className: "text-foreground",
     },
     {
@@ -106,12 +107,12 @@ export function EvolutionKpiCards({ summary, estimatedPortfolioValue, returnRate
             </p>
             <p className="mt-1.5 text-xs leading-4 text-muted-foreground sm:mt-2 sm:leading-5">{note}</p>
             {tag && (
-              <p className="mt-1.5 text-xs font-medium text-primary/80">{tag}</p>
+              <p className="finance-number mt-1.5 text-xs font-medium text-primary/80">{tag}</p>
             )}
             {subItems && subItems.length > 0 && (
               <div className="mt-2 space-y-0.5 border-t border-border/50 pt-2">
                 {subItems.map((item) => (
-                  <p key={item} className="text-xs text-muted-foreground/70">{item}</p>
+                  <p key={item} className="finance-number text-xs text-muted-foreground/70">{item}</p>
                 ))}
               </div>
             )}

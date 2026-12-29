@@ -50,6 +50,14 @@ function notifyStoredReturnRateChanged() {
   window.dispatchEvent(new Event(STORAGE_EVENT));
 }
 
+function formatShare(value: number, locale: string) {
+  return new Intl.NumberFormat(locale, {
+    style: "percent",
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(value);
+}
+
 interface Props {
   metrics: EvolutionYearMetric[];
   historicalYears: HistoricalYear[];
@@ -163,14 +171,19 @@ export function EvolutionDashboard({ metrics, historicalYears, calendarYear, tag
       : null;
 
   const latestEstimatedPortfolio = estimatedValues?.at(-1)?.estimatedPortfolioValue ?? null;
-  const displayedWealth =
-    latestEstimatedPortfolio !== null
-      ? summary.latestFinalBalance + latestEstimatedPortfolio
-      : summary.totalWealth;
+  const hasEstimate = latestEstimatedPortfolio !== null && returnRate !== null;
+  const displayedPortfolio = hasEstimate ? latestEstimatedPortfolio : summary.accumulatedInvested;
+  const displayedWealth = hasEstimate
+    ? summary.latestFinalBalance + latestEstimatedPortfolio
+    : summary.totalWealth;
   const wealthNote =
     returnRate !== null
       ? t("totalWealthNoteWithRate", { rate: returnRate })
       : t("totalWealthNote");
+  const canShowSplit =
+    displayedWealth > 0 && summary.latestFinalBalance >= 0 && displayedPortfolio >= 0;
+  const liquidShare = canShowSplit ? summary.latestFinalBalance / displayedWealth : null;
+  const investedShare = canShowSplit ? displayedPortfolio / displayedWealth : null;
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -382,14 +395,87 @@ export function EvolutionDashboard({ metrics, historicalYears, calendarYear, tag
       </header>
 
       <section className="rounded-lg border border-primary/20 bg-linear-to-b from-primary/[0.07] via-card to-card px-4 py-4 shadow-sm sm:px-5 sm:py-5">
-        <p className="text-sm font-medium text-primary">
-          {t("totalWealth")}
-        </p>
-        <p className="finance-number mt-1.5 text-3xl font-light tracking-[-0.04em] text-primary sm:mt-2 sm:text-4xl md:text-5xl">
-          {formatCurrency(displayedWealth, locale)}
-        </p>
-        <p className="mt-1.5 text-xs text-muted-foreground sm:mt-2">{wealthNote}</p>
-        <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-t border-primary/15 pt-3">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-center lg:gap-8">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-primary">
+              {t("totalWealth")}
+            </p>
+            <p className="finance-number mt-1.5 text-3xl font-light tracking-[-0.04em] text-primary sm:mt-2 sm:text-4xl md:text-5xl">
+              {formatCurrency(displayedWealth, locale)}
+            </p>
+            <p className="mt-1.5 text-xs text-muted-foreground sm:mt-2">{wealthNote}</p>
+          </div>
+
+          <div className="min-w-0 border-t border-primary/15 pt-3.5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5">
+              <div className="min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                    <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+                    <span className="truncate">{t("wealthBreakdown.liquid")}</span>
+                  </span>
+                  {liquidShare !== null && (
+                    <span className="finance-number shrink-0 text-xs font-medium text-muted-foreground">
+                      {formatShare(liquidShare, locale)}
+                    </span>
+                  )}
+                </div>
+                <p className="finance-number mt-1.5 text-xl font-light tracking-[-0.04em] text-foreground sm:text-2xl">
+                  {formatCurrency(summary.latestFinalBalance, locale)}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {t("wealthBreakdown.liquidNote")}
+                </p>
+              </div>
+
+              <div className="min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                    <span className="size-2 shrink-0 rounded-full bg-chart-2" aria-hidden="true" />
+                    <span className="truncate">
+                      {hasEstimate
+                        ? t("wealthBreakdown.estimatedPortfolio")
+                        : t("wealthBreakdown.invested")}
+                    </span>
+                  </span>
+                  {investedShare !== null && (
+                    <span className="finance-number shrink-0 text-xs font-medium text-muted-foreground">
+                      {formatShare(investedShare, locale)}
+                    </span>
+                  )}
+                </div>
+                <p className="finance-number mt-1.5 text-xl font-light tracking-[-0.04em] text-foreground sm:text-2xl">
+                  {formatCurrency(displayedPortfolio, locale)}
+                </p>
+                <p className="finance-number mt-1 text-xs text-muted-foreground">
+                  {hasEstimate
+                    ? t("wealthBreakdown.estimatedPortfolioInvested", {
+                        amount: formatCurrency(summary.accumulatedInvested, locale),
+                      })
+                    : t("wealthBreakdown.investedNote")}
+                </p>
+              </div>
+            </div>
+
+            {liquidShare !== null && investedShare !== null && (
+              <div
+                aria-hidden="true"
+                className="mt-3.5 flex h-1.5 w-full overflow-hidden rounded-full bg-muted/70"
+              >
+                <div
+                  className="h-full bg-primary transition-[width] duration-200 motion-reduce:transition-none"
+                  style={{ width: `${liquidShare * 100}%` }}
+                />
+                <div
+                  className="h-full bg-chart-2 transition-[width] duration-200 motion-reduce:transition-none"
+                  style={{ width: `${investedShare * 100}%` }}
+                />
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-t border-primary/15 pt-3">
           <label
             htmlFor="evolution-return-rate"
             className="text-xs font-medium text-muted-foreground"
@@ -414,11 +500,7 @@ export function EvolutionDashboard({ metrics, historicalYears, calendarYear, tag
         </div>
       </section>
 
-      <EvolutionKpiCards
-        summary={summary}
-        estimatedPortfolioValue={latestEstimatedPortfolio}
-        returnRate={returnRate}
-      />
+      <EvolutionKpiCards summary={summary} />
 
       {showEmptyState ? (
         <section className="rounded-lg border border-dashed border-primary/30 bg-card px-5 py-6 shadow-sm md:px-6">

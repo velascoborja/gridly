@@ -232,12 +232,18 @@ test("summarizeEvolutionMetrics derives dashboard totals and best year", () => {
     totalSaved: 900,
     averageSavingsPerYear: 450,
     averageSavingsRate: 0.3,
+    averageInvestmentPerYear: 175,
+    averageInvestmentRate: 0.1125,
     accumulatedInvested: 350,
     totalInterestsEarned: 0,
     totalWealth: 2250,
     topYears: [
       { year: 2025, savedAmount: 600 },
       { year: 2024, savedAmount: 300 },
+    ],
+    topInvestmentYears: [
+      { year: 2025, investedAmount: 250 },
+      { year: 2024, investedAmount: 100 },
     ],
   });
 });
@@ -248,10 +254,13 @@ test("summarizeEvolutionMetrics returns zero totals and null best year for empty
     totalSaved: 0,
     averageSavingsPerYear: 0,
     averageSavingsRate: null,
+    averageInvestmentPerYear: 0,
+    averageInvestmentRate: null,
     accumulatedInvested: 0,
     totalInterestsEarned: 0,
     totalWealth: 0,
     topYears: [],
+    topInvestmentYears: [],
   });
 });
 
@@ -280,4 +289,40 @@ test("summarizeEvolutionMetrics totals interest across all years", () => {
   ]);
 
   assert.equal(summarizeEvolutionMetrics(metrics).totalInterestsEarned, 37);
+});
+
+test("summarizeEvolutionMetrics averages investment across all years and ranks positive investment years", () => {
+  const metrics = deriveEvolutionMetrics([
+    { source: "historical", year: 2022, startingBalance: 500, finalBalance: 800, investedAmount: 0, savingsRate: null, interestsEarned: 0 },
+    { source: "historical", year: 2023, startingBalance: 800, finalBalance: 1200, investedAmount: 400, savingsRate: null, interestsEarned: 0 },
+    { source: "gridly", yearData: yearData(2024, 1200, [month({ month: 12, investment: 0, totalIncome: 2000, endingBalance: 1600 })]) },
+    { source: "gridly", yearData: yearData(2025, 1600, [month({ month: 12, investment: 600, totalIncome: 2000, endingBalance: 2100 })]) },
+    { source: "gridly", yearData: yearData(2026, 2100, [month({ month: 12, investment: 600, totalIncome: 3000, endingBalance: 2700 })]) },
+    { source: "gridly", yearData: yearData(2027, 2700, [month({ month: 12, investment: 200, totalIncome: 2000, endingBalance: 3200 })]) },
+  ]);
+
+  const summary = summarizeEvolutionMetrics(metrics);
+
+  assert.equal(summary.averageInvestmentPerYear, 1800 / 6);
+  // Gridly investment rates: 2024 = 0, 2025 = 0.3, 2026 = 0.2, 2027 = 0.1 (historical years have null income)
+  assert.ok(summary.averageInvestmentRate !== null);
+  assert.ok(Math.abs(summary.averageInvestmentRate - 0.15) < 1e-12);
+  assert.deepEqual(summary.topInvestmentYears, [
+    { year: 2026, investedAmount: 600 },
+    { year: 2025, investedAmount: 600 },
+    { year: 2023, investedAmount: 400 },
+  ]);
+});
+
+test("summarizeEvolutionMetrics returns empty topInvestmentYears when no year has investments", () => {
+  const metrics = deriveEvolutionMetrics([
+    { source: "historical", year: 2022, startingBalance: 500, finalBalance: 800, investedAmount: 0, savingsRate: null, interestsEarned: 0 },
+    { source: "gridly", yearData: yearData(2023, 800, [month({ month: 12, investment: 0, totalIncome: 0, endingBalance: 1000 })]) },
+  ]);
+
+  const summary = summarizeEvolutionMetrics(metrics);
+
+  assert.equal(summary.averageInvestmentPerYear, 0);
+  assert.equal(summary.averageInvestmentRate, null);
+  assert.deepEqual(summary.topInvestmentYears, []);
 });

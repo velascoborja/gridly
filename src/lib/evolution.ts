@@ -1,5 +1,6 @@
 import type { YearData } from "./types";
 import { totalMonthlyInvestment } from "./calculations.ts";
+import { calculateInvestmentRate } from "./annual-investment-rate.ts";
 
 export type EvolutionMetricSource =
   | { source: "gridly"; yearData: YearData }
@@ -32,12 +33,18 @@ export interface EvolutionSummary {
   totalSaved: number;
   averageSavingsPerYear: number;
   averageSavingsRate: number | null;
+  averageInvestmentPerYear: number;
+  averageInvestmentRate: number | null;
   accumulatedInvested: number;
   totalInterestsEarned: number;
   totalWealth: number;
   topYears: Array<{
     year: number;
     savedAmount: number;
+  }>;
+  topInvestmentYears: Array<{
+    year: number;
+    investedAmount: number;
   }>;
 }
 
@@ -118,24 +125,40 @@ export function summarizeEvolutionMetrics(metrics: EvolutionYearMetric[]): Evolu
     .sort((a, b) => b.savedAmount - a.savedAmount)
     .slice(0, 3)
     .map(({ year, savedAmount }) => ({ year, savedAmount }));
+  const topInvestmentYears = [...metrics]
+    .filter((m) => m.investedAmount > 0)
+    .sort((a, b) => b.investedAmount - a.investedAmount || b.year - a.year)
+    .slice(0, 3)
+    .map(({ year, investedAmount }) => ({ year, investedAmount }));
 
   const latestFinalBalance = latest?.finalBalance ?? 0;
   const accumulatedInvested = latest?.accumulatedInvested ?? 0;
   const totalSaved = metrics.reduce((sum, metric) => sum + metric.savedAmount, 0);
+  const totalInvested = metrics.reduce((sum, metric) => sum + metric.investedAmount, 0);
   const totalInterestsEarned = metrics.reduce((sum, metric) => sum + metric.interestsEarned, 0);
   const ratedMetrics = metrics.filter((m) => m.savingsRate !== null);
   const averageSavingsRate =
     ratedMetrics.length > 0
       ? ratedMetrics.reduce((sum, m) => sum + (m.savingsRate as number), 0) / ratedMetrics.length
       : null;
+  const investmentRates = metrics
+    .map((m) => calculateInvestmentRate(m.investedAmount, m.totalIncome))
+    .filter((rate): rate is number => rate !== null);
+  const averageInvestmentRate =
+    investmentRates.length > 0
+      ? investmentRates.reduce((sum, rate) => sum + rate, 0) / investmentRates.length
+      : null;
   return {
     latestFinalBalance,
     totalSaved,
     averageSavingsPerYear: metrics.length > 0 ? totalSaved / metrics.length : 0,
     averageSavingsRate,
+    averageInvestmentPerYear: metrics.length > 0 ? totalInvested / metrics.length : 0,
+    averageInvestmentRate,
     accumulatedInvested,
     totalInterestsEarned,
     totalWealth: latestFinalBalance + accumulatedInvested,
     topYears,
+    topInvestmentYears,
   };
 }

@@ -222,25 +222,68 @@ test("evolution charts savings bar includes savings and investment rate lines wi
   assert.match(source, /ComposedChart/);
 });
 
-test("evolution KPI cards render five cards without total saved", () => {
+test("evolution dashboard header shows liquid vs invested breakdown in both locales", () => {
+  const source = readFileSync(new URL("./evolution-dashboard.tsx", import.meta.url), "utf8");
+  const spanish = JSON.parse(readFileSync(new URL("../../../messages/es.json", import.meta.url), "utf8"));
+  const english = JSON.parse(readFileSync(new URL("../../../messages/en.json", import.meta.url), "utf8"));
+
+  assert.match(source, /t\("wealthBreakdown\.liquid"\)/);
+  assert.match(source, /t\("wealthBreakdown\.estimatedPortfolio"\)/);
+  assert.match(source, /t\("wealthBreakdown\.invested"\)/);
+  assert.match(source, /t\("wealthBreakdown\.estimatedPortfolioInvested"/);
+  assert.match(source, /bg-chart-2/);
+
+  assert.equal(spanish.Evolution.wealthBreakdown.liquid, "Dinero líquido");
+  assert.equal(english.Evolution.wealthBreakdown.liquid, "Liquid cash");
+  assert.equal(spanish.Evolution.wealthBreakdown.estimatedPortfolio, "Cartera estimada");
+  assert.equal(english.Evolution.wealthBreakdown.estimatedPortfolio, "Estimated portfolio");
+  assert.equal(spanish.Evolution.wealthBreakdown.invested, "Inversión acumulada");
+  assert.equal(english.Evolution.wealthBreakdown.invested, "Accumulated investment");
+});
+
+test("evolution KPI cards render five cards with average investment and split best years", () => {
   const source = readFileSync(new URL("./evolution-kpi-cards.tsx", import.meta.url), "utf8");
   const spanish = JSON.parse(readFileSync(new URL("../../../messages/es.json", import.meta.url), "utf8"));
   const english = JSON.parse(readFileSync(new URL("../../../messages/en.json", import.meta.url), "utf8"));
 
-  assert.match(source, /t\("latestFinalBalance"\)/);
-  assert.match(source, /t\("accumulatedInvested"\)/);
-  assert.match(source, /t\("estimatedPortfolioValue"\)/);
   assert.match(source, /t\("averageSavingsPerYear"\)/);
-  assert.match(source, /t\("bestYear"\)/);
+  assert.match(source, /t\("averageInvestmentPerYear"\)/);
+  assert.match(source, /t\("bestSavingsYear"\)/);
+  assert.match(source, /t\("bestInvestmentYear"\)/);
   assert.match(source, /t\("totalInterestEarned"\)/);
   assert.match(source, /grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5/);
+  assert.doesNotMatch(source, /t\("latestFinalBalance"\)/);
+  assert.doesNotMatch(source, /t\("accumulatedInvested"\)/);
+  assert.doesNotMatch(source, /t\("estimatedPortfolioValue"\)/);
   assert.doesNotMatch(source, /t\("totalSaved"\)/);
   assert.doesNotMatch(source, /summary\.totalSaved/);
 
-  assert.equal("totalSaved" in spanish.Evolution.kpis, false);
-  assert.equal("totalSavedNote" in spanish.Evolution.kpis, false);
-  assert.equal("totalSaved" in english.Evolution.kpis, false);
-  assert.equal("totalSavedNote" in english.Evolution.kpis, false);
+  for (const removedKey of [
+    "totalSaved",
+    "totalSavedNote",
+    "latestFinalBalance",
+    "latestFinalBalanceNote",
+    "accumulatedInvested",
+    "accumulatedInvestedNote",
+    "estimatedPortfolioValue",
+    "estimatedPortfolioValueNote",
+    "estimatedPortfolioInvestedTag",
+    "bestYear",
+    "bestYearNote",
+    "bestYearEmpty",
+  ]) {
+    assert.equal(removedKey in spanish.Evolution.kpis, false, `es.json still has ${removedKey}`);
+    assert.equal(removedKey in english.Evolution.kpis, false, `en.json still has ${removedKey}`);
+  }
+
+  assert.equal(spanish.Evolution.kpis.averageInvestmentPerYear, "Inversión promedio anual");
+  assert.equal(english.Evolution.kpis.averageInvestmentPerYear, "Average annual investment");
+  assert.equal(spanish.Evolution.kpis.bestSavingsYear, "Mejor año de ahorro en cuenta");
+  assert.equal(english.Evolution.kpis.bestSavingsYear, "Best account savings year");
+  assert.equal(spanish.Evolution.kpis.bestInvestmentYear, "Mejor año de inversiones");
+  assert.equal(english.Evolution.kpis.bestInvestmentYear, "Best investment year");
   assert.ok(spanish.Evolution.kpis.totalSavedSavingsRate);
   assert.ok(english.Evolution.kpis.totalSavedSavingsRate);
+  assert.ok(spanish.Evolution.kpis.averageInvestmentRate);
+  assert.ok(english.Evolution.kpis.averageInvestmentRate);
 });

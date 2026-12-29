@@ -26,15 +26,19 @@ Sorts Gridly and historical sources chronologically and produces one `EvolutionY
 
 **`summarizeEvolutionMetrics(metrics: EvolutionYearMetric[]): EvolutionSummary`**
 
-Collapses the per-year metrics into a single summary object used by the KPI cards:
+Collapses the per-year metrics into a single summary object used by the wealth header and KPI cards:
 
 - `latestFinalBalance`: `finalBalance` of the most recent eligible year.
 - `totalSaved`: sum of `savedAmount` across eligible years.
 - `averageSavingsPerYear`: mean `savedAmount` across eligible years.
+- `averageSavingsRate`: mean `savingsRate` across eligible years with a non-null savings rate (`null` when unavailable).
+- `averageInvestmentPerYear`: mean `investedAmount` across all eligible years (including zero-investment years).
+- `averageInvestmentRate`: mean `calculateInvestmentRate(investedAmount, totalIncome)` across eligible years with positive income (`null` when unavailable).
 - `accumulatedInvested`: `accumulatedInvested` of the most recent eligible year.
 - `totalWealth`: latest eligible final balance plus accumulated invested.
 - `totalInterestsEarned`: sum of `interestsEarned` across eligible years.
-- `bestYear`: the year with the highest `savedAmount`. `null` when there are no years.
+- `topYears`: up to the top 3 years ranked by `savedAmount` descending.
+- `topInvestmentYears`: up to the top 3 years with `investedAmount > 0` ranked by `investedAmount` descending (tie-breaker: most recent year).
 
 **`calcEstimatedPortfolioValues(metrics: EvolutionYearMetric[], annualReturnRatePct: number)`**
 
@@ -95,24 +99,32 @@ The set of years in the pager respects the `includeFuture` toggle. Historical su
 
 **Data flow**: the route passes only `fixedYears`, a sorted list of Gridly years with positive fixed expense data. The client loads the selected page from the same authenticated drilldown endpoint with `kind=fixed`. The endpoint uses `computeFixedStats` for one year and `mergeFixedStatsByYear` for the combined page. Pages are cached for the dashboard visit; future years are filtered on the server unless `includeFuture=true`.
 
-### KPI Cards
+### Total Wealth Header & Investment Return Rate
 
-Five cards derived from `EvolutionSummary`:
+The main Total Wealth section displays the estimated total wealth on the left and a liquid-vs-invested breakdown on the right (stacking vertically below `lg`), with the annual return rate input in a full-width strip underneath:
 
-1. **Latest Balance** (`latestFinalBalance`) — December ending balance of the most recent eligible year.
-2. **Accumulated Investment / Estimated Portfolio** — Without a return rate: shows raw `accumulatedInvested`. When a return rate is set: shows `estimatedPortfolioValue` (compounded estimate) as the primary value, with the raw invested amount shown as a tag underneath.
-3. **Average Annual Savings** (`averageSavingsPerYear`) — Mean savings across eligible years.
-4. **Best Year** (`bestYear`) — The year with the highest `savedAmount`. Shows the year number as the primary value and the saved amount in the note. Displays "N/A" when undefined.
-5. **Total Interest** (`totalInterestsEarned`) — Total interest earned across all eligible years.
+- **Left**: `displayedWealth` (`latestFinalBalance + estimatedPortfolioValue` when a return rate is set, or `totalWealth` otherwise) and a descriptive note.
+- **Right**:
+  - **Liquid cash** (`latestFinalBalance`) with its share of total wealth and a primary indicator dot.
+  - **Estimated portfolio / Accumulated investment**: shows `estimatedPortfolioValue` with the raw `accumulatedInvested` amount underneath when a return rate is set, or `accumulatedInvested` when no return rate is set, paired with its share of total wealth and a `chart-2` indicator dot matching the balance chart series.
+  - **Allocation bar**: a subtle proportional bar (`bg-primary` for liquid, `bg-chart-2` for invested). Percentages and the bar are hidden when total wealth is non-positive or either component is negative.
 
-### Investment Return Rate
-
-The user can enter an annual return rate (%) directly in the Total Wealth box. The value is persisted in `localStorage` under the key `evolution_return_rate`. When set:
+The user can enter an annual return rate (%) directly in the bottom strip of the Total Wealth box. The value is persisted in `localStorage` under the key `evolution_return_rate`. When set:
 
 - The Total Wealth figure updates to `latestFinalBalance + estimatedPortfolioValue` (instead of raw `accumulatedInvested`).
 - The wealth note changes to describe the assumed rate.
-- Card 2 shows the estimated portfolio value.
+- The right-side invested breakdown switches to **Estimated portfolio**, recalculates the liquid/invested percentages and allocation bar, and displays the raw invested capital underneath.
 - The balance chart swaps its accumulated-investment and wealth lines for estimated equivalents.
+
+### KPI Cards
+
+Five cards derived from `EvolutionSummary` in a single 5-column row at `xl` (`grid-cols-2 md:grid-cols-3 xl:grid-cols-5`):
+
+1. **Average Annual Savings** (`averageSavingsPerYear`) — Mean savings across all eligible years, with average savings rate underneath.
+2. **Average Annual Investment** (`averageInvestmentPerYear`) — Mean investment across all eligible years (including zero-investment years), with average investment rate underneath.
+3. **Best Account Savings Year** (`topYears[0]`) — Year with the highest `savedAmount`, showing generated savings in the note and up to two runner-up years underneath. Displays "Not available" when empty.
+4. **Best Investment Year** (`topInvestmentYears[0]`) — Year with the highest positive `investedAmount`, showing invested amount in the note and up to two positive runner-up years underneath. Displays "Not available" when no year has investments.
+5. **Total Interest** (`totalInterestsEarned`) — Total interest earned across all eligible years.
 
 ### Charts
 

@@ -31,9 +31,28 @@ export default function EvolutionLoading() {
           </div>
 
           <div className="mt-5 rounded-lg border border-primary/25 bg-primary/[0.06] px-5 py-4">
-            <Skeleton className="h-3 w-28 rounded bg-primary/20" />
-            <Skeleton className="mt-3 h-11 w-72 max-w-full rounded bg-primary/20 md:h-14" />
-            <Skeleton className="mt-3 h-3 w-80 max-w-full rounded bg-muted/45" />
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-center lg:gap-8">
+              <div>
+                <Skeleton className="h-3 w-28 rounded bg-primary/20" />
+                <Skeleton className="mt-3 h-11 w-72 max-w-full rounded bg-primary/20 md:h-14" />
+                <Skeleton className="mt-3 h-3 w-80 max-w-full rounded bg-muted/45" />
+              </div>
+              <div className="border-t border-primary/15 pt-3.5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5">
+                  <div>
+                    <Skeleton className="h-3 w-24 rounded bg-muted/55" />
+                    <Skeleton className="mt-2.5 h-7 w-28 rounded bg-muted/60" />
+                    <Skeleton className="mt-2 h-3 w-24 rounded bg-muted/45" />
+                  </div>
+                  <div>
+                    <Skeleton className="h-3 w-28 rounded bg-muted/55" />
+                    <Skeleton className="mt-2.5 h-7 w-24 rounded bg-muted/60" />
+                    <Skeleton className="mt-2 h-3 w-24 rounded bg-muted/45" />
+                  </div>
+                </div>
+                <Skeleton className="mt-3.5 h-1.5 w-full rounded-full bg-muted/55" />
+              </div>
+            </div>
           </div>
 
           <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
