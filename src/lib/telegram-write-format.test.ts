@@ -247,3 +247,64 @@ test("formats update_expense_group preview with group tag note in Spanish and En
   assert.match(enMd, /\*\*Update expense group · Needs confirmation\*\*/);
   assert.match(enMd, /The tag will be applied to the group and all its entries/);
 });
+
+test("formats historical year preview and applied confirmation with /evolution link", () => {
+  const preview: WriteActionPreview = {
+    toolName: "update_historical_year",
+    valid: true,
+    summary: {
+      year: 2023,
+      fieldsChanged: [
+        { field: "year", before: 2024, after: 2023 },
+        { field: "finalBalance", before: 12000, after: 14500 },
+        { field: "savingsRate", before: 0.2, after: 0.3 },
+      ],
+    },
+    impact: {
+      scope: "historical",
+      year: 2023,
+      savingsBefore: 2000,
+      savingsAfter: 4500,
+    },
+  };
+
+  const previewMd = formatTelegramWritePreviewMarkdown({
+    preview,
+    rawInput: { year: 2024, newYear: 2023, finalBalance: 14500, savingsRate: 0.3 },
+    locale: "es",
+    tActions: makeActionTranslator("es"),
+  });
+  assert.match(previewMd, /\*\*Editar año histórico · Requiere confirmación\*\*/);
+  assert.match(previewMd, /\*\*2023\*\*/);
+  assert.match(previewMd, /Año: ~~2024~~ → \*\*2023\*\*/);
+  assert.match(previewMd, /Tasa de ahorro: ~~20 %~~ → \*\*30 %\*\*/);
+  assert.match(previewMd, /Ahorro de 2023:/);
+
+  const appliedMd = formatTelegramWriteAppliedMarkdown({
+    preview,
+    rawInput: { year: 2024, newYear: 2023, finalBalance: 14500, savingsRate: 0.3 },
+    toolOutput: {
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify({
+            historicalYear: {
+              year: 2023,
+              startingBalance: 10000,
+              finalBalance: 14500,
+              savedAmount: 4500,
+              investedAmount: 2000,
+              interestsEarned: 0,
+              savingsRate: 0.3,
+            },
+          }),
+        },
+      ],
+    },
+    locale: "es",
+    tActions: makeActionTranslator("es"),
+  });
+  assert.match(appliedMd, /✅ \*\*Editar año histórico · Guardado\*\*/);
+  assert.match(appliedMd, /Ahorro de 2023:/);
+  assert.match(appliedMd, /\[Ver evolución\]\(\/evolution\)/);
+});

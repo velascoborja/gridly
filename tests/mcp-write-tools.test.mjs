@@ -16,8 +16,9 @@ after(harness.cleanup);
 const { schema, server: mcp } = harness.modules;
 
 const READ_TOOLS = ['get_evolution', 'get_month', 'get_year_summary', 'list_entries', 'list_tags', 'list_years'];
-const WRITE_TOOLS = ['add_entry', 'create_tag', 'delete_entry', 'update_entry', 'update_expense_group',
-  'update_month', 'update_recurring_expense', 'update_recurring_templates', 'update_year_config'];
+const WRITE_TOOLS = ['add_entry', 'create_historical_year', 'create_tag', 'delete_entry', 'delete_historical_year',
+  'update_entry', 'update_expense_group', 'update_historical_year', 'update_month', 'update_recurring_expense',
+  'update_recurring_templates', 'update_year_config'];
 
 async function connect(t, scope) {
   const server = mcp.createGridlyMcpServer('user-1', scope);
@@ -28,7 +29,7 @@ async function connect(t, scope) {
   return client;
 }
 
-function connection(t, { months = true, entry = null, group = null, personalRemaining = '0', templates = [] } = {}) {
+function connection(t, { months = true, entry = null, group = null, personalRemaining = '0', templates = [], historical = [] } = {}) {
   const previous = process.env.DATABASE_URL;
   process.env.DATABASE_URL = 'postgresql://unused:unused@localhost/unused';
   t.after(() => {
@@ -38,6 +39,8 @@ function connection(t, { months = true, entry = null, group = null, personalRema
   const events = [];
   let stored = entry ? { ...entry } : null;
   let storedGroup = group ? { ...group } : null;
+  let storedHistorical = historical.map((item) => ({ ...item }));
+  let nextHistoricalId = 100;
   const monthRows = [
     { id: 1, yearId: 7, month: 1, homeExpense: '0', personalExpense: '0', investment: '300',
       payslip: '2000', additionalPayslip: '0', interests: '0', interestsManualOverride: false, personalRemaining: '0' },
@@ -53,6 +56,8 @@ function connection(t, { months = true, entry = null, group = null, personalRema
   const entryKey = (name) => Object.keys(entryColumns).find((key) => entryColumns[key].name === name);
   const groupColumns = getTableColumns(schema.additionalEntryGroups);
   const groupKey = (name) => Object.keys(groupColumns).find((key) => groupColumns[key].name === name);
+  const historicalColumns = getTableColumns(schema.historicalYears);
+  const historicalKey = (name) => Object.keys(historicalColumns).find((key) => historicalColumns[key].name === name);
   const applySetClause = (target, keyFor, sql, parameters) => {
     const match = sql.match(/set (.*?) where/);
     if (!match) return;
@@ -123,6 +128,58 @@ function connection(t, { months = true, entry = null, group = null, personalRema
         }
         return { rows: [row(schema.months, monthRows[0]), ...(storedGroup?.monthId === 2 ? [row(schema.months, monthRows[1])] : [])] };
       }
+      if (sql.startsWith('insert into "historical_years"')) {
+        const [, columns, values] = sql.match(/\((.*?)\) values \((.*?)\) returning/);
+        const created = {
+          id: nextHistoricalId++,
+          userId: 'user-1',
+          createdAt: new Date('2026-01-01T00:00:00.000Z'),
+          updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+        };
+        columns.split(', ').forEach((column, index) => {
+          const valToken = values.split(', ')[index].trim();
+          const parameter = valToken.match(/\$(\d+)/);
+          const key = historicalKey(column.replaceAll('"', ''));
+          if (parameter) created[key] = parameters[Number(parameter[1]) - 1];
+          else if (/^null$/i.test(valToken)) created[key] = null;
+        });
+        storedHistorical.push(created);
+        return { rows: [row(schema.historicalYears, created)] };
+      }
+      if (sql.startsWith('update "historical_years"')) {
+        const idParam = sql.match(/"historical_years"\."id" = \$(\d+)/);
+        const id = idParam ? parameters[Number(idParam[1]) - 1] : parameters.at(-1);
+        const target = storedHistorical.find((item) => item.id === id);
+        if (target) applySetClause(target, historicalKey, sql, parameters);
+        return { rows: target ? [row(schema.historicalYears, target)] : [] };
+      }
+      if (sql.startsWith('delete from "historical_years"')) {
+        const idParam = sql.match(/"historical_years"\."id" = \$(\d+)/);
+        const id = idParam ? parameters[Number(idParam[1]) - 1] : parameters.at(-1);
+        const index = storedHistorical.findIndex((item) => item.id === id);
+        if (index < 0) return { rows: [] };
+        const [removed] = storedHistorical.splice(index, 1);
+        return { rows: [row(schema.historicalYears, removed)] };
+      }
+      if (sql.includes('from "historical_years"')) {
+        const idParam = sql.match(/"historical_years"\."id" = \$(\d+)/);
+        if (idParam) {
+          const id = parameters[Number(idParam[1]) - 1];
+          const match = storedHistorical.find((item) => item.id === id);
+          return { rows: match ? [row(schema.historicalYears, match)] : [] };
+        }
+        const yearParam = sql.match(/"historical_years"\."year" = \$(\d+)/);
+        if (yearParam) {
+          const targetYear = parameters[Number(yearParam[1]) - 1];
+          const match = storedHistorical.find((item) => item.year === targetYear);
+          return { rows: match ? [row(schema.historicalYears, match)] : [] };
+        }
+        return {
+          rows: [...storedHistorical]
+            .sort((a, b) => a.year - b.year)
+            .map((item) => row(schema.historicalYears, item)),
+        };
+      }
       if (sql.startsWith('select "year" from')) return { rows: [[2026]] };
       if (sql.startsWith('select "year", "carry_over_version"')) return { rows: [[2026, 0]] };
       if (sql.includes('from "years"')) return { rows: [row(schema.years, yearRow)] };
@@ -131,7 +188,7 @@ function connection(t, { months = true, entry = null, group = null, personalRema
     release() {},
   }));
   t.mock.method(Pool.prototype, 'end', async () => {});
-  return { events, current: () => stored, currentGroup: () => storedGroup };
+  return { events, current: () => stored, currentGroup: () => storedGroup, currentHistorical: () => storedHistorical };
 }
 
 const payload = (result) => JSON.parse(result.content[0].text);
@@ -162,6 +219,11 @@ test('write tokens also get the write tools with honest annotations', async (t) 
   assert.equal(byName.update_year_config.idempotentHint, true);
   assert.equal(byName.update_recurring_templates.destructiveHint, true);
   assert.equal(byName.update_recurring_templates.idempotentHint, false);
+  assert.equal(byName.create_historical_year.destructiveHint, false);
+  assert.equal(byName.update_historical_year.destructiveHint, true);
+  assert.equal(byName.update_historical_year.idempotentHint, true);
+  assert.equal(byName.delete_historical_year.destructiveHint, true);
+  assert.equal(byName.delete_historical_year.idempotentHint, false);
   assert.doesNotMatch(client.getInstructions(), /Every tool is read-only/);
   assert.match(client.getInstructions(), /change the user's real financial records/);
 });
@@ -383,4 +445,122 @@ test('update_entry rejects direct tag changes on a grouped entry without writing
   assert.equal(result.isError, true);
   assert.match(result.content[0].text, /update_expense_group/);
   assert.equal(events.some((sql) => sql.startsWith('update "additional_entries"')), false);
+});
+
+test('create_historical_year inserts a historical import and rejects ineligible years without writing', async (t) => {
+  const fixture = connection(t);
+  const client = await connect(t, 'write');
+
+  const invalid = await client.callTool({
+    name: 'create_historical_year',
+    arguments: { year: 2026, startingBalance: 1000, finalBalance: 2000, investedAmount: 500 },
+  });
+  assert.equal(invalid.isError, true);
+  assert.match(invalid.content[0].text, /already tracked as a full Gridly year/);
+  assert.equal(fixture.events.some((sql) => sql.startsWith('insert into "historical_years"')), false);
+
+  const created = await client.callTool({
+    name: 'create_historical_year',
+    arguments: {
+      year: 2024,
+      startingBalance: 5000,
+      finalBalance: 8250.556,
+      investedAmount: 1200,
+      interestsEarned: 45.2,
+      savingsRate: 0.25,
+    },
+  });
+  assert.equal(created.isError, undefined, created.content[0].text);
+  const body = payload(created);
+  assert.deepEqual(body.historicalYear, {
+    year: 2024,
+    startingBalance: 5000,
+    finalBalance: 8250.56,
+    savedAmount: 3250.56,
+    investedAmount: 1200,
+    interestsEarned: 45.2,
+    savingsRate: 0.25,
+  });
+  assert.equal(fixture.currentHistorical().length, 1);
+  assert.ok(fixture.events.some((sql) => sql.includes('for update')));
+});
+
+test('update_historical_year merges partial changes and rejects empty or missing updates without writing', async (t) => {
+  const fixture = connection(t, {
+    historical: [{
+      id: 12,
+      userId: 'user-1',
+      year: 2024,
+      startingBalance: '5000.00',
+      finalBalance: '8000.00',
+      investedAmount: '1000.00',
+      interestsEarned: '50.00',
+      savingsRate: '0.2000',
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    }],
+  });
+  const client = await connect(t, 'write');
+
+  const empty = await client.callTool({ name: 'update_historical_year', arguments: { year: 2024 } });
+  assert.equal(empty.isError, true);
+  assert.match(empty.content[0].text, /Nothing to update/);
+
+  const missing = await client.callTool({
+    name: 'update_historical_year',
+    arguments: { year: 2020, finalBalance: 9000 },
+  });
+  assert.equal(missing.isError, true);
+  assert.match(missing.content[0].text, /No historical year 2020/);
+  assert.equal(fixture.events.some((sql) => sql.startsWith('update "historical_years"')), false);
+
+  const updated = await client.callTool({
+    name: 'update_historical_year',
+    arguments: { year: 2024, newYear: 2023, finalBalance: 9500, savingsRate: null },
+  });
+  assert.equal(updated.isError, undefined, updated.content[0].text);
+  assert.deepEqual(payload(updated).historicalYear, {
+    year: 2023,
+    startingBalance: 5000,
+    finalBalance: 9500,
+    savedAmount: 4500,
+    investedAmount: 1000,
+    interestsEarned: 50,
+    savingsRate: null,
+  });
+});
+
+test('delete_historical_year removes an existing historical import and returns what was deleted', async (t) => {
+  const fixture = connection(t, {
+    historical: [{
+      id: 12,
+      userId: 'user-1',
+      year: 2024,
+      startingBalance: '5000.00',
+      finalBalance: '8000.00',
+      investedAmount: '1000.00',
+      interestsEarned: '50.00',
+      savingsRate: null,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    }],
+  });
+  const client = await connect(t, 'write');
+
+  const missing = await client.callTool({ name: 'delete_historical_year', arguments: { year: 2022 } });
+  assert.equal(missing.isError, true);
+  assert.match(missing.content[0].text, /No historical year 2022/);
+
+  const removed = await client.callTool({ name: 'delete_historical_year', arguments: { year: 2024 } });
+  assert.equal(removed.isError, undefined, removed.content[0].text);
+  assert.deepEqual(payload(removed).deleted, {
+    year: 2024,
+    startingBalance: 5000,
+    finalBalance: 8000,
+    savedAmount: 3000,
+    investedAmount: 1000,
+    interestsEarned: 50,
+    savingsRate: null,
+  });
+  assert.equal(fixture.currentHistorical().length, 0);
 });

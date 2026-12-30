@@ -4,12 +4,13 @@
 
 import {
   formatExactCurrency,
+  isHistoricalYearWriteTool,
   parseMcpToolOutput,
   type WriteActionPreview,
   type WriteMcpToolName,
 } from "./ai-chat.ts";
 import { formatMonthName } from "./utils.ts";
-import { buildYearMonthHref, buildYearSummaryHref } from "./year-routes.ts";
+import { buildEvolutionHref, buildYearMonthHref, buildYearSummaryHref } from "./year-routes.ts";
 
 export type ActionTranslator = (key: string, values?: Record<string, string | number>) => string;
 
@@ -41,6 +42,12 @@ export function getTelegramWriteActionTitle(
       return tActions("updateRecurringTemplates");
     case "create_tag":
       return tActions("createTag");
+    case "create_historical_year":
+      return tActions("createHistoricalYear");
+    case "update_historical_year":
+      return tActions("updateHistoricalYear");
+    case "delete_historical_year":
+      return tActions("deleteHistoricalYear");
   }
 }
 
@@ -53,13 +60,16 @@ function formatFieldValue(
   if (value === null || value === "") return tActions("fields.none");
   if (typeof value === "boolean") return value ? tActions("fields.yes") : tActions("fields.no");
   if (typeof value === "number") {
-    if (field === "interestRate") {
+    if (field === "interestRate" || field === "savingsRate") {
       return `${(value * 100).toLocaleString(locale === "en" ? "en-US" : "es-ES", {
         maximumFractionDigits: 2,
       })} %`;
     }
     if (field === "month") {
       return capitalize(formatMonthName(value, locale));
+    }
+    if (field === "year") {
+      return String(value);
     }
     return formatExactCurrency(value, locale);
   }
@@ -127,6 +137,8 @@ function buildCompactDescriptor(
     parts.push(tActions("monthsRange", { fromMonth: fromMonthName, year }));
   } else if (month !== undefined && year !== undefined) {
     parts.push(`${capitalize(formatMonthName(month, locale))} ${year}`);
+  } else if (isHistoricalYearWriteTool(preview.toolName) && year !== undefined) {
+    parts.push(`**${year}**`);
   }
   return parts.join(" · ");
 }
@@ -163,6 +175,9 @@ export function formatTelegramWritePreviewMarkdown(input: {
   const headlineParts: string[] = [];
   if (label) headlineParts.push(`**${label}**`);
   if (amount !== undefined) headlineParts.push(`**${formatExactCurrency(amount, locale)}**`);
+  if (headlineParts.length === 0 && isHistoricalYearWriteTool(preview.toolName) && year !== undefined) {
+    headlineParts.push(`**${year}**`);
+  }
   if (headlineParts.length > 0) {
     lines.push("", headlineParts.join(" · "));
   }
@@ -191,6 +206,19 @@ export function formatTelegramWritePreviewMarkdown(input: {
   }
   if (preview.toolName === "add_entry" && preview.summary.isRecurring) {
     bullets.push(`- ${tActions("fields.isRecurring")}: ${tActions("fields.yes")}`);
+  }
+
+  if (preview.summary.historicalSummary) {
+    const hs = preview.summary.historicalSummary;
+    bullets.push(`- ${tActions("fields.startingBalance")}: **${formatExactCurrency(hs.startingBalance, locale)}**`);
+    bullets.push(`- ${tActions("fields.finalBalance")}: **${formatExactCurrency(hs.finalBalance, locale)}**`);
+    bullets.push(`- ${tActions("fields.investedAmount")}: **${formatExactCurrency(hs.investedAmount, locale)}**`);
+    if (hs.interestsEarned > 0) {
+      bullets.push(`- ${tActions("fields.interestsEarned")}: **${formatExactCurrency(hs.interestsEarned, locale)}**`);
+    }
+    if (hs.savingsRate !== null) {
+      bullets.push(`- ${tActions("fields.savingsRate")}: **${formatFieldValue(tActions, "savingsRate", hs.savingsRate, locale)}**`);
+    }
   }
 
   if (preview.summary.fieldsChanged && preview.summary.fieldsChanged.length > 0) {
@@ -242,6 +270,16 @@ export function formatTelegramWritePreviewMarkdown(input: {
     bullets.push(
       `- ${tActions("yearBalanceImpact", { year: impact.year })} ${formatExactCurrency(impact.yearFinalBalanceBefore, locale)} → **${formatExactCurrency(impact.yearFinalBalanceAfter, locale)}**`
     );
+  } else if (
+    impact?.scope === "historical" &&
+    impact.year !== undefined &&
+    impact.savingsAfter !== undefined
+  ) {
+    const valuePart =
+      impact.savingsBefore !== undefined
+        ? `${formatExactCurrency(impact.savingsBefore, locale)} → **${formatExactCurrency(impact.savingsAfter, locale)}**`
+        : `**${formatExactCurrency(impact.savingsAfter, locale)}**`;
+    bullets.push(`- ${tActions("yearSavingsImpact", { year: impact.year })} ${valuePart}`);
   }
 
   if (bullets.length > 0) {
@@ -291,6 +329,14 @@ export function formatTelegramWriteAppliedMarkdown(input: {
   const parsed = parseMcpToolOutput(toolOutput);
   const data = parsed.data;
 
+  const isHistorical = isHistoricalYearWriteTool(preview.toolName);
+  const historicalObj =
+    data?.historicalYear && typeof data.historicalYear === "object"
+      ? (data.historicalYear as Record<string, unknown>)
+      : data?.deleted && typeof data.deleted === "object"
+        ? (data.deleted as Record<string, unknown>)
+        : null;
+
   const monthsList = Array.isArray(data?.months)
     ? (data.months as Array<Record<string, unknown>>)
     : [];
@@ -301,9 +347,11 @@ export function formatTelegramWriteAppliedMarkdown(input: {
       : null) ?? firstMonth;
 
   const savedYear =
+    (typeof historicalObj?.year === "number" ? historicalObj.year : undefined) ??
     (typeof singleMonthObj?.year === "number" ? singleMonthObj.year : undefined) ??
     (typeof data?.year === "number" ? data.year : undefined) ??
     preview.summary.year ??
+    (typeof rawInput.newYear === "number" ? rawInput.newYear : undefined) ??
     (typeof rawInput.year === "number" ? rawInput.year : undefined);
   const savedMonth =
     (typeof singleMonthObj?.month === "number" ? singleMonthObj.month : undefined) ??
@@ -312,6 +360,10 @@ export function formatTelegramWriteAppliedMarkdown(input: {
 
   const savedSavings =
     typeof singleMonthObj?.savings === "number" ? singleMonthObj.savings : undefined;
+  const savedHistoricalSavings =
+    preview.toolName !== "delete_historical_year" && typeof historicalObj?.savedAmount === "number"
+      ? historicalObj.savedAmount
+      : undefined;
   const savedYearBalance =
     typeof data?.yearFinalBalance === "number" ? data.yearFinalBalance : undefined;
 
@@ -326,6 +378,11 @@ export function formatTelegramWriteAppliedMarkdown(input: {
       `- ${tActions("monthSavingsImpact", { month: formatMonthName(savedMonth, locale) })} **${formatExactCurrency(savedSavings, locale)}**`
     );
   }
+  if (savedHistoricalSavings !== undefined && savedYear !== undefined) {
+    bullets.push(
+      `- ${tActions("yearSavingsImpact", { year: savedYear })} **${formatExactCurrency(savedHistoricalSavings, locale)}**`
+    );
+  }
   if (savedYearBalance !== undefined && savedYear !== undefined) {
     bullets.push(
       `- ${tActions("yearBalanceImpact", { year: savedYear })} **${formatExactCurrency(savedYearBalance, locale)}**`
@@ -336,7 +393,10 @@ export function formatTelegramWriteAppliedMarkdown(input: {
     lines.push(...bullets);
   }
 
-  if (savedYear !== undefined && savedMonth !== undefined && monthsList.length <= 1) {
+  if (isHistorical) {
+    const href = buildEvolutionHref(undefined);
+    lines.push("", `[${tActions("viewEvolution")}](${href})`);
+  } else if (savedYear !== undefined && savedMonth !== undefined && monthsList.length <= 1) {
     const href = buildYearMonthHref(undefined, savedYear, savedMonth);
     lines.push("", `[${tActions("viewMonth", { month: formatMonthName(savedMonth, locale) })}](${href})`);
   } else if (savedYear !== undefined) {

@@ -22,10 +22,13 @@ const EXPECTED_READ_TOOLS = [
 
 const EXPECTED_WRITE_TOOLS = [
   "add_entry",
+  "create_historical_year",
   "create_tag",
   "delete_entry",
+  "delete_historical_year",
   "update_entry",
   "update_expense_group",
+  "update_historical_year",
   "update_month",
   "update_recurring_expense",
   "update_recurring_templates",
@@ -253,4 +256,69 @@ test("simulateUpdateExpenseGroup previews tag updates and rejects tag changes vi
   assert.equal(movedGroup.summary.toMonth, 12);
   assert.equal(movedGroup.impact?.scope, "months");
   assert.equal(movedGroup.impact?.affectedMonthCount, 2);
+});
+
+test("historical year preview simulators validate eligibility, compute diffs, and summarize deletions", () => {
+  const blocked = previewMod.simulateCreateHistoricalYear({
+    gridlyYears: [2025, 2026],
+    historicalYears: [2023],
+    year: 2025,
+    startingBalance: 1000,
+    finalBalance: 2000,
+    investedAmount: 500,
+  });
+  assert.equal(blocked.valid, false);
+  assert.match(blocked.validationError ?? "", /full Gridly year/i);
+
+  const created = previewMod.simulateCreateHistoricalYear({
+    gridlyYears: [2025, 2026],
+    historicalYears: [2023],
+    year: 2024,
+    startingBalance: 10000,
+    finalBalance: 14500,
+    investedAmount: 2000,
+    interestsEarned: 120,
+    savingsRate: 0.3,
+  });
+  assert.equal(created.valid, true);
+  assert.equal(created.summary.year, 2024);
+  assert.equal(created.summary.historicalSummary?.savedAmount, 4500);
+  assert.equal(created.impact?.scope, "historical");
+  assert.equal(created.impact?.savingsAfter, 4500);
+
+  const updated = previewMod.simulateUpdateHistoricalYear({
+    gridlyYears: [2025, 2026],
+    historicalYears: [2023, 2024],
+    existing: {
+      year: 2024,
+      startingBalance: 10000,
+      finalBalance: 14500,
+      investedAmount: 2000,
+      interestsEarned: 120,
+      savingsRate: 0.3,
+    },
+    finalBalance: 16000,
+    savingsRate: 0.35,
+  });
+  assert.equal(updated.valid, true);
+  assert.equal(updated.impact?.scope, "historical");
+  assert.equal(updated.impact?.savingsBefore, 4500);
+  assert.equal(updated.impact?.savingsAfter, 6000);
+  assert.deepEqual(updated.summary.fieldsChanged, [
+    { field: "finalBalance", before: 14500, after: 16000 },
+    { field: "savingsRate", before: 0.3, after: 0.35 },
+  ]);
+
+  const deleted = previewMod.simulateDeleteHistoricalYear({
+    year: 2023,
+    startingBalance: 5000,
+    finalBalance: 10000,
+    investedAmount: 1500,
+    interestsEarned: 0,
+    savingsRate: null,
+  });
+  assert.equal(deleted.valid, true);
+  assert.equal(deleted.summary.year, 2023);
+  assert.equal(deleted.summary.historicalSummary?.savedAmount, 5000);
+  assert.equal(deleted.impact?.scope, "none");
 });

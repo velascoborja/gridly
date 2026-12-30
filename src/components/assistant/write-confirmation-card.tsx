@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   formatExactCurrency,
+  isHistoricalYearWriteTool,
   parseMcpToolOutput,
   resolveSafeGridlyHref,
   type ResolvedGridlyLink,
@@ -14,7 +15,7 @@ import {
   type WriteMcpToolName,
 } from "@/lib/ai-chat";
 import { TAG_COLORS } from "@/lib/tags";
-import { buildYearMonthHref, buildYearSummaryHref } from "@/lib/year-routes";
+import { buildEvolutionHref, buildYearMonthHref, buildYearSummaryHref } from "@/lib/year-routes";
 import { cn, formatMonthName } from "@/lib/utils";
 
 const previewCache = new Map<string, WriteActionPreview>();
@@ -67,6 +68,12 @@ function getActionTitle(
       return t("actions.updateRecurringTemplates");
     case "create_tag":
       return t("actions.createTag");
+    case "create_historical_year":
+      return t("actions.createHistoricalYear");
+    case "update_historical_year":
+      return t("actions.updateHistoricalYear");
+    case "delete_historical_year":
+      return t("actions.deleteHistoricalYear");
   }
 }
 
@@ -79,11 +86,14 @@ function formatFieldValue(
   if (value === null || value === "") return t("actions.fields.none");
   if (typeof value === "boolean") return value ? t("actions.fields.yes") : t("actions.fields.no");
   if (typeof value === "number") {
-    if (field === "interestRate") {
+    if (field === "interestRate" || field === "savingsRate") {
       return `${(value * 100).toLocaleString(locale === "en" ? "en-US" : "es-ES", { maximumFractionDigits: 2 })} %`;
     }
     if (field === "month") {
       return capitalize(formatMonthName(value, locale));
+    }
+    if (field === "year") {
+      return String(value);
     }
     return formatExactCurrency(value, locale);
   }
@@ -177,6 +187,13 @@ export function WriteConfirmationCard({ toolName, part, onRespond, onNavigate }:
     }
 
     const data = parsed.data;
+    const isHistorical = isHistoricalYearWriteTool(toolName);
+    const historicalObj =
+      data?.historicalYear && typeof data.historicalYear === "object"
+        ? (data.historicalYear as Record<string, unknown>)
+        : data?.deleted && typeof data.deleted === "object"
+          ? (data.deleted as Record<string, unknown>)
+          : null;
     const monthsList = Array.isArray(data?.months) ? (data.months as Array<Record<string, unknown>>) : [];
     const firstMonth = monthsList[0];
     const singleMonthObj =
@@ -184,9 +201,11 @@ export function WriteConfirmationCard({ toolName, part, onRespond, onNavigate }:
       firstMonth;
 
     const savedYear =
+      (typeof historicalObj?.year === "number" ? historicalObj.year : undefined) ??
       (typeof singleMonthObj?.year === "number" ? singleMonthObj.year : undefined) ??
       (typeof data?.year === "number" ? data.year : undefined) ??
       preview?.summary.year ??
+      (typeof rawInput.newYear === "number" ? rawInput.newYear : undefined) ??
       (typeof rawInput.year === "number" ? rawInput.year : undefined);
     const savedMonth =
       (typeof singleMonthObj?.month === "number" ? singleMonthObj.month : undefined) ??
@@ -195,11 +214,16 @@ export function WriteConfirmationCard({ toolName, part, onRespond, onNavigate }:
 
     const savedSavings =
       typeof singleMonthObj?.savings === "number" ? singleMonthObj.savings : undefined;
+    const savedHistoricalSavings =
+      toolName !== "delete_historical_year" && typeof historicalObj?.savedAmount === "number"
+        ? historicalObj.savedAmount
+        : undefined;
     const savedYearBalance =
       typeof data?.yearFinalBalance === "number" ? data.yearFinalBalance : undefined;
 
-    const targetHref =
-      savedYear !== undefined && savedMonth !== undefined && monthsList.length <= 1
+    const targetHref = isHistorical
+      ? resolveSafeGridlyHref(buildEvolutionHref(undefined))
+      : savedYear !== undefined && savedMonth !== undefined && monthsList.length <= 1
         ? resolveSafeGridlyHref(buildYearMonthHref(undefined, savedYear, savedMonth))
         : savedYear !== undefined
           ? resolveSafeGridlyHref(buildYearSummaryHref(undefined, savedYear))
@@ -209,7 +233,8 @@ export function WriteConfirmationCard({ toolName, part, onRespond, onNavigate }:
       preview?.summary.label ??
       preview?.summary.tagName ??
       (typeof rawInput.label === "string" ? rawInput.label : undefined) ??
-      (typeof rawInput.name === "string" ? rawInput.name : undefined);
+      (typeof rawInput.name === "string" ? rawInput.name : undefined) ??
+      (isHistorical && savedYear !== undefined ? String(savedYear) : undefined);
 
     return (
       <div className="rounded-lg border border-border/80 bg-card px-4 py-3">
@@ -231,11 +256,13 @@ export function WriteConfirmationCard({ toolName, part, onRespond, onNavigate }:
               onClick={() => onNavigate(targetHref)}
               className="text-xs font-medium text-primary underline-offset-4 hover:underline"
             >
-              {savedMonth !== undefined && monthsList.length <= 1
-                ? t("actions.viewMonth", { month: formatMonthName(savedMonth, locale) })
-                : savedYear !== undefined
-                  ? t("actions.viewYear", { year: savedYear })
-                  : null}
+              {isHistorical
+                ? t("actions.viewEvolution")
+                : savedMonth !== undefined && monthsList.length <= 1
+                  ? t("actions.viewMonth", { month: formatMonthName(savedMonth, locale) })
+                  : savedYear !== undefined
+                    ? t("actions.viewYear", { year: savedYear })
+                    : null}
             </button>
           )}
         </div>
@@ -245,6 +272,13 @@ export function WriteConfirmationCard({ toolName, part, onRespond, onNavigate }:
             {t("actions.monthSavingsImpact", { month: formatMonthName(savedMonth, locale) })}{" "}
             <span className="finance-number font-medium text-foreground">
               {formatExactCurrency(savedSavings, locale)}
+            </span>
+          </p>
+        ) : savedHistoricalSavings !== undefined && savedYear !== undefined ? (
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            {t("actions.yearSavingsImpact", { year: savedYear })}{" "}
+            <span className="finance-number font-medium text-foreground">
+              {formatExactCurrency(savedHistoricalSavings, locale)}
             </span>
           </p>
         ) : savedYearBalance !== undefined && savedYear !== undefined ? (
@@ -274,7 +308,8 @@ export function WriteConfirmationCard({ toolName, part, onRespond, onNavigate }:
   // Pending approval or approval-responded (executing)
   const isExecuting = part.state === "approval-responded" || submitting;
   const approvalId = part.approval?.id;
-  const isDestructive = toolName === "delete_entry";
+  const isDestructive = toolName === "delete_entry" || toolName === "delete_historical_year";
+  const isHistorical = isHistoricalYearWriteTool(toolName);
   const isInvalid = preview !== null && !preview.valid;
 
   const summary = preview?.summary;
@@ -308,6 +343,9 @@ export function WriteConfirmationCard({ toolName, part, onRespond, onNavigate }:
 
           <div className="flex flex-wrap items-center gap-1.5 text-sm text-foreground">
             {displayLabel && <span className="font-medium">{displayLabel}</span>}
+            {isHistorical && displayYear !== undefined && !displayLabel && (
+              <span className="font-medium finance-number">{displayYear}</span>
+            )}
             {displayMonth !== undefined && displayYear !== undefined && (
               <>
                 {displayLabel && <span className="text-muted-foreground">·</span>}
@@ -358,6 +396,45 @@ export function WriteConfirmationCard({ toolName, part, onRespond, onNavigate }:
               </span>
             )}
           </div>
+
+          {summary?.historicalSummary && (
+            <div className="mt-1 flex flex-col gap-1 text-xs text-muted-foreground">
+              <div className="flex items-center justify-between gap-4">
+                <span>{t("actions.fields.startingBalance")}:</span>
+                <span className="finance-number font-medium text-foreground">
+                  {formatExactCurrency(summary.historicalSummary.startingBalance, locale)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-4">
+                <span>{t("actions.fields.finalBalance")}:</span>
+                <span className="finance-number font-medium text-foreground">
+                  {formatExactCurrency(summary.historicalSummary.finalBalance, locale)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-4">
+                <span>{t("actions.fields.investedAmount")}:</span>
+                <span className="finance-number font-medium text-foreground">
+                  {formatExactCurrency(summary.historicalSummary.investedAmount, locale)}
+                </span>
+              </div>
+              {summary.historicalSummary.interestsEarned > 0 && (
+                <div className="flex items-center justify-between gap-4">
+                  <span>{t("actions.fields.interestsEarned")}:</span>
+                  <span className="finance-number font-medium text-foreground">
+                    {formatExactCurrency(summary.historicalSummary.interestsEarned, locale)}
+                  </span>
+                </div>
+              )}
+              {summary.historicalSummary.savingsRate !== null && (
+                <div className="flex items-center justify-between gap-4">
+                  <span>{t("actions.fields.savingsRate")}:</span>
+                  <span className="finance-number font-medium text-foreground">
+                    {formatFieldValue(t, "savingsRate", summary.historicalSummary.savingsRate, locale)}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
 
           {summary?.fieldsChanged && summary.fieldsChanged.length > 0 && (
             <div className="mt-1 flex flex-col gap-1 text-xs text-muted-foreground">
@@ -485,6 +562,23 @@ export function WriteConfirmationCard({ toolName, part, onRespond, onNavigate }:
               →{" "}
               <span className="finance-number font-medium text-foreground">
                 {formatExactCurrency(impact.yearFinalBalanceAfter, locale)}
+              </span>
+            </span>
+          ) : impact?.scope === "historical" &&
+            impact.year !== undefined &&
+            impact.savingsAfter !== undefined ? (
+            <span>
+              {t("actions.yearSavingsImpact", { year: impact.year })}{" "}
+              {impact.savingsBefore !== undefined && (
+                <>
+                  <span className="finance-number">
+                    {formatExactCurrency(impact.savingsBefore, locale)}
+                  </span>{" "}
+                  →{" "}
+                </>
+              )}
+              <span className="finance-number font-medium text-foreground">
+                {formatExactCurrency(impact.savingsAfter, locale)}
               </span>
             </span>
           ) : null}

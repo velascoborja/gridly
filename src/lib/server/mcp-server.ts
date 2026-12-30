@@ -32,12 +32,13 @@ const READ_ONLY_INSTRUCTIONS = [
 
 const READ_WRITE_INSTRUCTIONS = [
   "Gridly is a personal finance tracker. Every tool is scoped to the account that owns the access token.",
-  "The write tools (add_entry, update_entry, delete_entry, update_expense_group, update_month, update_recurring_expense, update_year_config, update_recurring_templates, create_tag) change the user's real financial records:",
+  "The write tools (add_entry, update_entry, delete_entry, update_expense_group, update_month, update_recurring_expense, update_year_config, update_recurring_templates, create_tag, create_historical_year, update_historical_year, delete_historical_year) change the user's real financial records:",
   "make only the changes the user asked for, and confirm before deleting or changing several records.",
   "Find entry and group ids with list_entries or get_month first; recurring expenses (kind \"recurring\") are edited with update_recurring_expense, and expense groups (their label, tag, completion or month) are edited with update_expense_group.",
   "For changes to the whole year or to every month from a given month on (salary, personal budget, home expense, investment, extra pay, interest rate), use update_year_config instead of update_month month by month; for the fixed expenses copied into every month, use update_recurring_templates.",
   "Both overwrite the months from applyFromMonth through December, including manual edits there, so confirm the month range with the user first.",
-  "Every write recalculates the month chain and later years, and returns the resulting balances.",
+  "Historical years (summary-only pre-Gridly years shown in Evolution) are managed by calendar year with create_historical_year, update_historical_year and delete_historical_year; they must precede the earliest full Gridly year and do not trigger carry-over.",
+  "Every write to a Gridly year recalculates the month chain and later years, and returns the resulting balances.",
   ...DOMAIN_INSTRUCTIONS,
 ].join(" ");
 

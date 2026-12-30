@@ -28,7 +28,7 @@ Instead of duplicating read/write logic or requiring personal access tokens, `cr
 ### Fail-safe approval gating
 
 - Only MCP tools explicitly declaring `annotations.readOnlyHint === true` (`list_years`, `get_year_summary`, `get_month`, `list_entries`, `list_tags`, `get_evolution`) execute autonomously.
-- Every other MCP tool (`add_entry`, `update_entry`, `delete_entry`, `update_expense_group`, `update_month`, `update_recurring_expense`, `update_year_config`, `update_recurring_templates`, `create_tag`) is automatically wrapped with `needsApproval: true`. Adding a new write tool to the MCP server therefore defaults to requiring confirmation.
+- Every other MCP tool (`add_entry`, `update_entry`, `delete_entry`, `update_expense_group`, `update_month`, `update_recurring_expense`, `update_year_config`, `update_recurring_templates`, `create_tag`, `create_historical_year`, `update_historical_year`, `delete_historical_year`) is automatically wrapped with `needsApproval: true`. Adding a new write tool to the MCP server therefore defaults to requiring confirmation.
 - One UI-only tool, `show_metrics`, is registered alongside the MCP tools to render 2–3 compact side-by-side financial figures when helpful.
 - The bridge is always closed in `onEnd`, `onAbort`, `onError`, and error catch blocks.
 

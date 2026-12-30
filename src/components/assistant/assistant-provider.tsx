@@ -21,6 +21,7 @@ import { useRouter } from "@/i18n/routing";
 import {
   extractAffectedYearsFromWrite,
   getToolNameFromPart,
+  isHistoricalYearWriteTool,
   isWriteMcpTool,
   parseMcpToolOutput,
   type ChatScreenContext,
@@ -182,6 +183,7 @@ export function AssistantProvider({ enabled, children }: Props) {
     const newlyMutatedYears = new Set<number>();
     let tagCreated = false;
     let hasNewMutation = false;
+    let hasHistoricalMutation = false;
 
     for (const message of messages) {
       if (message.role !== "assistant" || !Array.isArray(message.parts)) continue;
@@ -204,6 +206,12 @@ export function AssistantProvider({ enabled, children }: Props) {
         const parsed = parseMcpToolOutput(candidate.output);
         if (parsed.isError) continue;
 
+        if (isHistoricalYearWriteTool(toolName)) {
+          hasHistoricalMutation = true;
+          hasNewMutation = true;
+          continue;
+        }
+
         const affected = extractAffectedYearsFromWrite(toolName, candidate.input, candidate.output);
         for (const year of affected.years) newlyMutatedYears.add(year);
         if (affected.tagCreated) tagCreated = true;
@@ -213,11 +221,23 @@ export function AssistantProvider({ enabled, children }: Props) {
 
     if (!hasNewMutation) return;
 
-    const info = { years: [...newlyMutatedYears].sort((a, b) => a - b), tagCreated };
-    if (pageCallbacksRef.current.onDataMutated) {
-      pageCallbacksRef.current.onDataMutated(info);
-    } else {
+    if (hasHistoricalMutation) {
       router.refresh();
+    }
+    if (newlyMutatedYears.size > 0 || tagCreated) {
+      const info = { years: [...newlyMutatedYears].sort((a, b) => a - b), tagCreated };
+      if (pageCallbacksRef.current.onDataMutated) {
+        pageCallbacksRef.current.onDataMutated(info);
+      } else if (!hasHistoricalMutation) {
+        router.refresh();
+      }
+    } else if (!hasHistoricalMutation) {
+      const info = { years: [], tagCreated: false };
+      if (pageCallbacksRef.current.onDataMutated) {
+        pageCallbacksRef.current.onDataMutated(info);
+      } else {
+        router.refresh();
+      }
     }
   }, [messages, router]);
 

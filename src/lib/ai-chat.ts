@@ -19,6 +19,15 @@ export const WRITE_MCP_TOOL_NAMES = [
   "update_year_config",
   "update_recurring_templates",
   "create_tag",
+  "create_historical_year",
+  "update_historical_year",
+  "delete_historical_year",
+] as const;
+
+export const HISTORICAL_YEAR_WRITE_TOOL_NAMES = [
+  "create_historical_year",
+  "update_historical_year",
+  "delete_historical_year",
 ] as const;
 
 export const METRICS_TOOL_NAME = "show_metrics" as const;
@@ -32,6 +41,10 @@ export function isReadMcpTool(name: string): name is ReadMcpToolName {
 
 export function isWriteMcpTool(name: string): name is WriteMcpToolName {
   return (WRITE_MCP_TOOL_NAMES as readonly string[]).includes(name);
+}
+
+export function isHistoricalYearWriteTool(name: string): boolean {
+  return (HISTORICAL_YEAR_WRITE_TOOL_NAMES as readonly string[]).includes(name);
 }
 
 /** Where an assistant turn comes from: the in-app chat or the Telegram bot. */
@@ -89,11 +102,19 @@ export interface WriteActionPreview {
     tagAppliedToGroupEntries?: boolean;
     fieldsChanged?: WriteActionFieldChange[];
     templateChanges?: WriteActionTemplateChanges;
+    historicalSummary?: {
+      startingBalance: number;
+      finalBalance: number;
+      savedAmount: number;
+      investedAmount: number;
+      interestsEarned: number;
+      savingsRate: number | null;
+    };
     tagName?: string;
     tagColor?: string;
   };
   impact?: {
-    scope: "month" | "months" | "none";
+    scope: "month" | "months" | "historical" | "none";
     year?: number;
     month?: number;
     savingsBefore?: number;
@@ -199,6 +220,9 @@ export function extractAffectedYearsFromWrite(
   const years = new Set<number>();
   if (toolName === "create_tag") {
     return { years: [], tagCreated: true };
+  }
+  if (isHistoricalYearWriteTool(toolName)) {
+    return { years: [], tagCreated: false };
   }
 
   if (input && typeof input === "object") {

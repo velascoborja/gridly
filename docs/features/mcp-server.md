@@ -133,6 +133,9 @@ They don't write to the database themselves. Each tool resolves the MCP argument
 | `update_year_config` | `year`, `applyFromMonth`, optional `estimatedSalary`, `hasExtraPayments`, `estimatedExtraPayment`, `monthlyHomeExpense`, `monthlyPersonalBudget`, `monthlyInvestment`, `interestRate`, `startingBalance` | `updateYearConfig` | destructive, idempotent |
 | `update_recurring_templates` | `year`, `applyFromMonth`, optional `add` (`label`, `amount`), `update` (`id`, `label?`, `amount?`), `remove` (ids) | `replaceYearRecurringExpenses` | destructive |
 | `create_tag` | `name`, `color` (a `TAG_COLOR_KEYS` key) | `createTag` | additive |
+| `create_historical_year` | `year`, `startingBalance`, `finalBalance`, `investedAmount`, optional `interestsEarned`, `savingsRate` | `createHistoricalYearForUser` | additive |
+| `update_historical_year` | `year`, optional `newYear`, `startingBalance`, `finalBalance`, `investedAmount`, `interestsEarned`, `savingsRate` | `updateHistoricalYearForUser` | destructive, idempotent |
+| `delete_historical_year` | `year` | `deleteHistoricalYearForUser` | destructive |
 
 Notes:
 
@@ -143,8 +146,9 @@ Notes:
 - Completed entries and completed groups (plus entries inside a completed group) are locked. `update_entry` or `update_expense_group` with only `isCompleted: false` reopens one.
 - `update_year_config` is the MCP counterpart of the annual settings dialog: it saves the year configuration and reapplies its baseline to every month from `applyFromMonth` through December, clearing those months' manual overrides (see [Year Settings](year-settings.md#annual-summary--updates)). Earlier months, additional entries, recurring expenses and `personalRemaining` are kept. `applyFromMonth` is required, unlike the HTTP route where it defaults to January, so the client has to choose the range. A personal budget lower than a month's recorded `personalRemaining` is rejected and the error lists the affected months. `startingBalance` is accepted only on the earliest Gridly year. It returns the reloaded configuration and the balances of the affected months.
 - `update_recurring_templates` takes incremental operations instead of the authoritative list the HTTP route expects: inside the transaction it reads the current templates, applies `remove`, `update` and `add` (new ones go last), rejects unknown ids, and passes the full list to `replaceYearRecurringExpenses`. Templates the call doesn't mention are kept. The monthly copies from `applyFromMonth` through December are recreated, so per-month edits to recurring expenses in that range are lost. Template ids come from `get_year_summary`.
+- Historical years (`create_historical_year`, `update_historical_year`, `delete_historical_year`) are identified by calendar year instead of database id. They reuse `createHistoricalYearForUser`, `updateHistoricalYearForUser` and `deleteHistoricalYearForUser` (running inside `withFinancialTransaction`), enforce the same eligibility rules (must precede the earliest full Gridly year, no duplicates), only affect Evolution, and never trigger carry-over.
 - Mutation error codes are turned into readable messages by `describeMutationError`; when a failure carries `months` (personal budget conflicts), they are appended to the message.
-- Out of scope on purpose, because one call could overwrite or delete a lot: creating, prefilling or deleting years, creating or deleting groups, historical imports, and deleting tags.
+- Out of scope on purpose, because one call could overwrite or delete a lot: creating, prefilling or deleting full Gridly years, creating or deleting groups, and deleting tags.
 - The stateless transport doesn't deduplicate retries: if a client retries `add_entry` after a network error, the entry can be added twice. The returned balances let the client check.
 - There is no separate audit log; `last_used_at` shows which token was used last.
 

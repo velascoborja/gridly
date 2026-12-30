@@ -5,6 +5,7 @@ import {
   formatExactCurrency,
   getSuggestedPreviousMonth,
   getToolNameFromPart,
+  isHistoricalYearWriteTool,
   isReadMcpTool,
   isWriteMcpTool,
   parseMcpToolOutput,
@@ -43,6 +44,11 @@ test("tool classification separates read and write MCP tools", () => {
   assert.equal(isWriteMcpTool("add_entry"), true);
   assert.equal(isWriteMcpTool("update_expense_group"), true);
   assert.equal(isWriteMcpTool("update_year_config"), true);
+  assert.equal(isWriteMcpTool("create_historical_year"), true);
+  assert.equal(isWriteMcpTool("update_historical_year"), true);
+  assert.equal(isWriteMcpTool("delete_historical_year"), true);
+  assert.equal(isHistoricalYearWriteTool("update_historical_year"), true);
+  assert.equal(isHistoricalYearWriteTool("update_year_config"), false);
   assert.equal(isWriteMcpTool("show_metrics"), false);
 
   assert.equal(getToolNameFromPart({ type: "tool-get_month" }), "get_month");
@@ -97,6 +103,15 @@ test("extractAffectedYearsFromWrite extracts years from input or MCP result", ()
     years: [],
     tagCreated: true,
   });
+
+  assert.deepEqual(
+    extractAffectedYearsFromWrite(
+      "update_historical_year",
+      { year: 2023, finalBalance: 12000 },
+      { content: [{ type: "text", text: JSON.stringify({ historicalYear: { year: 2023 } }) }] }
+    ),
+    { years: [], tagCreated: false }
+  );
 });
 
 test("formatExactCurrency formats exact EUR cents by locale", () => {

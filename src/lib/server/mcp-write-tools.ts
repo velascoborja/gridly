@@ -7,6 +7,7 @@ import { additionalEntryGroups, tags, yearRecurringExpenses } from "@/db/schema"
 import { round2 } from "@/lib/calculations";
 import {
   describeBalancesAfterWrite,
+  describeHistoricalYear,
   describeMonthTotals,
   describeMutationError,
   describeRecurringTemplates,
@@ -17,6 +18,12 @@ import {
 } from "@/lib/mcp-tool-data";
 import { TAG_COLOR_KEYS } from "@/lib/tags";
 import type { YearData } from "@/lib/types";
+import {
+  createHistoricalYearForUser,
+  deleteHistoricalYearForUser,
+  getHistoricalYearByYearForUser,
+  updateHistoricalYearForUser,
+} from "./historical-years";
 import { json, monthSchema, toolError, yearSchema } from "./mcp-shared";
 import {
   createAdditionalEntry,
@@ -56,6 +63,13 @@ const entryAmountSchema = z
   .max(MAX_AMOUNT)
   .describe("Amount in euros, positive. The entry type decides whether it adds or subtracts.");
 const monthAmountSchema = z.number().min(0).max(MAX_AMOUNT);
+const signedAmountSchema = z.number().min(-MAX_AMOUNT).max(MAX_AMOUNT);
+const savingsRateSchema = z
+  .number()
+  .min(0)
+  .max(1)
+  .nullable()
+  .describe("Savings rate as a fraction from 0 to 1 (0.25 means 25%), or null when unavailable");
 const tagNameSchema = z.string().trim().min(1).max(100);
 const applyFromMonthSchema = monthSchema.describe(
   "First month (1-12) the change is applied to; that month and every later one through December are overwritten, earlier months keep their values",
@@ -633,6 +647,135 @@ export function registerGridlyWriteTools(server: McpServer, userId: string) {
           applyFromMonth,
           recurringTemplates: describeRecurringTemplates(yearData),
           ...describeBalancesAfterWrite(yearData, monthsFrom(applyFromMonth)),
+        });
+      });
+      return toToolResult(result);
+    }
+  );
+
+  server.registerTool(
+    "create_historical_year",
+    {
+      title: "Create historical year",
+      description:
+        "Create a summary-only historical year import for the Evolution dashboard (for years tracked outside Gridly before your earliest full Gridly year). Does not create months, recurring expenses, or carry-over links. Returns the created historical year.",
+      inputSchema: {
+        year: yearSchema,
+        startingBalance: signedAmountSchema.describe("Starting balance at the beginning of the year in euros"),
+        finalBalance: signedAmountSchema.describe(
+          "Final balance at the end of the year in euros (savedAmount is derived as finalBalance - startingBalance)",
+        ),
+        investedAmount: monthAmountSchema.describe("Total amount invested during the year in euros, zero or positive"),
+        interestsEarned: monthAmountSchema
+          .optional()
+          .describe("Interests earned on savings during the year in euros, zero or positive (defaults to 0)"),
+        savingsRate: savingsRateSchema.optional(),
+      },
+      annotations: ADDITIVE,
+    },
+    async ({ year, startingBalance, finalBalance, investedAmount, interestsEarned, savingsRate }) => {
+      const result = await withFinancialTransaction(userId, async (db) => {
+        const created = await createHistoricalYearForUser(
+          userId,
+          {
+            year,
+            startingBalance: round2(startingBalance),
+            finalBalance: round2(finalBalance),
+            investedAmount: round2(investedAmount),
+            interestsEarned: interestsEarned === undefined ? 0 : round2(interestsEarned),
+            savingsRate: savingsRate ?? null,
+          },
+          db,
+        );
+        if (!created.ok) return fail(created.status, created.error);
+        return succeed({
+          historicalYear: describeHistoricalYear(created.historicalYear),
+        });
+      });
+      return toToolResult(result);
+    }
+  );
+
+  server.registerTool(
+    "update_historical_year",
+    {
+      title: "Update historical year",
+      description:
+        "Update an existing summary-only historical year (listed as historicalYears by list_years or source \"historical\" in get_evolution). Send only the fields you want to change. Editing a historical year only changes Evolution history and does not trigger carry-over to full Gridly years. Returns the updated historical year.",
+      inputSchema: {
+        year: yearSchema.describe("Existing historical calendar year to update"),
+        newYear: yearSchema
+          .optional()
+          .describe("Move this historical import to another eligible calendar year before your earliest full Gridly year"),
+        startingBalance: signedAmountSchema.optional().describe("Starting balance at the beginning of the year in euros"),
+        finalBalance: signedAmountSchema.optional().describe("Final balance at the end of the year in euros"),
+        investedAmount: monthAmountSchema.optional().describe("Total amount invested during the year in euros, zero or positive"),
+        interestsEarned: monthAmountSchema.optional().describe("Interests earned on savings during the year in euros, zero or positive"),
+        savingsRate: savingsRateSchema.optional(),
+      },
+      annotations: OVERWRITE,
+    },
+    async ({ year, newYear, startingBalance, finalBalance, investedAmount, interestsEarned, savingsRate }) => {
+      if (
+        newYear === undefined &&
+        startingBalance === undefined &&
+        finalBalance === undefined &&
+        investedAmount === undefined &&
+        interestsEarned === undefined &&
+        savingsRate === undefined
+      ) {
+        return toolError(
+          "Nothing to update: send at least one of newYear, startingBalance, finalBalance, investedAmount, interestsEarned, savingsRate.",
+        );
+      }
+      const result = await withFinancialTransaction(userId, async (db) => {
+        const existing = await getHistoricalYearByYearForUser(userId, year, db);
+        if (!existing) {
+          return fail(404, `No historical year ${year}. Use list_years to see the available historical years.`);
+        }
+        const updated = await updateHistoricalYearForUser(
+          userId,
+          existing.id,
+          {
+            year: newYear ?? existing.year,
+            startingBalance: startingBalance === undefined ? existing.startingBalance : round2(startingBalance),
+            finalBalance: finalBalance === undefined ? existing.finalBalance : round2(finalBalance),
+            investedAmount: investedAmount === undefined ? existing.investedAmount : round2(investedAmount),
+            interestsEarned: interestsEarned === undefined ? existing.interestsEarned : round2(interestsEarned),
+            savingsRate: savingsRate === undefined ? existing.savingsRate : savingsRate,
+          },
+          db,
+        );
+        if (!updated.ok) return fail(updated.status, updated.error);
+        return succeed({
+          historicalYear: describeHistoricalYear(updated.historicalYear),
+        });
+      });
+      return toToolResult(result);
+    }
+  );
+
+  server.registerTool(
+    "delete_historical_year",
+    {
+      title: "Delete historical year",
+      description:
+        "Permanently delete a summary-only historical year from the Evolution dashboard by calendar year. Does not affect full Gridly years or carry-over. Returns the deleted historical year.",
+      inputSchema: {
+        year: yearSchema.describe("Historical calendar year to delete"),
+      },
+      annotations: REMOVE,
+    },
+    async ({ year }) => {
+      const result = await withFinancialTransaction(userId, async (db) => {
+        const existing = await getHistoricalYearByYearForUser(userId, year, db);
+        if (!existing) {
+          return fail(404, `No historical year ${year}. Use list_years to see the available historical years.`);
+        }
+        const deleted = await deleteHistoricalYearForUser(userId, existing.id, db);
+        if (!deleted.ok) return fail(deleted.status, deleted.error);
+        return succeed({
+          deleted: describeHistoricalYear(existing),
         });
       });
       return toToolResult(result);

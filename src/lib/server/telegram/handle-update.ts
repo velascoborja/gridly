@@ -449,7 +449,7 @@ async function handleLinkedMessage(
       preview,
     });
     const confirmLabel =
-      proposal.toolName === "delete_entry"
+      proposal.toolName === "delete_entry" || proposal.toolName === "delete_historical_year"
         ? tTelegram("actionDeleteConfirm")
         : tTelegram("actionConfirm");
     const replyMarkup: TelegramInlineKeyboardMarkup = {

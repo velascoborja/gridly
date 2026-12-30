@@ -1,5 +1,5 @@
 import type { EvolutionYearMetric } from "./evolution";
-import type { AdditionalEntry, MonthData, YearData } from "./types";
+import type { AdditionalEntry, HistoricalYear, MonthData, YearData } from "./types";
 import { round2, totalMonthlyInvestment } from "./calculations.ts";
 import { ENTRY_AMOUNT_ERROR } from "./additional-entries.ts";
 import { COMPLETED_LOCK_ERROR } from "./additional-entry-completion.ts";
@@ -220,6 +220,19 @@ const MUTATION_ERROR_HINTS: Record<string, string> = {
   "Starting balance can only be edited on the earliest year":
     "startingBalance can only be changed on the earliest Gridly year; later years take it from the previous year's final balance.",
   "Target month must be in the same year": "Entries can only move to another month of the same year.",
+  missingGridlyYear:
+    "You need at least one full Gridly year before creating or editing a historical year.",
+  invalidYear: "year must be a valid calendar year.",
+  yearNotBeforeFirstGridlyYear:
+    "A historical year must be earlier than your earliest full Gridly year.",
+  yearAlreadyExistsAsGridly: "That year is already tracked as a full Gridly year.",
+  duplicateHistoricalYear: "A historical year for that calendar year already exists.",
+  invalidStartingBalance: "startingBalance must be a finite number.",
+  invalidFinalBalance: "finalBalance must be a finite number.",
+  invalidInvestedAmount: "investedAmount must be zero or positive.",
+  invalidInterestsEarned: "interestsEarned must be zero or positive.",
+  invalidSavingsRate:
+    "savingsRate must be a fraction between 0 and 1 (e.g. 0.25 for 25%), or null.",
 };
 
 /** A readable explanation of a shared mutation error for an MCP client. */
@@ -278,6 +291,23 @@ export function summarizeYear(yearData: YearData) {
       savings: round2(m.savings),
       endingBalance: round2(m.endingBalance),
     })),
+  };
+}
+
+export function describeHistoricalYear(
+  row: Pick<
+    HistoricalYear,
+    "year" | "startingBalance" | "finalBalance" | "investedAmount" | "interestsEarned" | "savingsRate"
+  >
+) {
+  return {
+    year: row.year,
+    startingBalance: round2(row.startingBalance),
+    finalBalance: round2(row.finalBalance),
+    savedAmount: round2(row.finalBalance - row.startingBalance),
+    investedAmount: round2(row.investedAmount),
+    interestsEarned: round2(row.interestsEarned),
+    savingsRate: row.savingsRate === null ? null : Number(row.savingsRate.toFixed(4)),
   };
 }
 

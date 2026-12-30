@@ -15,6 +15,11 @@ import type {
   WriteMcpToolName,
 } from "@/lib/ai-chat";
 import { applyYearConfigToMonth, computeMonthChain, round2 } from "@/lib/calculations";
+import {
+  deriveHistoricalSavedAmount,
+  parseHistoricalYearPayload,
+  validateHistoricalYearEligibility,
+} from "@/lib/historical-years";
 import { describeMutationError, findByName } from "@/lib/mcp-tool-data";
 import {
   isPersonalRemainingValid,
@@ -22,7 +27,8 @@ import {
   personalRemainingConflicts,
 } from "@/lib/personal-remaining";
 import { TAG_COLOR_KEYS } from "@/lib/tags";
-import type { AdditionalEntry, MonthData, Tag, YearConfig, YearData } from "@/lib/types";
+import type { AdditionalEntry, HistoricalYear, MonthData, Tag, YearConfig, YearData } from "@/lib/types";
+import { getHistoricalYearByYearForUser, getHistoricalYearsForUser } from "./historical-years";
 import { monthSchema, yearSchema } from "./mcp-shared";
 import { INVESTMENT_REQUIRES_UNGROUPED_EXPENSE } from "./mutations/entries";
 import { STARTING_BALANCE_EARLIEST_YEAR_ERROR } from "./mutations/years";
@@ -42,6 +48,8 @@ const entryIdSchema = z.number().int().positive();
 const labelSchema = z.string().trim().min(1).max(200);
 const entryAmountSchema = z.number().positive().max(MAX_AMOUNT);
 const monthAmountSchema = z.number().min(0).max(MAX_AMOUNT);
+const signedAmountSchema = z.number().min(-MAX_AMOUNT).max(MAX_AMOUNT);
+const savingsRateSchema = z.number().min(0).max(1).nullable();
 const tagNameSchema = z.string().trim().min(1).max(100);
 const applyFromMonthSchema = monthSchema;
 
@@ -157,6 +165,29 @@ const updateRecurringTemplatesInputSchema = z.object({
 const createTagInputSchema = z.object({
   name: z.string().trim().min(1).max(50),
   color: z.string().trim().min(1),
+});
+
+const createHistoricalYearInputSchema = z.object({
+  year: yearSchema,
+  startingBalance: signedAmountSchema,
+  finalBalance: signedAmountSchema,
+  investedAmount: monthAmountSchema,
+  interestsEarned: monthAmountSchema.optional(),
+  savingsRate: savingsRateSchema.optional(),
+});
+
+const updateHistoricalYearInputSchema = z.object({
+  year: yearSchema,
+  newYear: yearSchema.optional(),
+  startingBalance: signedAmountSchema.optional(),
+  finalBalance: signedAmountSchema.optional(),
+  investedAmount: monthAmountSchema.optional(),
+  interestsEarned: monthAmountSchema.optional(),
+  savingsRate: savingsRateSchema.optional(),
+});
+
+const deleteHistoricalYearInputSchema = z.object({
+  year: yearSchema,
 });
 
 function padMonth(month: number): string {
@@ -1412,6 +1443,247 @@ export function simulateUpdateRecurringTemplates(
   };
 }
 
+export interface SimulateCreateHistoricalYearParams {
+  gridlyYears: number[];
+  historicalYears: number[];
+  year: number;
+  startingBalance: number;
+  finalBalance: number;
+  investedAmount: number;
+  interestsEarned?: number;
+  savingsRate?: number | null;
+}
+
+export function simulateCreateHistoricalYear(
+  params: SimulateCreateHistoricalYearParams,
+): WriteActionPreview {
+  const payload = parseHistoricalYearPayload({
+    year: params.year,
+    startingBalance: round2(params.startingBalance),
+    finalBalance: round2(params.finalBalance),
+    investedAmount: round2(params.investedAmount),
+    interestsEarned: params.interestsEarned === undefined ? 0 : round2(params.interestsEarned),
+    savingsRate: params.savingsRate ?? null,
+  });
+  if ("error" in payload) {
+    return invalidPreview("create_historical_year", describeMutationError(payload.error), {
+      year: params.year,
+    });
+  }
+
+  const eligibilityError = validateHistoricalYearEligibility({
+    year: payload.year,
+    gridlyYears: params.gridlyYears,
+    historicalYears: params.historicalYears,
+  });
+  if (eligibilityError) {
+    return invalidPreview("create_historical_year", describeMutationError(eligibilityError), {
+      year: payload.year,
+    });
+  }
+
+  const savedAmount = round2(deriveHistoricalSavedAmount(payload));
+  return {
+    toolName: "create_historical_year",
+    valid: true,
+    summary: {
+      year: payload.year,
+      historicalSummary: {
+        startingBalance: round2(payload.startingBalance),
+        finalBalance: round2(payload.finalBalance),
+        savedAmount,
+        investedAmount: round2(payload.investedAmount),
+        interestsEarned: round2(payload.interestsEarned),
+        savingsRate: payload.savingsRate === null ? null : Number(payload.savingsRate.toFixed(4)),
+      },
+    },
+    impact: {
+      scope: "historical",
+      year: payload.year,
+      savingsAfter: savedAmount,
+    },
+  };
+}
+
+export interface SimulateUpdateHistoricalYearParams {
+  gridlyYears: number[];
+  historicalYears: number[];
+  existing: Pick<
+    HistoricalYear,
+    "year" | "startingBalance" | "finalBalance" | "investedAmount" | "interestsEarned" | "savingsRate"
+  >;
+  newYear?: number;
+  startingBalance?: number;
+  finalBalance?: number;
+  investedAmount?: number;
+  interestsEarned?: number;
+  savingsRate?: number | null;
+}
+
+export function simulateUpdateHistoricalYear(
+  params: SimulateUpdateHistoricalYearParams,
+): WriteActionPreview {
+  const {
+    gridlyYears,
+    historicalYears,
+    existing,
+    newYear,
+    startingBalance,
+    finalBalance,
+    investedAmount,
+    interestsEarned,
+    savingsRate,
+  } = params;
+
+  if (
+    newYear === undefined &&
+    startingBalance === undefined &&
+    finalBalance === undefined &&
+    investedAmount === undefined &&
+    interestsEarned === undefined &&
+    savingsRate === undefined
+  ) {
+    return invalidPreview(
+      "update_historical_year",
+      "Nothing to update: send at least one of newYear, startingBalance, finalBalance, investedAmount, interestsEarned, savingsRate.",
+      { year: existing.year },
+    );
+  }
+
+  const nextYear = newYear ?? existing.year;
+  const nextStartingBalance =
+    startingBalance === undefined ? round2(existing.startingBalance) : round2(startingBalance);
+  const nextFinalBalance =
+    finalBalance === undefined ? round2(existing.finalBalance) : round2(finalBalance);
+  const nextInvestedAmount =
+    investedAmount === undefined ? round2(existing.investedAmount) : round2(investedAmount);
+  const nextInterestsEarned =
+    interestsEarned === undefined ? round2(existing.interestsEarned) : round2(interestsEarned);
+  const nextSavingsRate =
+    savingsRate === undefined
+      ? existing.savingsRate
+      : savingsRate === null
+        ? null
+        : Number(savingsRate.toFixed(4));
+
+  const payload = parseHistoricalYearPayload({
+    year: nextYear,
+    startingBalance: nextStartingBalance,
+    finalBalance: nextFinalBalance,
+    investedAmount: nextInvestedAmount,
+    interestsEarned: nextInterestsEarned,
+    savingsRate: nextSavingsRate,
+  });
+  if ("error" in payload) {
+    return invalidPreview("update_historical_year", describeMutationError(payload.error), {
+      year: existing.year,
+    });
+  }
+
+  const eligibilityError = validateHistoricalYearEligibility({
+    year: payload.year,
+    gridlyYears,
+    historicalYears,
+    currentHistoricalYear: existing.year,
+  });
+  if (eligibilityError) {
+    return invalidPreview("update_historical_year", describeMutationError(eligibilityError), {
+      year: existing.year,
+    });
+  }
+
+  const allProvidedChanges: WriteActionFieldChange[] = [];
+  if (newYear !== undefined) {
+    allProvidedChanges.push({ field: "year", before: existing.year, after: nextYear });
+  }
+  if (startingBalance !== undefined) {
+    allProvidedChanges.push({
+      field: "startingBalance",
+      before: round2(existing.startingBalance),
+      after: nextStartingBalance,
+    });
+  }
+  if (finalBalance !== undefined) {
+    allProvidedChanges.push({
+      field: "finalBalance",
+      before: round2(existing.finalBalance),
+      after: nextFinalBalance,
+    });
+  }
+  if (investedAmount !== undefined) {
+    allProvidedChanges.push({
+      field: "investedAmount",
+      before: round2(existing.investedAmount),
+      after: nextInvestedAmount,
+    });
+  }
+  if (interestsEarned !== undefined) {
+    allProvidedChanges.push({
+      field: "interestsEarned",
+      before: round2(existing.interestsEarned),
+      after: nextInterestsEarned,
+    });
+  }
+  if (savingsRate !== undefined) {
+    allProvidedChanges.push({
+      field: "savingsRate",
+      before: existing.savingsRate,
+      after: nextSavingsRate,
+    });
+  }
+
+  const changedOnly = allProvidedChanges.filter((c) => c.before !== c.after);
+  const fieldsChanged = changedOnly.length > 0 ? changedOnly : allProvidedChanges;
+
+  const savedBefore = round2(deriveHistoricalSavedAmount(existing));
+  const savedAfter = round2(deriveHistoricalSavedAmount(payload));
+
+  return {
+    toolName: "update_historical_year",
+    valid: true,
+    summary: {
+      year: nextYear,
+      fieldsChanged,
+    },
+    impact:
+      savedBefore !== savedAfter
+        ? {
+            scope: "historical",
+            year: nextYear,
+            savingsBefore: savedBefore,
+            savingsAfter: savedAfter,
+          }
+        : { scope: "none" },
+  };
+}
+
+export function simulateDeleteHistoricalYear(
+  existing: Pick<
+    HistoricalYear,
+    "year" | "startingBalance" | "finalBalance" | "investedAmount" | "interestsEarned" | "savingsRate"
+  >,
+): WriteActionPreview {
+  const savedAmount = round2(deriveHistoricalSavedAmount(existing));
+  return {
+    toolName: "delete_historical_year",
+    valid: true,
+    summary: {
+      year: existing.year,
+      historicalSummary: {
+        startingBalance: round2(existing.startingBalance),
+        finalBalance: round2(existing.finalBalance),
+        savedAmount,
+        investedAmount: round2(existing.investedAmount),
+        interestsEarned: round2(existing.interestsEarned),
+        savingsRate: existing.savingsRate === null ? null : Number(existing.savingsRate.toFixed(4)),
+      },
+    },
+    impact: {
+      scope: "none",
+    },
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Main read-only preview entrypoint
 // ---------------------------------------------------------------------------
@@ -1747,6 +2019,70 @@ export async function computeWriteActionPreview(
           scope: "none",
         },
       };
+    }
+
+    case "create_historical_year": {
+      const parsed = createHistoricalYearInputSchema.safeParse(rawInput);
+      if (!parsed.success) {
+        return invalidPreview(toolName, formatZodError(parsed.error));
+      }
+
+      const [gridlyYears, historicalRows] = await Promise.all([
+        getYearsForUser(userId),
+        getHistoricalYearsForUser(userId),
+      ]);
+
+      return simulateCreateHistoricalYear({
+        gridlyYears,
+        historicalYears: historicalRows.map((row) => row.year),
+        ...parsed.data,
+      });
+    }
+
+    case "update_historical_year": {
+      const parsed = updateHistoricalYearInputSchema.safeParse(rawInput);
+      if (!parsed.success) {
+        return invalidPreview(toolName, formatZodError(parsed.error));
+      }
+
+      const { year, ...changes } = parsed.data;
+      const [gridlyYears, historicalRows] = await Promise.all([
+        getYearsForUser(userId),
+        getHistoricalYearsForUser(userId),
+      ]);
+      const existing = historicalRows.find((row) => row.year === year);
+      if (!existing) {
+        return invalidPreview(
+          toolName,
+          `No historical year ${year}. Use list_years to see the available historical years.`,
+          { year },
+        );
+      }
+
+      return simulateUpdateHistoricalYear({
+        gridlyYears,
+        historicalYears: historicalRows.map((row) => row.year),
+        existing,
+        ...changes,
+      });
+    }
+
+    case "delete_historical_year": {
+      const parsed = deleteHistoricalYearInputSchema.safeParse(rawInput);
+      if (!parsed.success) {
+        return invalidPreview(toolName, formatZodError(parsed.error));
+      }
+
+      const existing = await getHistoricalYearByYearForUser(userId, parsed.data.year);
+      if (!existing) {
+        return invalidPreview(
+          toolName,
+          `No historical year ${parsed.data.year}. Use list_years to see the available historical years.`,
+          { year: parsed.data.year },
+        );
+      }
+
+      return simulateDeleteHistoricalYear(existing);
     }
   }
 }

@@ -1,5 +1,6 @@
 import { and, asc, eq, lte } from "drizzle-orm";
-import { db } from "@/db";
+import { db as defaultDb } from "@/db";
+import type { DatabaseExecutor } from "@/db/financial-transaction";
 import { historicalYears } from "@/db/schema";
 import {
   parseHistoricalYearPayload,
@@ -26,7 +27,11 @@ export function parseHistoricalYearRow(row: typeof historicalYears.$inferSelect)
   };
 }
 
-export async function getHistoricalYearsForUser(userId: string, options: { maxYear?: number } = {}) {
+export async function getHistoricalYearsForUser(
+  userId: string,
+  options: { maxYear?: number } = {},
+  db: DatabaseExecutor = defaultDb
+) {
   const predicates = [eq(historicalYears.userId, userId)];
   if (options.maxYear !== undefined) predicates.push(lte(historicalYears.year, options.maxYear));
 
@@ -39,14 +44,29 @@ export async function getHistoricalYearsForUser(userId: string, options: { maxYe
   return rows.map(parseHistoricalYearRow);
 }
 
+export async function getHistoricalYearByYearForUser(
+  userId: string,
+  year: number,
+  db: DatabaseExecutor = defaultDb
+): Promise<HistoricalYear | null> {
+  const [row] = await db
+    .select()
+    .from(historicalYears)
+    .where(and(eq(historicalYears.userId, userId), eq(historicalYears.year, year)))
+    .limit(1);
+
+  return row ? parseHistoricalYearRow(row) : null;
+}
+
 async function validateHistoricalYearForWrite(
   userId: string,
   input: HistoricalYearInput,
-  currentHistoricalRow?: HistoricalYear
+  currentHistoricalRow?: HistoricalYear,
+  db: DatabaseExecutor = defaultDb
 ): Promise<HistoricalYearValidationError | null> {
   const [gridlyYears, historicalRows] = await Promise.all([
-    getYearsForUser(userId),
-    getHistoricalYearsForUser(userId),
+    getYearsForUser(userId, db),
+    getHistoricalYearsForUser(userId, {}, db),
   ]);
 
   return validateHistoricalYearEligibility({
@@ -57,11 +77,15 @@ async function validateHistoricalYearForWrite(
   });
 }
 
-export async function createHistoricalYearForUser(userId: string, payload: unknown) {
+export async function createHistoricalYearForUser(
+  userId: string,
+  payload: unknown,
+  db: DatabaseExecutor = defaultDb
+) {
   const parsed = parseHistoricalYearPayload(payload);
   if ("error" in parsed) return { ok: false as const, error: parsed.error, status: 400 };
 
-  const validationError = await validateHistoricalYearForWrite(userId, parsed);
+  const validationError = await validateHistoricalYearForWrite(userId, parsed, undefined, db);
   if (validationError) {
     return {
       ok: false as const,
@@ -78,7 +102,12 @@ export async function createHistoricalYearForUser(userId: string, payload: unkno
   return { ok: true as const, historicalYear: parseHistoricalYearRow(row) };
 }
 
-export async function updateHistoricalYearForUser(userId: string, id: number, payload: unknown) {
+export async function updateHistoricalYearForUser(
+  userId: string,
+  id: number,
+  payload: unknown,
+  db: DatabaseExecutor = defaultDb
+) {
   const [existing] = await db
     .select()
     .from(historicalYears)
@@ -89,7 +118,12 @@ export async function updateHistoricalYearForUser(userId: string, id: number, pa
   const parsed = parseHistoricalYearPayload(payload);
   if ("error" in parsed) return { ok: false as const, error: parsed.error, status: 400 };
 
-  const validationError = await validateHistoricalYearForWrite(userId, parsed, parseHistoricalYearRow(existing));
+  const validationError = await validateHistoricalYearForWrite(
+    userId,
+    parsed,
+    parseHistoricalYearRow(existing),
+    db
+  );
   if (validationError) {
     return {
       ok: false as const,
@@ -107,11 +141,15 @@ export async function updateHistoricalYearForUser(userId: string, id: number, pa
   return { ok: true as const, historicalYear: parseHistoricalYearRow(row) };
 }
 
-export async function deleteHistoricalYearForUser(userId: string, id: number) {
+export async function deleteHistoricalYearForUser(
+  userId: string,
+  id: number,
+  db: DatabaseExecutor = defaultDb
+) {
   const [row] = await db
     .delete(historicalYears)
     .where(and(eq(historicalYears.userId, userId), eq(historicalYears.id, id)))
-    .returning({ id: historicalYears.id });
+    .returning();
 
   if (!row) return { ok: false as const, error: "notFound", status: 404 };
   return { ok: true as const };
