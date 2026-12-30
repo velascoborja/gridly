@@ -3,7 +3,11 @@ import { z } from "zod";
 import { db } from "@/db";
 import { tags } from "@/db/schema";
 import { COMPLETED_LOCK_ERROR, isCompletionOnlyRequest } from "@/lib/additional-entry-completion";
-import { GROUPED_ENTRY_MONTH_ERROR, validateGroupedEntryState } from "@/lib/additional-entry-grouping";
+import {
+  GROUPED_ENTRY_MONTH_ERROR,
+  GROUPED_ENTRY_TAG_ERROR,
+  validateGroupedEntryState,
+} from "@/lib/additional-entry-grouping";
 import type {
   WriteActionFieldChange,
   WriteActionPreview,
@@ -24,6 +28,7 @@ import { INVESTMENT_REQUIRES_UNGROUPED_EXPENSE } from "./mutations/entries";
 import { STARTING_BALANCE_EARLIEST_YEAR_ERROR } from "./mutations/years";
 import {
   getOwnedEntry,
+  getOwnedGroupById,
   getOwnedMonth,
   getOwnedMonthByNumber,
   getOwnedRecurringExpense,
@@ -87,6 +92,14 @@ const updateEntryInputSchema = z.object({
 
 const deleteEntryInputSchema = z.object({
   entryId: entryIdSchema,
+});
+
+const updateExpenseGroupInputSchema = z.object({
+  groupId: entryIdSchema,
+  label: labelSchema.optional(),
+  tag: tagNameSchema.nullable().optional(),
+  isCompleted: z.boolean().optional(),
+  month: monthSchema.optional(),
 });
 
 const updateMonthInputSchema = z.object({
@@ -513,11 +526,15 @@ export function simulateUpdateEntry(
     }
   }
 
+  if (sourceGroup && resolvedTag !== undefined) {
+    return invalidPreview("update_entry", describeMutationError(GROUPED_ENTRY_TAG_ERROR));
+  }
+
   const prevAmount = round2(entry.amount);
   const nextAmount = roundedAmount ?? prevAmount;
   const nextLabel = label ?? entry.label;
   const nextIsCompleted = isCompleted ?? entry.isCompleted;
-  const currentTag = entry.tag ?? groupTag ?? null;
+  const currentTag = sourceGroup ? (groupTag ?? null) : (entry.tag ?? null);
   const nextTag = resolvedTag === undefined ? currentTag : resolvedTag;
 
   const allProvidedChanges: WriteActionFieldChange[] = [];
@@ -643,6 +660,156 @@ export function simulateUpdateEntry(
       group: groupLabel,
       isInvestment: nextIsInvestment,
       isRecurring: nextIsRecurring,
+      fieldsChanged,
+    },
+    impact,
+  };
+}
+
+export interface SimulateUpdateExpenseGroupParams {
+  groupId: number;
+  sourceMonthNumber: number;
+  label?: string;
+  resolvedTag?: Tag | null;
+  isCompleted?: boolean;
+  targetMonthNumber?: number;
+}
+
+export function simulateUpdateExpenseGroup(
+  yearData: YearData,
+  params: SimulateUpdateExpenseGroupParams,
+): WriteActionPreview {
+  const { year } = yearData.config;
+  const { groupId, sourceMonthNumber, label, resolvedTag, isCompleted, targetMonthNumber } = params;
+
+  const sourceMonth = yearData.months.find((m) => m.month === sourceMonthNumber);
+  const group = sourceMonth?.additionalExpenseGroups.find((g) => g.id === groupId);
+  if (!sourceMonth || !group) {
+    return invalidPreview(
+      "update_expense_group",
+      `No expense group with id ${groupId}. Use get_month to see a month's groups and their ids.`,
+    );
+  }
+
+  const finalMonthNumber = targetMonthNumber ?? sourceMonthNumber;
+  const targetMonth = yearData.months.find((m) => m.month === finalMonthNumber);
+  if (!targetMonth) {
+    return invalidPreview(
+      "update_expense_group",
+      `No Gridly month ${year}-${padMonth(finalMonthNumber)}.`,
+    );
+  }
+
+  const body = definedFields({
+    label,
+    tagId: resolvedTag === undefined ? undefined : (resolvedTag?.id ?? null),
+    isCompleted,
+    monthId: targetMonthNumber === undefined ? undefined : targetMonth.id,
+  });
+  if (Object.keys(body).length === 0) {
+    return invalidPreview(
+      "update_expense_group",
+      "Nothing to update: send label, tag, isCompleted or month.",
+    );
+  }
+
+  if (!isCompletionOnlyRequest(body, group.isCompleted)) {
+    return invalidPreview("update_expense_group", describeMutationError(COMPLETED_LOCK_ERROR));
+  }
+
+  const nextLabel = label ?? group.label;
+  const nextIsCompleted = isCompleted ?? group.isCompleted;
+  const currentTag = group.tag ?? null;
+  const nextTag = resolvedTag === undefined ? currentTag : resolvedTag;
+  const movedMonth = finalMonthNumber !== sourceMonthNumber;
+  const groupTotal = round2(group.entries.reduce((sum, e) => sum + e.amount, 0));
+
+  const allProvidedChanges: WriteActionFieldChange[] = [];
+  if (label !== undefined) {
+    allProvidedChanges.push({ field: "label", before: group.label, after: nextLabel });
+  }
+  if (resolvedTag !== undefined) {
+    allProvidedChanges.push({
+      field: "tag",
+      before: currentTag?.name ?? null,
+      after: nextTag?.name ?? null,
+    });
+  }
+  if (isCompleted !== undefined) {
+    allProvidedChanges.push({
+      field: "isCompleted",
+      before: group.isCompleted,
+      after: nextIsCompleted,
+    });
+  }
+  if (targetMonthNumber !== undefined) {
+    allProvidedChanges.push({
+      field: "month",
+      before: sourceMonthNumber,
+      after: finalMonthNumber,
+    });
+  }
+
+  const changedOnly = allProvidedChanges.filter((c) => c.before !== c.after);
+  const fieldsChanged = changedOnly.length > 0 ? changedOnly : allProvidedChanges;
+
+  let impact: NonNullable<WriteActionPreview["impact"]> = { scope: "none" };
+  if (movedMonth && group.entries.length > 0) {
+    const movedGroup = {
+      ...group,
+      monthId: targetMonth.id,
+      label: nextLabel,
+      isCompleted: nextIsCompleted,
+      tagId: nextTag?.id ?? null,
+      tag: nextTag,
+      entries: group.entries.map((entry) => ({
+        ...entry,
+        monthId: targetMonth.id,
+        tagId: nextTag?.id ?? null,
+        tag: nextTag,
+      })),
+    };
+    const simulatedMonths = yearData.months.map((m) => {
+      const cloned = cloneMonthData(m);
+      if (cloned.month === sourceMonthNumber) {
+        cloned.additionalExpenseGroups = cloned.additionalExpenseGroups.filter(
+          (g) => g.id !== groupId,
+        );
+      }
+      if (cloned.month === finalMonthNumber) {
+        cloned.additionalExpenseGroups.push(movedGroup);
+      }
+      return cloned;
+    });
+    const afterMonths = computeMonthChain(
+      simulatedMonths,
+      yearData.config.startingBalance,
+      yearData.config.interestRate,
+    );
+    impact = {
+      scope: "months",
+      year,
+      affectedMonthCount: 2,
+      yearFinalBalanceBefore: getYearFinalBalance(
+        yearData.months,
+        yearData.config.startingBalance,
+      ),
+      yearFinalBalanceAfter: getYearFinalBalance(afterMonths, yearData.config.startingBalance),
+    };
+  }
+
+  return {
+    toolName: "update_expense_group",
+    valid: true,
+    summary: {
+      year,
+      month: finalMonthNumber,
+      ...(movedMonth ? { fromMonth: sourceMonthNumber, toMonth: finalMonthNumber } : {}),
+      label: nextLabel,
+      entryType: "expense",
+      ...(group.entries.length > 0 ? { amount: groupTotal } : {}),
+      tag: toSummaryTag(nextTag),
+      tagAppliedToGroupEntries: resolvedTag !== undefined && group.entries.length > 0,
       fieldsChanged,
     },
     impact,
@@ -1342,6 +1509,57 @@ export async function computeWriteActionPreview(
         resolvedTag: resolvedTag.value,
         isInvestment,
         isRecurring,
+        isCompleted,
+        targetMonthNumber: month,
+      });
+    }
+
+    case "update_expense_group": {
+      const parsed = updateExpenseGroupInputSchema.safeParse(rawInput);
+      if (!parsed.success) {
+        return invalidPreview(toolName, formatZodError(parsed.error));
+      }
+      const { groupId, label, tag, isCompleted, month } = parsed.data;
+
+      const group = await getOwnedGroupById(userId, groupId);
+      if (!group) {
+        return invalidPreview(
+          toolName,
+          `No expense group with id ${groupId}. Use get_month to see a month's groups and their ids.`,
+        );
+      }
+
+      const sourceMonth = await getOwnedMonth(userId, group.monthId);
+      const year = sourceMonth ? await getYearNumberForYearId(sourceMonth.yearId) : null;
+      if (!sourceMonth || year === null) {
+        return invalidPreview(
+          toolName,
+          `No expense group with id ${groupId}. Use get_month to see a month's groups and their ids.`,
+        );
+      }
+
+      const resolvedTag = await resolveUserTag(userId, tag);
+      if (!resolvedTag.ok) {
+        return invalidPreview(toolName, resolvedTag.error);
+      }
+
+      if (month !== undefined) {
+        const targetMonth = await getOwnedMonthByNumber(userId, year, month);
+        if (!targetMonth) {
+          return invalidPreview(toolName, `No Gridly month ${year}-${padMonth(month)}.`);
+        }
+      }
+
+      const yearData = await getYearData(userId, year);
+      if (!yearData) {
+        return invalidPreview(toolName, `No Gridly year ${year}.`);
+      }
+
+      return simulateUpdateExpenseGroup(yearData, {
+        groupId,
+        sourceMonthNumber: sourceMonth.month,
+        label,
+        resolvedTag: resolvedTag.value,
         isCompleted,
         targetMonthNumber: month,
       });

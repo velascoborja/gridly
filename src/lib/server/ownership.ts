@@ -71,3 +71,14 @@ export async function getOwnedGroup(userId: string, monthId: number, groupId: nu
   });
   return group ?? null;
 }
+
+export async function getOwnedGroupById(userId: string, groupId: number, db: DatabaseExecutor = defaultDb) {
+  const row = await db
+    .select({ group: additionalEntryGroups })
+    .from(additionalEntryGroups)
+    .innerJoin(months, eq(additionalEntryGroups.monthId, months.id))
+    .innerJoin(years, eq(months.yearId, years.id))
+    .where(and(eq(additionalEntryGroups.id, groupId), eq(years.userId, userId)));
+
+  return row[0]?.group ?? null;
+}

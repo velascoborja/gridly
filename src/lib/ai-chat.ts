@@ -13,6 +13,7 @@ export const WRITE_MCP_TOOL_NAMES = [
   "add_entry",
   "update_entry",
   "delete_entry",
+  "update_expense_group",
   "update_month",
   "update_recurring_expense",
   "update_year_config",
@@ -85,6 +86,7 @@ export interface WriteActionPreview {
     isInvestment?: boolean;
     isRecurring?: boolean;
     tagAppliedToWholeSeries?: boolean;
+    tagAppliedToGroupEntries?: boolean;
     fieldsChanged?: WriteActionFieldChange[];
     templateChanges?: WriteActionTemplateChanges;
     tagName?: string;
@@ -212,6 +214,8 @@ export function extractAffectedYearsFromWrite(
     if (entry && typeof entry.year === "number") years.add(entry.year);
     const deleted = data.deleted as Record<string, unknown> | undefined;
     if (deleted && typeof deleted.year === "number") years.add(deleted.year);
+    const group = data.group as Record<string, unknown> | undefined;
+    if (group && typeof group.year === "number") years.add(group.year);
     const monthObj = data.month as Record<string, unknown> | undefined;
     if (monthObj && typeof monthObj.year === "number") years.add(monthObj.year);
     const recurring = data.recurringExpense as Record<string, unknown> | undefined;

@@ -3,7 +3,11 @@ import type { FinancialTransaction } from "@/db/financial-transaction";
 import { additionalEntries, additionalEntryGroups, tags } from "@/db/schema";
 import { ENTRY_AMOUNT_ERROR, isValidEntryAmount } from "@/lib/additional-entries";
 import { COMPLETED_LOCK_ERROR, isCompletionOnlyRequest } from "@/lib/additional-entry-completion";
-import { GROUPED_ENTRY_MONTH_ERROR, validateGroupedEntryState } from "@/lib/additional-entry-grouping";
+import {
+  GROUPED_ENTRY_MONTH_ERROR,
+  GROUPED_ENTRY_TAG_ERROR,
+  validateGroupedEntryState,
+} from "@/lib/additional-entry-grouping";
 import { getOwnedEntry, getOwnedMonth } from "@/lib/server/ownership";
 import { getYearNumberForYearId, propagateYearCarryOver } from "@/lib/server/year-carry-over";
 import { fail, succeed, type MutationResult } from "./result";
@@ -238,6 +242,9 @@ export async function updateAdditionalEntry(
   }
 
   if (body.tagId !== undefined && body.groupId === undefined) {
+    if (targetGroup) {
+      return fail(400, GROUPED_ENTRY_TAG_ERROR);
+    }
     const newTagId = body.tagId as number | null;
     if (newTagId !== null && !(Number.isInteger(newTagId) && newTagId > 0)) {
       return fail(404, "Tag not found");

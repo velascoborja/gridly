@@ -210,3 +210,40 @@ test("formats cancelled, failed and history summaries", () => {
   assert.doesNotMatch(historyLine, /\*\*/);
   assert.match(historyLine, /Eliminar movimiento \(Guardado\): Cena/);
 });
+
+test("formats update_expense_group preview with group tag note in Spanish and English", () => {
+  const preview: WriteActionPreview = {
+    toolName: "update_expense_group",
+    valid: true,
+    summary: {
+      year: 2026,
+      month: 5,
+      label: "Viaje Roma",
+      entryType: "expense",
+      amount: 420,
+      tag: { name: "Viajes", color: "blue" },
+      tagAppliedToGroupEntries: true,
+      fieldsChanged: [{ field: "tag", before: null, after: "Viajes" }],
+    },
+    impact: { scope: "none" },
+  };
+
+  const esMd = formatTelegramWritePreviewMarkdown({
+    preview,
+    rawInput: { groupId: 30, tag: "Viajes" },
+    locale: "es",
+    tActions: makeActionTranslator("es"),
+  });
+  assert.match(esMd, /\*\*Editar grupo de gastos · Requiere confirmación\*\*/);
+  assert.match(esMd, /\*\*Viaje Roma\*\*/);
+  assert.match(esMd, /La etiqueta se aplicará al grupo y a todos sus gastos/);
+
+  const enMd = formatTelegramWritePreviewMarkdown({
+    preview,
+    rawInput: { groupId: 30, tag: "Viajes" },
+    locale: "en",
+    tActions: makeActionTranslator("en"),
+  });
+  assert.match(enMd, /\*\*Update expense group · Needs confirmation\*\*/);
+  assert.match(enMd, /The tag will be applied to the group and all its entries/);
+});

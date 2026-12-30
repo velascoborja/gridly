@@ -38,7 +38,7 @@ Two tables are involved:
 
 Both item `PATCH` routes also accept `{ isCompleted: boolean }`. Completed resources only accept the exact reopen mutation `{ isCompleted: false }`; other changes and deletion return `409 { error: "completed_locked" }`. Creating or moving an entry into a completed group is rejected with the same response.
 
-`POST /entries` rejects income or recurring entries when `groupId` is present. `PATCH /entries/[entryId]` validates the final combined state: a grouped entry cannot move to another month alone, and a request that moves an entry and assigns a group must choose a group in the destination month. Moving a recurring ungrouped expense into a group clears its recurrence unless the same request explicitly asks for recurrence, which is rejected.
+`POST /entries` rejects income or recurring entries when `groupId` is present. `PATCH /entries/[entryId]` validates the final combined state: a grouped entry cannot move to another month alone, a grouped entry rejects direct `tagId` edits (`400 { error: "grouped_entry_tag_managed_by_group" }`) because tags are managed at the group level via `PATCH /entry-groups/[groupId]`, and a request that moves an entry and assigns a group must choose a group in the destination month. Moving a recurring ungrouped expense into a group clears its recurrence unless the same request explicitly asks for recurrence, which is rejected.
 
 **Important:** The entries `POST` route must receive `groupId` in the request body and forward it to the DB insert. Omitting it results in the entry being saved as ungrouped (`group_id = NULL`) even though the client shows it inside the group (optimistic UI). This was a bug that was fixed — the test `entries POST route persists groupId to the database insert` guards against regression.
 
@@ -145,7 +145,7 @@ Creating an empty group, renaming it, assigning a tag, or changing its completio
 
 ## Atomic Persistence
 
-Group edits, child month/tag updates, and any required carry-over share one transaction. A failed move cannot leave the parent and children in different months. Group deletion, cascaded entry deletion, and carry-over likewise commit or roll back together. See [Atomic Financial Writes](financial-transactions.md).
+Group edits, child month/tag updates, and any required carry-over share one transaction through the shared mutations in `src/lib/server/mutations/entry-groups.ts` (`updateAdditionalEntryGroup`, `deleteAdditionalEntryGroup`), used by both the HTTP routes and the MCP `update_expense_group` tool. A failed move cannot leave the parent and children in different months. Group deletion, cascaded entry deletion, and carry-over likewise commit or roll back together. See [Atomic Financial Writes](financial-transactions.md).
 
 ## Investment Restriction
 

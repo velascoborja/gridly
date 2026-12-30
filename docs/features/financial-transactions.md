@@ -22,9 +22,9 @@ The helper explicitly owns and releases its client, including failures during co
 - Annual recurring replacement: templates, selected monthly copies, and downstream balances. Earlier monthly values remain unchanged; their old template references become null as before.
 - Monthly fixed fields, additional entries, group movement/deletion, and monthly recurring changes, including associated group-child and series-tag writes.
 - Month reconciliation apply: confirmed salary/extra pay/interest and the optional completed adjustment entry commit together (`applyMonthReconciliation` composes the shared month and entry mutations on one transaction).
-- MCP write tools (`add_entry`, `update_entry`, `delete_entry`, `update_month`, `update_recurring_expense`). They run the same shared mutations as the HTTP routes.
+- MCP write tools (`add_entry`, `update_entry`, `delete_entry`, `update_expense_group`, `update_month`, `update_recurring_expense`, `update_year_config`, `update_recurring_templates`). They run the same shared mutations as the HTTP routes.
 
-Monthly fixed fields, additional entries and monthly recurring expenses are implemented once in `src/lib/server/mutations/`. These functions take the transaction client as their last argument and return a typed result instead of a `Response`; both the HTTP routes and the MCP tools open the transaction and call them inside it.
+Monthly fixed fields, additional entries, expense groups, monthly recurring expenses, and year config/templates are implemented once in `src/lib/server/mutations/`. These functions take the transaction client as their last argument and return a typed result instead of a `Response`; both the HTTP routes and the MCP tools open the transaction and call them inside it.
 
 Year creation validates the shared immediate-successor/current-calendar-year rule against the year list read under the user lock. The actual calendar year is server-derived. A jump to the current year still inserts only the requested year, derives its starting balance from the latest registered predecessor, and performs recurring copying and carry-over in the same transaction; no intermediate years or schema changes are introduced.
 

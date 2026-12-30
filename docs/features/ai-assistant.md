@@ -28,7 +28,7 @@ Instead of duplicating read/write logic or requiring personal access tokens, `cr
 ### Fail-safe approval gating
 
 - Only MCP tools explicitly declaring `annotations.readOnlyHint === true` (`list_years`, `get_year_summary`, `get_month`, `list_entries`, `list_tags`, `get_evolution`) execute autonomously.
-- Every other MCP tool (`add_entry`, `update_entry`, `delete_entry`, `update_month`, `update_recurring_expense`, `update_year_config`, `update_recurring_templates`, `create_tag`) is automatically wrapped with `needsApproval: true`. Adding a new write tool to the MCP server therefore defaults to requiring confirmation.
+- Every other MCP tool (`add_entry`, `update_entry`, `delete_entry`, `update_expense_group`, `update_month`, `update_recurring_expense`, `update_year_config`, `update_recurring_templates`, `create_tag`) is automatically wrapped with `needsApproval: true`. Adding a new write tool to the MCP server therefore defaults to requiring confirmation.
 - One UI-only tool, `show_metrics`, is registered alongside the MCP tools to render 2–3 compact side-by-side financial figures when helpful.
 - The bridge is always closed in `onEnd`, `onAbort`, `onError`, and error catch blocks.
 
@@ -59,7 +59,7 @@ All endpoints require an authenticated session (`getSessionUser()`) and return `
 
 `computeWriteActionPreview` (`src/lib/server/ai-write-preview.ts`) simulates every write tool against the user's current year data without modifying the database:
 
-- Reuses the same domain validators (`isPersonalRemainingValid`, `personalRemainingConflicts`, `COMPLETED_LOCK_ERROR`, `validateGroupedEntryState`, `INVESTMENT_REQUIRES_UNGROUPED_EXPENSE`, `STARTING_BALANCE_EARLIEST_YEAR_ERROR`, `findByName`) and calculation chain (`applyYearConfigToMonth`, `computeMonthChain`).
+- Reuses the same domain validators (`isPersonalRemainingValid`, `personalRemainingConflicts`, `COMPLETED_LOCK_ERROR`, `GROUPED_ENTRY_TAG_ERROR`, `validateGroupedEntryState`, `INVESTMENT_REQUIRES_UNGROUPED_EXPENSE`, `STARTING_BALANCE_EARLIEST_YEAR_ERROR`, `findByName`) and calculation chain (`applyYearConfigToMonth`, `computeMonthChain`).
 - Returns structured field diffs (`fieldsChanged`), recurring template deltas (`templateChanges`), warnings (`overwritesManualMonthEdits`, `recreatesMonthlyRecurringCopies`), validation errors (which disable the Confirm button), and before/after impact on monthly savings or year-end balance.
 - `WriteConfirmationCard` (`src/components/assistant/write-confirmation-card.tsx`) fetches `/api/chat/preview` when a write tool enters `approval-requested`, displays the summary and impact, and submits the approval or cancellation via `addToolApprovalResponse`.
 

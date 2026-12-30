@@ -12,6 +12,7 @@ import {
   describeRecurringTemplates,
   findByName,
   monthEntries,
+  monthGroups,
   summarizeYear,
 } from "@/lib/mcp-tool-data";
 import { TAG_COLOR_KEYS } from "@/lib/tags";
@@ -22,12 +23,20 @@ import {
   deleteAdditionalEntry,
   updateAdditionalEntry,
 } from "./mutations/entries";
+import { updateAdditionalEntryGroup } from "./mutations/entry-groups";
 import { updateMonthFields } from "./mutations/months";
 import { updateMonthlyRecurringExpense } from "./mutations/recurring";
 import { fail, succeed, type MutationResult } from "./mutations/result";
 import { createTag } from "./mutations/tags";
 import { replaceYearRecurringExpenses, updateYearConfig, type RecurringTemplateInput } from "./mutations/years";
-import { getOwnedEntry, getOwnedMonth, getOwnedMonthByNumber, getOwnedRecurringExpense, getOwnedYear } from "./ownership";
+import {
+  getOwnedEntry,
+  getOwnedGroupById,
+  getOwnedMonth,
+  getOwnedMonthByNumber,
+  getOwnedRecurringExpense,
+  getOwnedYear,
+} from "./ownership";
 import { getYearNumberForYearId } from "./year-carry-over";
 import { getYearData } from "./year-data";
 
@@ -143,6 +152,12 @@ function findEntry(yearData: YearData, monthNumber: number, kind: "additional" |
   return monthEntries(yearData.config.year, month).find((entry) => entry.kind === kind && entry.id === id) ?? null;
 }
 
+function findGroup(yearData: YearData, monthNumber: number, id: number) {
+  const month = yearData.months.find((m) => m.month === monthNumber);
+  if (!month) return null;
+  return monthGroups(yearData.config.year, month).find((group) => group.id === id) ?? null;
+}
+
 export function registerGridlyWriteTools(server: McpServer, userId: string) {
   server.registerTool(
     "add_entry",
@@ -204,12 +219,12 @@ export function registerGridlyWriteTools(server: McpServer, userId: string) {
     {
       title: "Update entry",
       description:
-        "Change an additional income or expense by id (from list_entries or get_month): label, amount, tag, investment or recurring flag, completion, or move it to another month of the same year. Completed entries are locked: reopen one with only isCompleted: false before changing anything else. Returns the entry and the affected months' balances.",
+        "Change an additional income or expense by id (from list_entries or get_month): label, amount, tag (ungrouped expenses only; grouped entries inherit their group's tag, edited via update_expense_group), investment or recurring flag, completion, or move it to another month of the same year. Completed entries are locked: reopen one with only isCompleted: false before changing anything else. Returns the entry and the affected months' balances.",
       inputSchema: {
         entryId: entryIdSchema.describe("Id of an entry with kind \"additional\""),
         label: labelSchema.optional(),
         amount: entryAmountSchema.optional(),
-        tag: tagNameSchema.nullable().optional().describe("Existing tag name, or null to remove the tag"),
+        tag: tagNameSchema.nullable().optional().describe("Existing tag name, or null to remove the tag (ungrouped expenses only)"),
         isInvestment: z.boolean().optional(),
         isRecurring: z.boolean().optional(),
         isCompleted: z.boolean().optional(),
@@ -299,6 +314,69 @@ export function registerGridlyWriteTools(server: McpServer, userId: string) {
             amount: round2(Number(deleted.value.amount)),
           },
           ...describeBalancesAfterWrite(yearData, [month.month]),
+        });
+      });
+      return toToolResult(result);
+    }
+  );
+
+  server.registerTool(
+    "update_expense_group",
+    {
+      title: "Update expense group",
+      description:
+        "Change an expense group by id (from get_month groups or a grouped entry's groupId): rename it, assign or clear its tag (which automatically updates all entries in the group), mark it completed or reopen it, or move the entire group and its entries to another month of the same year. Completed groups are locked: reopen one with only isCompleted: false before changing anything else. Returns the group and the affected months' balances.",
+      inputSchema: {
+        groupId: entryIdSchema.describe("Id of an expense group (from get_month groups or a grouped entry's groupId)"),
+        label: labelSchema.optional(),
+        tag: tagNameSchema.nullable().optional().describe("Existing tag name, or null to remove the tag from the group and all its entries"),
+        isCompleted: z.boolean().optional(),
+        month: monthSchema.optional().describe("Move the group and all its entries to this month of the same year"),
+      },
+      annotations: OVERWRITE,
+    },
+    async ({ groupId, label, tag, isCompleted, month }) => {
+      const result = await withFinancialTransaction(userId, async (db) => {
+        const group = await getOwnedGroupById(userId, groupId, db);
+        if (!group) {
+          return fail(404, `No expense group with id ${groupId}. Use get_month to see a month's groups and their ids.`);
+        }
+        const sourceMonth = await getOwnedMonth(userId, group.monthId, db);
+        const year = sourceMonth ? await getYearNumberForYearId(sourceMonth.yearId, db) : null;
+        if (!sourceMonth || year === null) {
+          return fail(404, `No expense group with id ${groupId}. Use get_month to see a month's groups and their ids.`);
+        }
+
+        const tagId = await resolveTagId(userId, tag, db);
+        if (!tagId.ok) return tagId;
+
+        let targetMonthId: number | undefined;
+        if (month !== undefined) {
+          const targetMonth = await getOwnedMonthByNumber(userId, year, month, db);
+          if (!targetMonth) return fail(404, `No Gridly month ${year}-${padMonth(month)}.`);
+          targetMonthId = targetMonth.id;
+        }
+
+        const body = definedFields({
+          label,
+          tagId: tagId.value,
+          isCompleted,
+          monthId: targetMonthId,
+        });
+        if (Object.keys(body).length === 0) {
+          return fail(400, "Nothing to update: send label, tag, isCompleted or month.");
+        }
+
+        const updated = await updateAdditionalEntryGroup(userId, group.monthId, group.id, body, db);
+        if (!updated.ok) return updated;
+
+        const yearData = await getYearData(userId, year, db);
+        if (!yearData) return fail(404, `No Gridly year ${year}.`);
+        const finalMonth = month ?? sourceMonth.month;
+        return succeed({
+          group: findGroup(yearData, finalMonth, group.id),
+          tagAppliedToAllEntries: tag !== undefined,
+          ...describeBalancesAfterWrite(yearData, [...new Set([sourceMonth.month, finalMonth])]),
         });
       });
       return toToolResult(result);

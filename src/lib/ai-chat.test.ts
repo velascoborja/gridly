@@ -41,6 +41,7 @@ test("tool classification separates read and write MCP tools", () => {
   assert.equal(isReadMcpTool("list_entries"), true);
   assert.equal(isReadMcpTool("add_entry"), false);
   assert.equal(isWriteMcpTool("add_entry"), true);
+  assert.equal(isWriteMcpTool("update_expense_group"), true);
   assert.equal(isWriteMcpTool("update_year_config"), true);
   assert.equal(isWriteMcpTool("show_metrics"), false);
 
@@ -81,6 +82,15 @@ test("extractAffectedYearsFromWrite extracts years from input or MCP result", ()
       { content: [{ type: "text", text: JSON.stringify({ deleted: { year: 2025, month: 4 } }) }] }
     ),
     { years: [2025], tagCreated: false }
+  );
+
+  assert.deepEqual(
+    extractAffectedYearsFromWrite(
+      "update_expense_group",
+      { groupId: 30 },
+      { content: [{ type: "text", text: JSON.stringify({ group: { id: 30, year: 2026, month: 2 } }) }] }
+    ),
+    { years: [2026], tagCreated: false }
   );
 
   assert.deepEqual(extractAffectedYearsFromWrite("create_tag", { name: "Viajes" }, {}), {

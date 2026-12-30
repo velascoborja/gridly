@@ -60,7 +60,7 @@ function yearData() {
         additionalExpenseGroups: [
           {
             id: 30, monthId: 2, label: "Viaje Lisboa", isCompleted: false, tagId: 2, tag: leisure,
-            entries: [entry(31, 2, "expense", "Hotel", 200, { groupId: 30 })],
+            entries: [entry(31, 2, "expense", "Hotel", 200, { groupId: 30, tagId: 1, tag: food })],
           },
         ],
       }),
@@ -89,7 +89,8 @@ test("filterYearEntries flattens additional, grouped and recurring entries", () 
 
   const hotel = entries.find((e) => e.id === 31)!;
   assert.equal(hotel.group, "Viaje Lisboa");
-  assert.equal(hotel.tag, "Ocio", "grouped entries inherit the group tag");
+  assert.equal(hotel.groupId, 30);
+  assert.equal(hotel.tag, "Ocio", "grouped entries always use the group tag as source of truth");
 
   const gym = entries.find((e) => e.id === 20)!;
   assert.equal(gym.kind, "recurring");
@@ -132,14 +133,29 @@ test("summarizeYear lists the recurring templates with the tag of their monthly 
   ]);
 });
 
-test("describeMonth exposes balances, fixed figures and entries", () => {
+test("describeMonth exposes balances, fixed figures, groups and entries", () => {
   const data = yearData() as { months: Parameters<typeof describeMonth>[1][] };
-  const month = describeMonth(2026, data.months[0]);
-  assert.equal(month.month, 1);
-  assert.equal(month.startingBalance, 1000);
-  assert.equal(month.fixedExpenses.home, 500);
-  assert.equal(month.totalInvestment, 150);
-  assert.equal(month.entries.length, 4);
+  const jan = describeMonth(2026, data.months[0]);
+  assert.equal(jan.month, 1);
+  assert.equal(jan.startingBalance, 1000);
+  assert.equal(jan.fixedExpenses.home, 500);
+  assert.equal(jan.totalInvestment, 150);
+  assert.deepEqual(jan.groups, []);
+  assert.equal(jan.entries.length, 4);
+
+  const feb = describeMonth(2026, data.months[1]);
+  assert.deepEqual(feb.groups, [
+    {
+      id: 30,
+      year: 2026,
+      month: 2,
+      label: "Viaje Lisboa",
+      tag: "Ocio",
+      isCompleted: false,
+      entryCount: 1,
+      totalAmount: 200,
+    },
+  ]);
 });
 
 function round(value: number) {
@@ -166,6 +182,7 @@ test("describeBalancesAfterWrite returns the requested months and the year's fin
 
 test("describeMutationError explains domain errors and passes others through", () => {
   assert.match(describeMutationError("completed_locked"), /marked as completed/);
+  assert.match(describeMutationError("grouped_entry_tag_managed_by_group"), /update_expense_group/);
   assert.match(describeMutationError("PERSONAL_REMAINING_OUT_OF_RANGE"), /personalRemaining/);
   assert.equal(describeMutationError("Entry not found"), "Entry not found");
 });

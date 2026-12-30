@@ -59,6 +59,10 @@ test("entries PATCH route applies destination group tagId when moving entry into
   assert.match(source, /updates\.tagId = group\.tagId \?\? null/);
 });
 
+test("entries PATCH route rejects direct tag changes on grouped entries", () => {
+  assert.match(patchSource, /if \(targetGroup\)\s*\{\s*return fail\(400, GROUPED_ENTRY_TAG_ERROR\)/);
+});
+
 test("entries PATCH route only accepts a tag owned by the authenticated user", () => {
   assert.match(source, /eq\(tags\.id, newTagId\)/);
   assert.match(source, /eq\(tags\.userId, userId\)/);

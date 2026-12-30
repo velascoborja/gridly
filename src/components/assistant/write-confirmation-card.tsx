@@ -55,6 +55,8 @@ function getActionTitle(
       return t("actions.updateEntry");
     case "delete_entry":
       return t("actions.deleteEntry");
+    case "update_expense_group":
+      return t("actions.updateExpenseGroup");
     case "update_month":
       return t("actions.updateMonth");
     case "update_recurring_expense":
@@ -414,6 +416,10 @@ export function WriteConfirmationCard({ toolName, part, onRespond, onNavigate }:
 
           {summary?.tagAppliedToWholeSeries && (
             <p className="mt-1 text-xs text-muted-foreground">{t("actions.tagSeriesNote")}</p>
+          )}
+
+          {summary?.tagAppliedToGroupEntries && (
+            <p className="mt-1 text-xs text-muted-foreground">{t("actions.tagGroupNote")}</p>
           )}
 
           {preview?.warnings && preview.warnings.length > 0 && fromMonthName && (

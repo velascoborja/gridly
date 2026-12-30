@@ -6,11 +6,12 @@ import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { loadFinancialModules, financialModulePaths } from './helpers/financial-modules.mjs';
 
 const helperNames = new Set(['getOwnedYear', 'getOwnedMonth', 'getOwnedEntry', 'getOwnedGroup',
-  'getOwnedRecurringExpense', 'getYearNumberForYearId', 'getYearData', 'getYearDataSnapshot',
+  'getOwnedGroupById', 'getOwnedRecurringExpense', 'getYearNumberForYearId', 'getYearData', 'getYearDataSnapshot',
   'getYearsForUser', 'propagateYearCarryOver', 'applyYearConfigToStoredMonths']);
 
 const mutationModulePaths = [
   'src/lib/server/mutations/entries.ts',
+  'src/lib/server/mutations/entry-groups.ts',
   'src/lib/server/mutations/months.ts',
   'src/lib/server/mutations/reconciliation.ts',
   'src/lib/server/mutations/recurring.ts',
@@ -97,7 +98,7 @@ test('callers run shared financial mutations inside a transaction on its client'
       delegated++;
     }
   }
-  assert.ok(delegated >= 8 + 7, `expected route and MCP delegations, found ${delegated}`);
+  assert.ok(delegated >= 10 + 8, `expected route and MCP delegations, found ${delegated}`);
 });
 
 test('integration harness loads the real route graph and generates its current schema', async () => {

@@ -16,8 +16,8 @@ after(harness.cleanup);
 const { schema, server: mcp } = harness.modules;
 
 const READ_TOOLS = ['get_evolution', 'get_month', 'get_year_summary', 'list_entries', 'list_tags', 'list_years'];
-const WRITE_TOOLS = ['add_entry', 'create_tag', 'delete_entry', 'update_entry', 'update_month', 'update_recurring_expense',
-  'update_recurring_templates', 'update_year_config'];
+const WRITE_TOOLS = ['add_entry', 'create_tag', 'delete_entry', 'update_entry', 'update_expense_group',
+  'update_month', 'update_recurring_expense', 'update_recurring_templates', 'update_year_config'];
 
 async function connect(t, scope) {
   const server = mcp.createGridlyMcpServer('user-1', scope);
@@ -28,7 +28,7 @@ async function connect(t, scope) {
   return client;
 }
 
-function connection(t, { months = true, entry = null, personalRemaining = '0', templates = [] } = {}) {
+function connection(t, { months = true, entry = null, group = null, personalRemaining = '0', templates = [] } = {}) {
   const previous = process.env.DATABASE_URL;
   process.env.DATABASE_URL = 'postgresql://unused:unused@localhost/unused';
   t.after(() => {
@@ -36,9 +36,14 @@ function connection(t, { months = true, entry = null, personalRemaining = '0', t
     else process.env.DATABASE_URL = previous;
   });
   const events = [];
-  let stored = entry;
-  const monthRow = { id: 1, yearId: 7, month: 1, homeExpense: '0', personalExpense: '0', investment: '300',
-    payslip: '2000', additionalPayslip: '0', interests: '0', interestsManualOverride: false, personalRemaining: '0' };
+  let stored = entry ? { ...entry } : null;
+  let storedGroup = group ? { ...group } : null;
+  const monthRows = [
+    { id: 1, yearId: 7, month: 1, homeExpense: '0', personalExpense: '0', investment: '300',
+      payslip: '2000', additionalPayslip: '0', interests: '0', interestsManualOverride: false, personalRemaining: '0' },
+    { id: 2, yearId: 7, month: 2, homeExpense: '0', personalExpense: '0', investment: '300',
+      payslip: '2000', additionalPayslip: '0', interests: '0', interestsManualOverride: false, personalRemaining: '0' },
+  ];
   const yearRow = { id: 7, userId: 'user-1', year: 2026, startingBalance: '1000', estimatedSalary: '2000',
     hasExtraPayments: false, estimatedExtraPayment: '0', monthlyInvestment: '300', monthlyHomeExpense: '0',
     monthlyPersonalBudget: '0', interestRate: '0', carryOverVersion: 0 };
@@ -46,6 +51,20 @@ function connection(t, { months = true, entry = null, personalRemaining = '0', t
   const row = (table, values) => Object.keys(getTableColumns(table)).map((key) => values[key] ?? null);
   const entryColumns = getTableColumns(schema.additionalEntries);
   const entryKey = (name) => Object.keys(entryColumns).find((key) => entryColumns[key].name === name);
+  const groupColumns = getTableColumns(schema.additionalEntryGroups);
+  const groupKey = (name) => Object.keys(groupColumns).find((key) => groupColumns[key].name === name);
+  const applySetClause = (target, keyFor, sql, parameters) => {
+    const match = sql.match(/set (.*?) where/);
+    if (!match) return;
+    for (const assignment of match[1].split(', ')) {
+      const colMatch = assignment.match(/"([^"]+)" = \$(\d+)/);
+      if (colMatch) target[keyFor(colMatch[1])] = parameters[Number(colMatch[2]) - 1];
+      else {
+        const nullMatch = assignment.match(/"([^"]+)" = null/i);
+        if (nullMatch) target[keyFor(nullMatch[1])] = null;
+      }
+    }
+  };
   t.mock.method(Pool.prototype, 'connect', async () => ({
     query: async (query, parameters = []) => {
       const sql = typeof query === 'string' ? query : query.text;
@@ -63,6 +82,17 @@ function connection(t, { months = true, entry = null, personalRemaining = '0', t
         && sql.includes('from "year_recurring_expenses"')) {
         return { rows: templates.map((template) => row(schema.yearRecurringExpenses, template)) };
       }
+      if (sql.startsWith('update "additional_entry_groups"')) {
+        if (storedGroup) applySetClause(storedGroup, groupKey, sql, parameters);
+        return { rows: storedGroup ? [row(schema.additionalEntryGroups, storedGroup)] : [] };
+      }
+      if (sql.includes('from "additional_entry_groups"')) {
+        return { rows: storedGroup ? [row(schema.additionalEntryGroups, storedGroup)] : [] };
+      }
+      if (sql.startsWith('update "additional_entries"')) {
+        if (stored) applySetClause(stored, entryKey, sql, parameters);
+        return { rows: stored ? [row(schema.additionalEntries, stored)] : [] };
+      }
       if (sql.startsWith('insert into "additional_entries"')) {
         const [, columns, values] = sql.match(/\((.*?)\) values \((.*?)\) returning/);
         stored = { id: 42 };
@@ -79,7 +109,20 @@ function connection(t, { months = true, entry = null, personalRemaining = '0', t
       }
       if (sql.startsWith('select "id", "name" from "tags"')) return { rows: [[tagRow.id, tagRow.name]] };
       if (sql.includes('from "tags"')) return { rows: [row(schema.tags, tagRow)] };
-      if (sql.includes('from "months"')) return { rows: months ? [row(schema.months, monthRow)] : [] };
+      if (sql.includes('from "months"')) {
+        if (!months) return { rows: [] };
+        if (sql.includes('"months"."month" =')) {
+          const targetNum = parameters.find((p, i) => i === 2 && typeof p === 'number') ?? 1;
+          const match = monthRows.find((m) => m.month === targetNum);
+          return { rows: match ? [row(schema.months, match)] : [] };
+        }
+        if (sql.includes('"months"."id" =')) {
+          const targetId = parameters.find((p) => typeof p === 'number');
+          const match = monthRows.find((m) => m.id === targetId);
+          return { rows: match ? [row(schema.months, match)] : [] };
+        }
+        return { rows: [row(schema.months, monthRows[0]), ...(storedGroup?.monthId === 2 ? [row(schema.months, monthRows[1])] : [])] };
+      }
       if (sql.startsWith('select "year" from')) return { rows: [[2026]] };
       if (sql.startsWith('select "year", "carry_over_version"')) return { rows: [[2026, 0]] };
       if (sql.includes('from "years"')) return { rows: [row(schema.years, yearRow)] };
@@ -88,7 +131,7 @@ function connection(t, { months = true, entry = null, personalRemaining = '0', t
     release() {},
   }));
   t.mock.method(Pool.prototype, 'end', async () => {});
-  return { events, current: () => stored };
+  return { events, current: () => stored, currentGroup: () => storedGroup };
 }
 
 const payload = (result) => JSON.parse(result.content[0].text);
@@ -112,6 +155,8 @@ test('write tokens also get the write tools with honest annotations', async (t) 
   for (const name of WRITE_TOOLS) assert.equal(byName[name].readOnlyHint, false, name);
   assert.equal(byName.delete_entry.destructiveHint, true);
   assert.equal(byName.update_entry.destructiveHint, true);
+  assert.equal(byName.update_expense_group.destructiveHint, true);
+  assert.equal(byName.update_expense_group.idempotentHint, true);
   assert.equal(byName.add_entry.destructiveHint, false);
   assert.equal(byName.update_year_config.destructiveHint, true);
   assert.equal(byName.update_year_config.idempotentHint, true);
@@ -283,4 +328,59 @@ test('update_recurring_templates keeps unmentioned templates and recreates the m
   assert.ok(events.some((sql) => sql.startsWith('update "year_recurring_expenses"')), 'the existing template is kept');
   assert.ok(events.some((sql) => sql.startsWith('insert into "year_recurring_expenses"')));
   assert.equal(events.some((sql) => sql.startsWith('delete from "year_recurring_expenses"')), false);
+});
+
+test('update_expense_group updates group tag and propagates to child entries in one transaction', async (t) => {
+  const fixture = connection(t, {
+    group: { id: 30, monthId: 1, label: 'Viaje Roma', isCompleted: false, tagId: null },
+    entry: { id: 31, monthId: 1, groupId: 30, type: 'expense', label: 'Vuelos',
+      amount: '150.00', isRecurring: false, isInvestment: false, isCompleted: false, tagId: null },
+  });
+  const client = await connect(t, 'write');
+  const result = await client.callTool({ name: 'update_expense_group', arguments: {
+    groupId: 30, tag: 'comida', label: 'Viaje a Roma',
+  } });
+  assert.equal(result.isError, undefined, result.content[0].text);
+  const body = payload(result);
+  assert.equal(body.group.id, 30);
+  assert.equal(body.group.label, 'Viaje a Roma');
+  assert.equal(body.group.tag, 'Comida');
+  assert.equal(body.tagAppliedToAllEntries, true);
+  assert.equal(fixture.currentGroup().tagId, 5);
+  assert.equal(fixture.current().tagId, 5);
+  assert.ok(fixture.events.some((sql) => sql.startsWith('update "additional_entry_groups"')));
+  assert.ok(fixture.events.some((sql) => sql.startsWith('update "additional_entries"')));
+  assert.ok(fixture.events.some((sql) => sql.includes('for update')));
+});
+
+test('update_expense_group enforces completion locks and rejects empty updates without writing', async (t) => {
+  const { events } = connection(t, {
+    group: { id: 30, monthId: 1, label: 'Viaje Roma', isCompleted: true, tagId: null },
+  });
+  const client = await connect(t, 'write');
+  const locked = await client.callTool({ name: 'update_expense_group', arguments: {
+    groupId: 30, tag: 'comida',
+  } });
+  assert.equal(locked.isError, true);
+  assert.match(locked.content[0].text, /marked as completed/);
+
+  const empty = await client.callTool({ name: 'update_expense_group', arguments: { groupId: 30 } });
+  assert.equal(empty.isError, true);
+  assert.match(empty.content[0].text, /Nothing to update/);
+  assert.equal(events.some((sql) => sql.startsWith('update "additional_entry_groups"')), false);
+});
+
+test('update_entry rejects direct tag changes on a grouped entry without writing', async (t) => {
+  const { events } = connection(t, {
+    group: { id: 30, monthId: 1, label: 'Viaje Roma', isCompleted: false, tagId: null },
+    entry: { id: 31, monthId: 1, groupId: 30, type: 'expense', label: 'Vuelos',
+      amount: '150.00', isRecurring: false, isInvestment: false, isCompleted: false, tagId: null },
+  });
+  const client = await connect(t, 'write');
+  const result = await client.callTool({ name: 'update_entry', arguments: {
+    entryId: 31, tag: 'comida',
+  } });
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /update_expense_group/);
+  assert.equal(events.some((sql) => sql.startsWith('update "additional_entries"')), false);
 });

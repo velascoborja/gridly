@@ -25,6 +25,7 @@ const EXPECTED_WRITE_TOOLS = [
   "create_tag",
   "delete_entry",
   "update_entry",
+  "update_expense_group",
   "update_month",
   "update_recurring_expense",
   "update_recurring_templates",
@@ -123,7 +124,34 @@ function buildSampleYearData() {
             },
           ]
         : [],
-    additionalExpenseGroups: [],
+    additionalExpenseGroups:
+      idx + 1 === 11
+        ? [
+            {
+              id: 60,
+              monthId: 11,
+              label: "Viaje Roma",
+              isCompleted: false,
+              tagId: null,
+              tag: null,
+              entries: [
+                {
+                  id: 61,
+                  monthId: 11,
+                  groupId: 60,
+                  type: "expense",
+                  label: "Vuelos",
+                  amount: 150,
+                  isRecurring: false,
+                  isInvestment: false,
+                  isCompleted: false,
+                  tagId: null,
+                  tag: null,
+                },
+              ],
+            },
+          ]
+        : [],
     additionalIncomes: [],
   }));
 
@@ -190,4 +218,39 @@ test("simulateUpdateYearConfig previews multi-month balance impact and enforces 
     1200
   );
   assert.deepEqual(valid.warnings, ["overwritesManualMonthEdits"]);
+});
+
+test("simulateUpdateExpenseGroup previews tag updates and rejects tag changes via simulateUpdateEntry on grouped entries", () => {
+  const yearData = buildSampleYearData();
+
+  const blockedEntryTag = previewMod.simulateUpdateEntry(yearData, {
+    entryId: 61,
+    sourceMonthNumber: 11,
+    resolvedTag: { id: 1, name: "Viajes", color: "blue" },
+  });
+  assert.equal(blockedEntryTag.valid, false);
+  assert.match(blockedEntryTag.validationError ?? "", /update_expense_group/);
+
+  const groupTag = previewMod.simulateUpdateExpenseGroup(yearData, {
+    groupId: 60,
+    sourceMonthNumber: 11,
+    resolvedTag: { id: 1, name: "Viajes", color: "blue" },
+  });
+  assert.equal(groupTag.valid, true);
+  assert.equal(groupTag.summary.label, "Viaje Roma");
+  assert.equal(groupTag.summary.amount, 150);
+  assert.deepEqual(groupTag.summary.tag, { name: "Viajes", color: "blue" });
+  assert.equal(groupTag.summary.tagAppliedToGroupEntries, true);
+  assert.equal(groupTag.impact?.scope, "none");
+
+  const movedGroup = previewMod.simulateUpdateExpenseGroup(yearData, {
+    groupId: 60,
+    sourceMonthNumber: 11,
+    targetMonthNumber: 12,
+  });
+  assert.equal(movedGroup.valid, true);
+  assert.equal(movedGroup.summary.fromMonth, 11);
+  assert.equal(movedGroup.summary.toMonth, 12);
+  assert.equal(movedGroup.impact?.scope, "months");
+  assert.equal(movedGroup.impact?.affectedMonthCount, 2);
 });

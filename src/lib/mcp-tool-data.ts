@@ -6,6 +6,7 @@ import { COMPLETED_LOCK_ERROR } from "./additional-entry-completion.ts";
 import {
   GROUPED_ENTRY_MONTH_ERROR,
   GROUPED_ENTRY_RECURRING_ERROR,
+  GROUPED_ENTRY_TAG_ERROR,
   GROUPED_ENTRY_TYPE_ERROR,
 } from "./additional-entry-grouping.ts";
 import { PERSONAL_REMAINING_OUT_OF_RANGE } from "./personal-remaining.ts";
@@ -24,9 +25,21 @@ export interface McpEntry {
   amount: number;
   tag: string | null;
   group: string | null;
+  groupId: number | null;
   isInvestment: boolean;
   isRecurring: boolean;
   isCompleted: boolean;
+}
+
+export interface McpExpenseGroup {
+  id: number;
+  year: number;
+  month: number;
+  label: string;
+  tag: string | null;
+  isCompleted: boolean;
+  entryCount: number;
+  totalAmount: number;
 }
 
 export interface McpEntryFilter {
@@ -40,7 +53,8 @@ function additionalEntryToMcp(
   year: number,
   month: number,
   entry: AdditionalEntry,
-  group: string | null
+  group: string | null,
+  groupId: number | null
 ): McpEntry {
   return {
     id: entry.id,
@@ -52,19 +66,33 @@ function additionalEntryToMcp(
     amount: round2(entry.amount),
     tag: entry.tag?.name ?? null,
     group,
+    groupId,
     isInvestment: entry.isInvestment === true,
     isRecurring: entry.isRecurring,
     isCompleted: entry.isCompleted === true,
   };
 }
 
+export function monthGroups(year: number, month: MonthData): McpExpenseGroup[] {
+  return month.additionalExpenseGroups.map((group) => ({
+    id: group.id,
+    year,
+    month: month.month,
+    label: group.label,
+    tag: group.tag?.name ?? null,
+    isCompleted: group.isCompleted === true,
+    entryCount: group.entries.length,
+    totalAmount: round2(group.entries.reduce((sum, entry) => sum + entry.amount, 0)),
+  }));
+}
+
 export function monthEntries(year: number, month: MonthData): McpEntry[] {
   return [
-    ...month.additionalIncomes.map((entry) => additionalEntryToMcp(year, month.month, entry, null)),
-    ...month.additionalExpenses.map((entry) => additionalEntryToMcp(year, month.month, entry, null)),
+    ...month.additionalIncomes.map((entry) => additionalEntryToMcp(year, month.month, entry, null, null)),
+    ...month.additionalExpenses.map((entry) => additionalEntryToMcp(year, month.month, entry, null, null)),
     ...month.additionalExpenseGroups.flatMap((group) =>
       group.entries.map((entry) =>
-        additionalEntryToMcp(year, month.month, { ...entry, tag: entry.tag ?? group.tag ?? null }, group.label)
+        additionalEntryToMcp(year, month.month, { ...entry, tag: group.tag ?? null }, group.label, group.id)
       )
     ),
     ...month.recurringExpenses.map((entry): McpEntry => ({
@@ -77,6 +105,7 @@ export function monthEntries(year: number, month: MonthData): McpEntry[] {
       amount: round2(entry.amount),
       tag: entry.tag?.name ?? null,
       group: null,
+      groupId: null,
       isInvestment: false,
       isRecurring: true,
       isCompleted: false,
@@ -146,7 +175,11 @@ export function describeMonthTotals(year: number, month: MonthData) {
 }
 
 export function describeMonth(year: number, month: MonthData) {
-  return { ...describeMonthTotals(year, month), entries: monthEntries(year, month) };
+  return {
+    ...describeMonthTotals(year, month),
+    groups: monthGroups(year, month),
+    entries: monthEntries(year, month),
+  };
 }
 
 /** Balances of one month after a write, plus the year's resulting final balance. */
@@ -170,11 +203,14 @@ export function describeBalancesAfterWrite(yearData: YearData, monthNumbers: num
 
 const MUTATION_ERROR_HINTS: Record<string, string> = {
   [COMPLETED_LOCK_ERROR]:
-    "The entry or its group is marked as completed and can't be changed. Reopen it first with update_entry and only isCompleted: false.",
+    "The entry or its group is marked as completed and can't be changed. Reopen it first with update_entry or update_expense_group using only isCompleted: false.",
   investment_requires_ungrouped_expense: "Only expenses that are not in a group can be marked as investments.",
   [GROUPED_ENTRY_TYPE_ERROR]: "Only expenses can belong to a group.",
   [GROUPED_ENTRY_RECURRING_ERROR]: "Entries inside a group can't be recurring.",
-  [GROUPED_ENTRY_MONTH_ERROR]: "An entry inside a group can't move to another month. Remove it from the group first in the app.",
+  [GROUPED_ENTRY_MONTH_ERROR]:
+    "An entry inside a group can't move to another month alone. Use update_expense_group to move the full group, or remove the entry from the group first in the app.",
+  [GROUPED_ENTRY_TAG_ERROR]:
+    "An entry inside a group inherits the group's tag and can't have its own tag changed. Use update_expense_group to change the group's tag.",
   [PERSONAL_REMAINING_OUT_OF_RANGE]:
     "personalRemaining must be between 0 and the month's personalExpense budget. A new monthly personal budget can't be lower than the unspent personal budget already recorded in a month.",
   [RECURRING_EXPENSE_AMOUNT_ERROR]: "Recurring expense amounts must be zero or positive.",

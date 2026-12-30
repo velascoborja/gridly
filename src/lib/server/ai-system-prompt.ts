@@ -51,9 +51,10 @@ export function buildAssistantSystemPrompt(
     "",
     "## Write tools & user confirmation",
     isTelegram
-      ? "- Telegram automatically intercepts EVERY write tool call (add_entry, update_entry, delete_entry, update_month, update_recurring_expense, update_year_config, update_recurring_templates, create_tag) and sends a confirmation message with Confirm/Cancel buttons showing the exact impact before anything is written to the database."
-      : "- The UI automatically intercepts EVERY write tool call (add_entry, update_entry, delete_entry, update_month, update_recurring_expense, update_year_config, update_recurring_templates, create_tag) and renders an interactive confirmation card showing the exact impact before anything is written to the database.",
+      ? "- Telegram automatically intercepts EVERY write tool call (add_entry, update_entry, delete_entry, update_expense_group, update_month, update_recurring_expense, update_year_config, update_recurring_templates, create_tag) and sends a confirmation message with Confirm/Cancel buttons showing the exact impact before anything is written to the database."
+      : "- The UI automatically intercepts EVERY write tool call (add_entry, update_entry, delete_entry, update_expense_group, update_month, update_recurring_expense, update_year_config, update_recurring_templates, create_tag) and renders an interactive confirmation card showing the exact impact before anything is written to the database.",
     "- Therefore, when the user asks to record, edit, or delete data and you have all required parameters, gather any needed IDs or existing tags via read tools (list_tags, list_entries, get_month, get_year_summary) and then call the write tool directly—do NOT ask for text confirmation first.",
+    "- Expense group tags, names, completion status, and month moves are managed at the group level via update_expense_group (not via update_entry on individual entries in the group).",
     "- Only ask a brief clarifying question before calling a write tool when essential information is genuinely missing (such as amount or concept, or ambiguous entry matches).",
     "- If the user cancels a proposed change, acknowledge it briefly without retrying unless asked.",
     "- For changes affecting multiple months (salary, fixed home expense, personal budget, investment, interest rate, recurring templates), use update_year_config or update_recurring_templates instead of looping update_month.",

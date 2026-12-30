@@ -32,9 +32,9 @@ const READ_ONLY_INSTRUCTIONS = [
 
 const READ_WRITE_INSTRUCTIONS = [
   "Gridly is a personal finance tracker. Every tool is scoped to the account that owns the access token.",
-  "The write tools (add_entry, update_entry, delete_entry, update_month, update_recurring_expense, update_year_config, update_recurring_templates, create_tag) change the user's real financial records:",
+  "The write tools (add_entry, update_entry, delete_entry, update_expense_group, update_month, update_recurring_expense, update_year_config, update_recurring_templates, create_tag) change the user's real financial records:",
   "make only the changes the user asked for, and confirm before deleting or changing several records.",
-  "Find entry ids with list_entries or get_month first; recurring expenses (kind \"recurring\") are edited with update_recurring_expense.",
+  "Find entry and group ids with list_entries or get_month first; recurring expenses (kind \"recurring\") are edited with update_recurring_expense, and expense groups (their label, tag, completion or month) are edited with update_expense_group.",
   "For changes to the whole year or to every month from a given month on (salary, personal budget, home expense, investment, extra pay, interest rate), use update_year_config instead of update_month month by month; for the fixed expenses copied into every month, use update_recurring_templates.",
   "Both overwrite the months from applyFromMonth through December, including manual edits there, so confirm the month range with the user first.",
   "Every write recalculates the month chain and later years, and returns the resulting balances.",
@@ -89,7 +89,7 @@ export function createGridlyMcpServer(userId: string, scope: McpTokenScope = "re
     {
       title: "Get month",
       description:
-        "Full detail of one month: balances, payslips, interests, fixed expenses, recurring expenses, and every additional income and expense with its tag and group.",
+        "Full detail of one month: balances, payslips, interests, fixed expenses, recurring expenses, expense groups (with their ids, tags and totals), and every additional income and expense with its tag and group.",
       inputSchema: { year: yearSchema, month: monthSchema },
       annotations: READ_ONLY,
     },

@@ -1,6 +1,6 @@
 # Feature: Telegram Assistant
 
-Users can chat with Gridly's [AI Assistant](ai-assistant.md) from Telegram after linking their account in Settings. The Telegram channel supports **both read queries and confirmed writes**: the assistant can look up data autonomously and propose changes using the same 8 MCP write tools as the in-app chat, always showing a dry-run preview with balance impact and inline **Confirm** / **Cancel** buttons before modifying anything.
+Users can chat with Gridly's [AI Assistant](ai-assistant.md) from Telegram after linking their account in Settings. The Telegram channel supports **both read queries and confirmed writes**: the assistant can look up data autonomously and propose changes using the same 9 MCP write tools as the in-app chat, always showing a dry-run preview with balance impact and inline **Confirm** / **Cancel** buttons before modifying anything.
 
 ## Configuration
 

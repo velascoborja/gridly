@@ -29,6 +29,8 @@ export function getTelegramWriteActionTitle(
       return tActions("updateEntry");
     case "delete_entry":
       return tActions("deleteEntry");
+    case "update_expense_group":
+      return tActions("updateExpenseGroup");
     case "update_month":
       return tActions("updateMonth");
     case "update_recurring_expense":
@@ -250,6 +252,9 @@ export function formatTelegramWritePreviewMarkdown(input: {
   const notes: string[] = [];
   if (preview.summary.tagAppliedToWholeSeries) {
     notes.push(`*${tActions("tagSeriesNote")}*`);
+  }
+  if (preview.summary.tagAppliedToGroupEntries) {
+    notes.push(`*${tActions("tagGroupNote")}*`);
   }
   if (preview.warnings && preview.warnings.length > 0 && fromMonthName) {
     for (const warningKey of preview.warnings) {
