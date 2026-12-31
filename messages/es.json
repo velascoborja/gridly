@@ -296,6 +296,12 @@
       "incomeLabel": "Ingreso adicional medio",
       "incomeNote": "Media mensual de ingresos variables adicionales sobre los 12 meses del año"
     },
+    "incomeAllocation": {
+      "title": "Distribución de ingresos",
+      "description": "Peso de hogar, prescindibles, recurrentes y ahorro e inversión sobre los ingresos del año.",
+      "totalIncomeLabel": "Ingresos: {amount}",
+      "empty": "No hay ingresos registrados este año para calcular la distribución."
+    },
     "categories": {
       "tab": "Categorías",
       "heading": "Gasto por etiqueta",
@@ -969,6 +975,8 @@
       "expensesShareOfIncome": "Los gastos suponen el {percent} de los ingresos.",
       "expensesExceedIncome": "Los gastos superan los ingresos ({percent}).",
       "emptyIncomeVsExpenses": "No hay ingresos ni gastos registrados en este mes.",
+      "incomeAllocationHeading": "Distribución de ingresos",
+      "emptyIncomeAllocation": "Sin ingresos registrados este mes para calcular la distribución.",
       "fixedVsVariable": "Gastos fijos frente a variables",
       "fixedLabel": "Fijos",
       "variableLabel": "Variables",
@@ -1206,6 +1214,17 @@
       "interestDescription": "Intereses ganados con la cuenta de ahorro cada año.",
       "interestLabel": "Intereses"
     },
+    "incomeAllocation": {
+      "averageTitle": "Distribución media de ingresos",
+      "averageIncomeLabel": "Media: {amount}/año",
+      "averageDescription": "{count, plural, one {Reparto sobre ingresos de # año en Gridly.} other {Media anual sobre ingresos de # años en Gridly.}}",
+      "averageDescriptionExcludingHistorical": "{count, plural, one {Reparto sobre ingresos de # año en Gridly (los históricos no incluyen desglose).} other {Media anual de # años en Gridly (los históricos no incluyen desglose).}}",
+      "perYearSuffix": "/año",
+      "chartTitle": "Distribución por año",
+      "chartDescription": "Porcentaje sobre ingresos de cada bloque año a año.",
+      "chartDescriptionExcludingHistorical": "Porcentaje sobre ingresos año a año (solo años con seguimiento mensual en Gridly).",
+      "empty": "No hay años de Gridly con ingresos registrados para calcular la distribución."
+    },
     "table": {
       "title": "Detalle por año",
       "description": "Lectura compacta de saldos, ahorro, inversión, ingresos y gastos.",
@@ -1229,6 +1248,26 @@
       "deleteHistoricalYear": "Eliminar año histórico {year}",
       "notAvailable": "N/D"
     }
+  },
+  "IncomeAllocation": {
+    "buckets": {
+      "home": "Hogar",
+      "discretionary": "Prescindibles",
+      "recurring": "Recurrentes",
+      "savingsAndInvestment": "Ahorro e inversión"
+    },
+    "rateUnavailable": "—",
+    "emptyNoIncome": "No hay ingresos registrados para calcular la distribución.",
+    "discretionaryDetail": "Personal neto {personal} · Adicionales {additional}",
+    "savingsAndInvestmentDetail": "Ahorro {savings} · Inversión {investment}",
+    "statusOnTargetMax": "En referencia (≤ {target})",
+    "statusOnTargetMin": "En referencia (≥ {target})",
+    "statusAboveTarget": "Por encima del {target}",
+    "statusBelowTarget": "Por debajo del {target}",
+    "targetMaxAria": "Referencia orientativa: hasta {target}",
+    "targetMinAria": "Referencia orientativa: al menos {target}",
+    "spendingExceedsIncome": "El gasto (sin inversión) supera los ingresos registrados.",
+    "referenceFootnote": "Referencias orientativas sobre ingresos: hogar ≤ 30 %, prescindibles ≤ 30 %, ahorro e inversión ≥ 20 %."
   },
   "Export": {
     "expenses": "GASTOS",

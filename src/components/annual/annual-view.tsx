@@ -10,6 +10,7 @@ import { BalanceChart } from "./balance-chart";
 import { SavingsChart } from "./savings-chart";
 import { InvestmentChart } from "./investment-chart";
 import { AdditionalEntriesAverages } from "./additional-entries-averages";
+import { AnnualIncomeAllocationCard } from "./annual-income-allocation-card";
 import type { YearData, YearConfig } from "@/lib/types";
 import type { AnnualKpiComparisonData } from "@/lib/annual-comparisons";
 import type { ExpectedEntry } from "./expected-entries-dialog";
@@ -183,6 +184,8 @@ export function AnnualView({
         <BalanceChart months={months} year={config.year} />
         <InvestmentChart months={months} year={config.year} />
       </div>
+
+      <AnnualIncomeAllocationCard months={months} />
     </div>
   );
 }

@@ -1,6 +1,10 @@
 import type { YearData } from "./types";
 import { totalMonthlyInvestment } from "./calculations.ts";
 import { calculateInvestmentRate } from "./annual-investment-rate.ts";
+import {
+  computeAnnualIncomeAllocation,
+  type IncomeAllocationSummary,
+} from "./income-allocation.ts";
 
 export type EvolutionMetricSource =
   | { source: "gridly"; yearData: YearData }
@@ -26,6 +30,7 @@ export interface EvolutionYearMetric {
   totalIncome: number | null;
   totalExpenses: number | null;
   savingsRate: number | null;
+  incomeAllocation?: IncomeAllocationSummary | null;
 }
 
 export interface EvolutionSummary {
@@ -72,6 +77,7 @@ export function deriveEvolutionMetrics(sources: EvolutionMetricSource[]): Evolut
         totalIncome: null,
         totalExpenses: null,
         savingsRate: source.savingsRate,
+        incomeAllocation: null,
       });
       continue;
     }
@@ -99,6 +105,7 @@ export function deriveEvolutionMetrics(sources: EvolutionMetricSource[]): Evolut
       totalIncome,
       totalExpenses,
       savingsRate: totalIncome > 0 ? savedAmount / totalIncome : null,
+      incomeAllocation: computeAnnualIncomeAllocation(yearData.months),
     });
   }
 

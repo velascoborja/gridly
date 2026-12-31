@@ -92,6 +92,10 @@ When the viewed year is the current calendar year, the X-axis tick for the curre
 
 When the viewed year matches the browser's current calendar year, the current month's bar receives a subtle primary outline and halo, its X-axis tick is highlighted with primary text and a dot, and the tooltip labels it as the current month (and includes the combined monthly total when both scheduled and extra amounts are non-zero). Years with zero investment across all 12 months display a concise empty state inside the chart frame.
 
+## Income Distribution
+
+Below the `BalanceChart` and `InvestmentChart` row, `AnnualIncomeAllocationCard` (`src/components/annual/annual-income-allocation-card.tsx`) displays the annual share of income across the four buckets computed by `computeAnnualIncomeAllocation` (`src/lib/income-allocation.ts`): **Home** (`≤ 30%`), **Discretionary** (net personal spending + non-investment additional expenses, `≤ 30%`), **Recurring** (no fixed threshold), and **Savings & investment** (`savings + totalMonthlyInvestment`, `≥ 20%`). It renders a stacked composition bar above a two-column (`md:grid-cols-2`) breakdown via the shared `IncomeAllocationContent` component, updates live from mounted `months` state without extra requests, and works in both editable and demo annual views.
+
 ## Personal Surplus Warnings and Adjustments
 
 A localized warning lists every month whose surplus is outside its personal budget. Personal fixed-expense drilldowns use net spending and retain negative legacy adjustments, including categories that cancel to zero across months. Bar widths stay within 0–100%. Months with negative totals or savings remain included in savings KPIs. Income totals and savings-rate denominators exclude personal surplus; cash savings are unchanged.

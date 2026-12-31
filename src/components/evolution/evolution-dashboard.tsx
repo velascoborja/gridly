@@ -19,6 +19,7 @@ import { TagStatRow } from "@/components/annual/tag-stat-row";
 import { FixedStatRow } from "@/components/annual/fixed-stat-row";
 import { EvolutionCharts } from "./evolution-charts";
 import { EvolutionDetailTable } from "./evolution-detail-table";
+import { EvolutionIncomeAllocation } from "./evolution-income-allocation";
 import { HistoricalYearDialog } from "./historical-year-dialog";
 import { EvolutionKpiCards } from "./evolution-kpi-cards";
 import { useEvolutionDrilldown } from "./use-evolution-drilldown";
@@ -524,6 +525,7 @@ export function EvolutionDashboard({ metrics, historicalYears, calendarYear, tag
       ) : (
         <div className="space-y-4 sm:space-y-5">
           <EvolutionCharts metrics={visibleMetrics} estimatedValues={estimatedValues} />
+          <EvolutionIncomeAllocation metrics={visibleMetrics} />
           <EvolutionDetailTable
             metrics={visibleMetrics}
             historicalYears={visibleHistoricalYears}

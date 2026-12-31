@@ -296,6 +296,12 @@
       "incomeLabel": "Avg additional income",
       "incomeNote": "Monthly average of variable additional income across all 12 months"
     },
+    "incomeAllocation": {
+      "title": "Income distribution",
+      "description": "Share of home, discretionary, recurring, and savings & investment over annual income.",
+      "totalIncomeLabel": "Income: {amount}",
+      "empty": "No income recorded this year to calculate the distribution."
+    },
     "categories": {
       "tab": "Categories",
       "heading": "Spending by tag",
@@ -969,6 +975,8 @@
       "expensesShareOfIncome": "Expenses account for {percent} of income.",
       "expensesExceedIncome": "Expenses exceed income ({percent}).",
       "emptyIncomeVsExpenses": "No income or expenses recorded for this month.",
+      "incomeAllocationHeading": "Income distribution",
+      "emptyIncomeAllocation": "No income recorded this month to calculate the distribution.",
       "fixedVsVariable": "Fixed vs. variable expenses",
       "fixedLabel": "Fixed",
       "variableLabel": "Variable",
@@ -1206,6 +1214,17 @@
       "interestDescription": "Interest earned on the savings account each year.",
       "interestLabel": "Interest"
     },
+    "incomeAllocation": {
+      "averageTitle": "Average income distribution",
+      "averageIncomeLabel": "Avg: {amount}/yr",
+      "averageDescription": "{count, plural, one {Income distribution for # Gridly year.} other {Annual average over income across # Gridly years.}}",
+      "averageDescriptionExcludingHistorical": "{count, plural, one {Income distribution for # Gridly year (historical imports have no breakdown).} other {Annual average across # Gridly years (historical imports have no breakdown).}}",
+      "perYearSuffix": "/yr",
+      "chartTitle": "Distribution by year",
+      "chartDescription": "Share of income for each bucket year by year.",
+      "chartDescriptionExcludingHistorical": "Share of income year by year (Gridly tracked years only).",
+      "empty": "No Gridly years with recorded income to calculate the distribution."
+    },
     "table": {
       "title": "Year detail",
       "description": "Compact view of balances, savings, investment, income, and expenses.",
@@ -1229,6 +1248,26 @@
       "deleteHistoricalYear": "Delete historical year {year}",
       "notAvailable": "N/A"
     }
+  },
+  "IncomeAllocation": {
+    "buckets": {
+      "home": "Home",
+      "discretionary": "Discretionary",
+      "recurring": "Recurring",
+      "savingsAndInvestment": "Savings & investment"
+    },
+    "rateUnavailable": "—",
+    "emptyNoIncome": "No income recorded to calculate the distribution.",
+    "discretionaryDetail": "Net personal {personal} · Additional {additional}",
+    "savingsAndInvestmentDetail": "Savings {savings} · Investment {investment}",
+    "statusOnTargetMax": "On target (≤ {target})",
+    "statusOnTargetMin": "On target (≥ {target})",
+    "statusAboveTarget": "Above {target}",
+    "statusBelowTarget": "Below {target}",
+    "targetMaxAria": "Guideline reference: up to {target}",
+    "targetMinAria": "Guideline reference: at least {target}",
+    "spendingExceedsIncome": "Spending (excluding investment) exceeds recorded income.",
+    "referenceFootnote": "Guideline targets over income: home ≤ 30%, discretionary ≤ 30%, savings & investment ≥ 20%."
   },
   "Export": {
     "expenses": "EXPENSES",

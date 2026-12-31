@@ -56,6 +56,7 @@ Returns a per-year array of `{ year, estimatedPortfolioValue }`. For each year Y
 - `totalExpenses`: sum of monthly total expenses for Gridly years, or `null` for historical imports.
 - `savingsRate`: `savedAmount / totalIncome`, or `null` when income is zero, negative, or unavailable.
 - `interestsEarned`: sum of monthly `interests` for Gridly years, or the entered interest for historical imports.
+- `incomeAllocation`: annual `IncomeAllocationSummary` computed by `computeAnnualIncomeAllocation` (`src/lib/income-allocation.ts`) for Gridly years, or `null` for historical imports.
 
 Annual savings intentionally means cash balance growth. Investment remains a separate metric because Gridly counts monthly investment inside expenses.
 
@@ -72,6 +73,7 @@ Evolution can include both full Gridly years and summary-only historical imports
 | `EvolutionDashboard` | `evolution-dashboard.tsx` | Root client component; owns layout and calls `summarizeEvolutionMetrics` |
 | `EvolutionKpiCards` | `evolution-kpi-cards.tsx` | Five summary KPI cards |
 | `EvolutionCharts` | `evolution-charts.tsx` | Four charts |
+| `EvolutionIncomeAllocation` | `evolution-income-allocation.tsx` | Multi-year average income distribution card and per-year comparison chart |
 | `EvolutionDetailTable` | `evolution-detail-table.tsx` | Full year-by-year data table with historical row actions |
 | `HistoricalYearDialog` | `historical-year-dialog.tsx` | Add/edit form for summary-only historical imports |
 
@@ -136,6 +138,13 @@ Five cards derived from `EvolutionSummary` in a single 5-column row at `xl` (`gr
 Y-axes on all currency charts are formatted as `Xk` (thousands). The savings chart has a second right Y-axis formatted as `%` shared by the savings and investment rate lines.
 
 Each chart is hosted in a fixed-height, `min-w-0` frame, and each Recharts `ResponsiveContainer` sets `minWidth={0}` and `minHeight={0}` so responsive grid measurement cannot produce invalid negative dimensions.
+
+### Income Distribution
+
+Between `EvolutionCharts` and `EvolutionDetailTable`, `EvolutionIncomeAllocation` (`src/components/evolution/evolution-income-allocation.tsx`) aggregates visible Gridly years with positive income via `summarizeEvolutionIncomeAllocation` (`src/lib/income-allocation.ts`), respecting the dashboard's `includeFuture` toggle and excluding summary-only historical imports (which lack expense breakdown data):
+
+- **Average income distribution card:** displays the multi-year mean annual share and mean annual amount across eligible Gridly years using the shared `IncomeAllocationContent` component with the same orientative benchmarks (`Home ≤ 30%`, `Discretionary ≤ 30%`, `Recurring` neutral, `Savings & investment ≥ 20%`).
+- **Distribution by year chart:** a grouped Recharts `BarChart` comparing each Gridly year's income share across the four buckets, with tooltips showing both percentage and annual currency amount and negative savings & investment bars highlighted in `var(--color-financial-negative)`.
 
 ### Detail Table
 

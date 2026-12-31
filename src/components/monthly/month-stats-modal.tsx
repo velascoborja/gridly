@@ -19,11 +19,13 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { formatSavingsRate } from "@/lib/annual-savings-rate";
+import { computeMonthIncomeAllocation } from "@/lib/income-allocation";
 import {
   computeMonthStats,
   type ExpenseBreakdownKey,
   type ExpenseBreakdownRow,
 } from "@/lib/month-stats";
+import { IncomeAllocationContent } from "@/components/annual/income-allocation-content";
 import { cn, formatCurrency, formatMonthName } from "@/lib/utils";
 import type { MonthData } from "@/lib/types";
 
@@ -62,6 +64,7 @@ function MonthStatsContent({ month }: { month: MonthData }) {
   const t = useTranslations("Monthly.stats");
   const locale = useLocale();
   const stats = useMemo(() => computeMonthStats(month), [month]);
+  const incomeAllocation = useMemo(() => computeMonthIncomeAllocation(month), [month]);
   const [expandedRows, setExpandedRows] = useState<Set<ExpenseBreakdownKey>>(() => new Set());
 
   const toggleRow = (key: ExpenseBreakdownKey) => {
@@ -238,7 +241,26 @@ function MonthStatsContent({ month }: { month: MonthData }) {
         )}
       </section>
 
-      {/* Section 3: Expense breakdown */}
+      {/* Section 3: Income allocation */}
+      <section className="border-t border-border/60 pt-5" aria-label={t("incomeAllocationHeading")}>
+        <div className="flex items-baseline justify-between gap-2">
+          <p className="text-sm font-medium text-foreground">{t("incomeAllocationHeading")}</p>
+          {incomeAllocation.totalIncome > 0 ? (
+            <span className="text-xs font-medium text-muted-foreground finance-number">
+              {formatCurrency(incomeAllocation.totalIncome, locale)}
+            </span>
+          ) : null}
+        </div>
+        <div className="mt-3">
+          <IncomeAllocationContent
+            allocation={incomeAllocation}
+            layout="stacked"
+            emptyMessage={t("emptyIncomeAllocation")}
+          />
+        </div>
+      </section>
+
+      {/* Section 4: Expense breakdown */}
       <section className="border-t border-border/60 pt-5" aria-label={t("breakdownHeading")}>
         <div className="flex items-baseline justify-between gap-2">
           <p className="text-sm font-medium text-foreground">{t("breakdownHeading")}</p>
