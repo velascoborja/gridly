@@ -145,7 +145,7 @@ Creating an empty group, renaming it, assigning a tag, or changing its completio
 
 ## Atomic Persistence
 
-Group edits, child month/tag updates, and any required carry-over share one transaction through the shared mutations in `src/lib/server/mutations/entry-groups.ts` (`updateAdditionalEntryGroup`, `deleteAdditionalEntryGroup`), used by both the HTTP routes and the MCP `update_expense_group` tool. A failed move cannot leave the parent and children in different months. Group deletion, cascaded entry deletion, and carry-over likewise commit or roll back together. See [Atomic Financial Writes](financial-transactions.md).
+Group edits, child month/tag updates, statement imports, and any required carry-over share one transaction through the shared mutations in `src/lib/server/mutations/entry-groups.ts` (`updateAdditionalEntryGroup`, `deleteAdditionalEntryGroup`, `importStatementExpenseGroup`), used by the HTTP routes and the MCP `update_expense_group` tool. A failed move cannot leave the parent and children in different months. Group deletion, cascaded entry deletion, and carry-over likewise commit or roll back together. See [Atomic Financial Writes](financial-transactions.md) and [Card Statement Import](statement-import.md).
 
 ## Investment Restriction
 

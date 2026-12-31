@@ -83,4 +83,5 @@ export const financialModulePaths = {
   group: 'src/app/api/months/[monthId]/entry-groups/[groupId]/route.ts',
   recurring: 'src/app/api/months/[monthId]/recurring-expenses/[entryId]/route.ts',
   reconciliation: 'src/app/api/months/[monthId]/reconciliation/route.ts',
+  statementImports: 'src/app/api/months/[monthId]/statement-imports/route.ts',
 };

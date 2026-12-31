@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
-import { CalendarArrowUp, FolderInput, FolderPlus, Loader2, Plus, Repeat, Tag as TagIcon, Trash2, TrendingUp } from "lucide-react";
+import { CalendarArrowUp, FileUp, FolderInput, FolderPlus, Loader2, Plus, Repeat, Tag as TagIcon, Trash2, TrendingUp } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -63,6 +63,7 @@ interface Props {
   openAddFormRef?: { current: (() => void) | null };
   openAddGroupFormRef?: { current: (() => void) | null };
   toggleAllGroupsRef?: { current: (() => void) | null };
+  onOpenStatementImport?: () => void;
 }
 
 export function AdditionalEntriesCard({
@@ -91,6 +92,7 @@ export function AdditionalEntriesCard({
   openAddFormRef,
   openAddGroupFormRef,
   toggleAllGroupsRef,
+  onOpenStatementImport,
 }: Props) {
   const t = useTranslations("Monthly.additionalEntries");
   const tOverview = useTranslations("Monthly.overview");
@@ -485,7 +487,7 @@ export function AdditionalEntriesCard({
       <CardContent className="flex flex-col gap-2.5">
         <div>
           {!readOnly && !addingFormOpen && !addingGroupOpen ? (
-            <div className="flex items-center gap-3 pb-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pb-1">
               <button
                 className="inline-flex items-center gap-2 rounded-md text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
                 onClick={() => setAddingFormOpen(true)}
@@ -503,6 +505,18 @@ export function AdditionalEntriesCard({
                   >
                     <FolderPlus className="h-3 w-3" /> {t("addGroup")}
                   </button>
+                  {onOpenStatementImport ? (
+                    <>
+                      <div className="h-3.5 w-px bg-border" />
+                      <button
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground/70 transition-colors hover:text-muted-foreground"
+                        onClick={onOpenStatementImport}
+                        type="button"
+                      >
+                        <FileUp className="h-3 w-3" aria-hidden="true" /> {t("importStatement")}
+                      </button>
+                    </>
+                  ) : null}
                 </>
               )}
             </div>

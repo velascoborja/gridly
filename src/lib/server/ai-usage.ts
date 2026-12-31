@@ -4,6 +4,7 @@ import { aiMonthlyUsage } from "@/db/schema";
 import {
   buildUsageSnapshot,
   DEFAULT_AI_CHAT_MODEL,
+  DEFAULT_AI_STATEMENT_REASONING_EFFORT,
   getUtcMonthKey,
   parseMaxOutputTokens,
   parseMonthlyLimitEur,
@@ -23,6 +24,18 @@ export function getAiChatModel(): string {
 
 export function getAiChatReasoningEffort(): AiReasoningEffort | undefined {
   return parseReasoningEffort(process.env.AI_CHAT_REASONING_EFFORT);
+}
+
+export function getAiStatementModel(): string {
+  return process.env.AI_STATEMENT_MODEL?.trim() || getAiChatModel();
+}
+
+export function getAiStatementReasoningEffort(): AiReasoningEffort | undefined {
+  const raw = process.env.AI_STATEMENT_REASONING_EFFORT;
+  if (raw === undefined || raw.trim() === "") {
+    return DEFAULT_AI_STATEMENT_REASONING_EFFORT;
+  }
+  return parseReasoningEffort(raw);
 }
 
 export function getAiChatMaxOutputTokens(): number {

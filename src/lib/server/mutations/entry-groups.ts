@@ -2,11 +2,18 @@ import { and, eq } from "drizzle-orm";
 import type { FinancialTransaction } from "@/db/financial-transaction";
 import { additionalEntries, additionalEntryGroups, tags } from "@/db/schema";
 import { COMPLETED_LOCK_ERROR, isCompletionOnlyRequest } from "@/lib/additional-entry-completion";
+import { parseStatementImportPayload } from "@/lib/statement-import";
 import { getOwnedGroup, getOwnedMonth } from "@/lib/server/ownership";
 import { getYearNumberForYearId, propagateYearCarryOver } from "@/lib/server/year-carry-over";
+import type { AdditionalEntryRow } from "./entries";
 import { fail, succeed, type MutationResult } from "./result";
 
 export type AdditionalEntryGroupRow = typeof additionalEntryGroups.$inferSelect;
+
+export interface ImportedStatementGroupResult {
+  group: AdditionalEntryGroupRow;
+  entries: AdditionalEntryRow[];
+}
 
 /** Fields as received from a client (JSON body or MCP tool). Validation happens here. */
 export type AdditionalEntryGroupInput = Record<string, unknown>;
@@ -143,4 +150,76 @@ export async function deleteAdditionalEntryGroup(
   }
 
   return succeed(group);
+}
+
+/**
+ * Atomically creates a new editable expense group and batch-inserts all confirmed
+ * statement entries inside the caller's financial transaction, propagating yearly
+ * carry-over once for the whole batch.
+ */
+export async function importStatementExpenseGroup(
+  userId: string,
+  monthId: number,
+  body: unknown,
+  db: FinancialTransaction,
+): Promise<MutationResult<ImportedStatementGroupResult>> {
+  const parsed = parseStatementImportPayload(body);
+  if (!parsed.ok) {
+    return fail(400, parsed.error);
+  }
+
+  if (!Number.isInteger(monthId) || monthId <= 0) {
+    return fail(400, "Invalid monthId");
+  }
+
+  const month = await getOwnedMonth(userId, monthId, db);
+  if (!month) {
+    return fail(404, "Month not found");
+  }
+
+  const { label, tagId, entries } = parsed.value;
+
+  if (tagId !== null) {
+    const ownedTag = await db
+      .select({ id: tags.id })
+      .from(tags)
+      .where(and(eq(tags.id, tagId), eq(tags.userId, userId)));
+    if (ownedTag.length === 0) {
+      return fail(404, "Tag not found");
+    }
+  }
+
+  const [group] = await db
+    .insert(additionalEntryGroups)
+    .values({
+      monthId: month.id,
+      label,
+      tagId,
+      isCompleted: false,
+    })
+    .returning();
+
+  const insertedEntries = await db
+    .insert(additionalEntries)
+    .values(
+      entries.map((entry) => ({
+        monthId: month.id,
+        groupId: group.id,
+        type: "expense" as const,
+        label: entry.label,
+        amount: String(entry.amount),
+        isRecurring: false,
+        isInvestment: false,
+        isCompleted: false,
+        tagId,
+      }))
+    )
+    .returning();
+
+  const yearNumber = await getYearNumberForYearId(month.yearId, db);
+  if (yearNumber !== null) {
+    await propagateYearCarryOver(userId, yearNumber, db);
+  }
+
+  return succeed({ group, entries: insertedEntries });
 }

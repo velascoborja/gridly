@@ -12,6 +12,7 @@ export type AiReasoningEffort = (typeof AI_REASONING_EFFORTS)[number];
 
 export const DEFAULT_AI_CHAT_MODEL = "openai/gpt-6-luna";
 export const DEFAULT_AI_REASONING_EFFORT: AiReasoningEffort = "xhigh";
+export const DEFAULT_AI_STATEMENT_REASONING_EFFORT: AiReasoningEffort = "low";
 export const DEFAULT_AI_MAX_OUTPUT_TOKENS = 16384;
 export const DEFAULT_AI_MONTHLY_LIMIT_EUR = 2.0;
 export const DEFAULT_AI_USD_TO_EUR = 0.92;

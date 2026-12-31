@@ -15,6 +15,8 @@ import { IncomeCard } from "./income-card";
 import { FixedPlanPanel } from "./fixed-plan-panel";
 import { MonthStatsModal } from "./month-stats-modal";
 import { MonthReconciliationModal } from "./month-reconciliation-modal";
+import { StatementImportModal } from "./statement-import-modal";
+import { useAssistant } from "@/components/assistant/assistant-provider";
 import { sortAdditionalEntriesDesc } from "@/lib/additional-entries";
 import { applyRecurringSeriesTag, sortRecurringExpensesAsc } from "@/lib/recurring-expenses";
 import { cn, formatCurrency, formatMonthName } from "@/lib/utils";
@@ -217,6 +219,9 @@ export function MonthOverview({
   const [fixedSheetOpen, setFixedSheetOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [reconciliationOpen, setReconciliationOpen] = useState(false);
+  const [statementImportOpen, setStatementImportOpen] = useState(false);
+  const assistant = useAssistant();
+  const canImportStatement = !readOnly && Boolean(assistant?.enabled);
   // Reconciliation drafts are one-off: kept per month while the page is mounted, never persisted.
   const [reconciliationDrafts, setReconciliationDrafts] = useState<Record<number, ReconciliationDraft>>({});
   const usesFixedValuesSheet = useUsesFixedValuesSheet();
@@ -307,6 +312,7 @@ export function MonthOverview({
   // A reconciliation belongs to one month: switching months closes it (its draft is kept).
   useEffect(() => {
     setReconciliationOpen(false);
+    setStatementImportOpen(false);
   }, [monthNumber]);
 
   useEffect(() => {
@@ -756,6 +762,24 @@ export function MonthOverview({
       })
     );
   }, [commitMonthsChange, monthNumber]);
+
+  const handleStatementImported = useCallback((group: AdditionalEntryGroup) => {
+    commitMonthsChange((prev) =>
+      prev.map((m) => {
+        if (m.id !== group.monthId) return m;
+        return {
+          ...m,
+          additionalExpenseGroups: [
+            ...m.additionalExpenseGroups,
+            {
+              ...group,
+              entries: sortAdditionalEntriesDesc(group.entries),
+            },
+          ],
+        };
+      })
+    );
+  }, [commitMonthsChange]);
 
   const handleAdditionalEntryMove = useCallback(async (
     entry: AdditionalEntry,
@@ -1526,6 +1550,19 @@ export function MonthOverview({
             />
           ) : null}
 
+          {canImportStatement ? (
+            <StatementImportModal
+              month={month}
+              year={config.year}
+              open={statementImportOpen}
+              onOpenChange={setStatementImportOpen}
+              useSheet={usesFixedValuesSheet}
+              tags={tags}
+              onCreateTag={handleCreateTag}
+              onImported={handleStatementImported}
+            />
+          ) : null}
+
           <div className="grid gap-4 lg:grid-cols-2">
             <AdditionalEntriesCard
               tags={tags}
@@ -1581,6 +1618,7 @@ export function MonthOverview({
               openAddFormRef={openAddExpenseFormRef}
               openAddGroupFormRef={openAddGroupFormRef}
               toggleAllGroupsRef={toggleAllGroupsRef}
+              onOpenStatementImport={canImportStatement ? () => setStatementImportOpen(true) : undefined}
             />
 
             <AdditionalEntriesCard

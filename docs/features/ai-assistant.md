@@ -16,6 +16,8 @@ The assistant is enabled whenever `AI_GATEWAY_API_KEY` or Vercel OIDC (`VERCEL_O
 | `AI_CHAT_USD_TO_EUR` | `0.92` | USD → EUR conversion rate applied to AI Gateway step cost metadata |
 | `AI_CHAT_SCOPE_GUARD` | `on` | Scope guard classifier; `off`, `false`, `0`, `no` or `disabled` turn it off |
 | `AI_CHAT_SCOPE_GUARD_MODEL` | `nvidia/nemotron-3.5-lightning-free` | Gateway `provider/model` slug for the scope guard classifier. The default is on the free tier; its provider may retain prompts for model improvement |
+| `AI_STATEMENT_MODEL` | `AI_CHAT_MODEL` | Optional Gateway `provider/model` override used by [Card Statement Import](statement-import.md) (must support PDF `file-input` and structured outputs) |
+| `AI_STATEMENT_REASONING_EFFORT` | `low` | Reasoning effort for statement scanning (`src/lib/server/statement-scanner.ts`); shares the same monthly EUR cap and `ai_monthly_usage` table |
 
 Parsing and snapshot math live in `src/lib/ai-usage.ts`; server env readers and DB queries live in `src/lib/server/ai-usage.ts`.
 

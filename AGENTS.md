@@ -63,6 +63,7 @@ Personal finance tracker for income, expenses, savings, and balances across mont
 - [Recurring Expenses](docs/features/recurring-expenses.md): annual templates and monthly copies.
 - [Additional Entries](docs/features/additional-entries.md): variable expenses and income.
 - [Expense Groups](docs/features/expense-groups.md): named groups of additional expenses.
+- [Card Statement Import](docs/features/statement-import.md): AI-assisted upload of PDF/Excel/CSV/Markdown card statements into an editable expense group.
 - [Tags](docs/features/tags.md): color-coded tags on ungrouped expenses.
 - [Balance & Interest Logic](docs/features/calculations-engine.md): the month-over-month calculation chain.
 - [Yearly Carry-over](docs/features/balance-carry-over.md): balance sync across consecutive years.

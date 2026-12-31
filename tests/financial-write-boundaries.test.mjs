@@ -79,7 +79,7 @@ test('every financial handler confines its dependent helpers to the transaction 
       operations++;
     }
   }
-  assert.equal(operations, 14);
+  assert.equal(operations, 15);
 });
 
 test('callers run shared financial mutations inside a transaction on its client', async () => {
