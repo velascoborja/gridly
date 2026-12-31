@@ -555,13 +555,15 @@
   },
   "Landing": {
     "heroTitle": "Tus finanzas mes a mes, en la web, Telegram o tu IA.",
-    "heroDescription": "Lleva nóminas, pagas extra, gastos fijos y cuadre bancario en una cadena real de saldos. Consulta tus cifras o registra movimientos desde el asistente IA, el bot de Telegram o conectando ChatGPT, Claude y Gemini por MCP.",
+    "heroDescription": "Lleva nóminas, pagas extra, gastos fijos y cuadre bancario en una cadena real de saldos. Escanea extractos de tarjeta en PDF o Excel, o registra movimientos desde el asistente IA, Telegram o ChatGPT, Claude y Gemini por MCP.",
     "demoCta": "Ver demo",
     "heroDemoCta": "Explorar demo",
     "heroNotes": "Demo interactiva sin registro. Confirmación previa en cada cambio con IA. Sin conectar tu banco.",
     "heroChannels": {
       "web": "Asistente IA",
       "webMeta": "⌘J en la app",
+      "statements": "Extractos con IA",
+      "statementsMeta": "PDF, Excel, CSV y MD",
       "telegram": "Bot de Telegram",
       "telegramMeta": "Chat y comandos",
       "mcp": "Servidor MCP",
@@ -605,14 +607,19 @@
       "assistantAction": "Ver confirmación"
     },
     "ai": {
-      "title": "Habla con tus finanzas desde el asistente IA, Telegram o MCP.",
-      "description": "Un mismo motor financiero conectado donde ya trabajas. Cada consulta lee tu cadena real de saldos y cada escritura simula el impacto exacto y espera tu confirmación antes de guardar.",
+      "title": "Asistente IA, escaneo de extractos, Telegram y MCP.",
+      "description": "Un mismo motor financiero conectado donde ya trabajas. Sube un extracto de tarjeta para revisarlo antes de importarlo, o consulta y registra cambios desde la web, Telegram o tu cliente MCP.",
       "tablistAria": "Canales de acceso con IA",
       "channels": {
         "web": {
           "title": "Asistente IA integrado",
           "meta": "Atajo ⌘J",
           "description": "Pregunta por tu ahorro, compara meses o registra gastos sin salir de Gridly, con tarjeta de confirmación antes de escribir."
+        },
+        "statements": {
+          "title": "Extractos de tarjeta con IA",
+          "meta": "PDF, Excel, CSV y MD",
+          "description": "Sube el extracto de tu tarjeta, filtra liquidaciones, revisa cada cargo y añade el bloque editable al mes en un paso."
         },
         "telegram": {
           "title": "Bot de Telegram",
@@ -641,8 +648,43 @@
       },
       "tabs": {
         "web": "Asistente web",
+        "statements": "Extractos",
         "telegram": "Telegram",
         "mcp": "Clientes MCP"
+      },
+      "statements": {
+        "windowTitle": "Importar extracto · Abril 2026",
+        "fileBadge": "visa_abril.pdf · En memoria",
+        "sectionName": "Tarjeta Visa · Abril",
+        "matchesTotal": "Cuadra con el total del extracto ({amount})",
+        "mismatchTotal": "Extracto {reported} (diferencia de {diff})",
+        "refundBadge": "Devolución",
+        "paymentBadge": "Pago tarjeta",
+        "impactLabel": "Ahorro de abril:",
+        "confirm": "Añadir {count, plural, one {# gasto} other {# gastos}}",
+        "savedStatus": "Sección creada · Tarjeta Visa ({count, plural, one {# gasto} other {# gastos}})",
+        "savedBadge": "Importado",
+        "resetDemo": "Probar otra vez",
+        "updatedSavings": "Ahorro de abril actualizado:",
+        "privacyNote": "Compatible con PDF, .xlsx, .xls, CSV y Markdown. El archivo se descarta al terminar el escaneo.",
+        "items": {
+          "mercadona": {
+            "label": "Mercadona",
+            "raw": "COMPRA TARJ. MERCADONA S.A. MADRID"
+          },
+          "repsol": {
+            "label": "Repsol",
+            "raw": "E.S. REPSOL M-30"
+          },
+          "zaraRefund": {
+            "label": "Zara",
+            "raw": "DEVOLUCION ZARA ONLINE"
+          },
+          "cardPayment": {
+            "label": "Recibo tarjeta",
+            "raw": "LIQUIDACION TARJETA CREDITO"
+          }
+        }
       },
       "web": {
         "windowTitle": "Asistente de Gridly",
@@ -773,7 +815,7 @@
     "trust": {
       "noBank": {
         "title": "Sin conectar tu banco",
-        "description": "No pide credenciales bancarias ni depende de agregadores externos."
+        "description": "No pide credenciales bancarias. Si subes un extracto para escanearlo, se procesa en memoria y se descarta."
       },
       "security": {
         "title": "Seguridad en reposo",
@@ -790,7 +832,7 @@
     },
     "closing": {
       "title": "Empieza tu ejercicio en dos minutos o explora la demo completa.",
-      "description": "Todos los meses conectados desde el primer día, con asistente IA, Telegram, MCP y exportación a Excel."
+      "description": "Todos los meses conectados desde el primer día, con asistente IA, escaneo de extractos, Telegram, MCP y exportación a Excel."
     },
     "footer": {
       "copyright": "© {year} Gridly",

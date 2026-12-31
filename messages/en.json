@@ -555,13 +555,15 @@
   },
   "Landing": {
     "heroTitle": "Your finances month by month, on web, Telegram, or AI.",
-    "heroDescription": "Track payslips, extra pay, fixed expenses, and bank reconciliation on a live balance chain. Query numbers or log entries from the built-in AI assistant, the Telegram bot, or ChatGPT, Claude, and Gemini over MCP.",
+    "heroDescription": "Track payslips, extra pay, fixed expenses, and bank reconciliation on a live balance chain. Scan PDF or Excel card statements, or log entries from the built-in AI assistant, Telegram, or ChatGPT, Claude, and Gemini over MCP.",
     "demoCta": "View demo",
     "heroDemoCta": "Explore demo",
     "heroNotes": "Interactive demo without signing up. Confirmation before every AI write. No bank credentials required.",
     "heroChannels": {
       "web": "AI Assistant",
       "webMeta": "⌘J in-app",
+      "statements": "Statement scan",
+      "statementsMeta": "PDF, Excel, CSV & MD",
       "telegram": "Telegram bot",
       "telegramMeta": "Chat & commands",
       "mcp": "MCP server",
@@ -605,14 +607,19 @@
       "assistantAction": "See confirmation"
     },
     "ai": {
-      "title": "Talk to your finances via the AI assistant, Telegram, or MCP.",
-      "description": "One financial engine connected to the tools you already use. Every query reads your live balance chain, and every write previews its exact impact and waits for your approval before saving.",
+      "title": "AI assistant, statement scanning, Telegram, and MCP.",
+      "description": "One financial engine connected to the tools you already use. Upload a card statement to review before importing, or query and record changes from the web app, Telegram, or your MCP client.",
       "tablistAria": "AI access channels",
       "channels": {
         "web": {
           "title": "Built-in AI assistant",
           "meta": "⌘J shortcut",
           "description": "Ask about savings, compare months, or record entries right inside Gridly with a confirmation card before writing."
+        },
+        "statements": {
+          "title": "AI card statement scan",
+          "meta": "PDF, Excel, CSV & MD",
+          "description": "Upload a card statement, filter out card bill payments, review every charge, and import the editable group in one step."
         },
         "telegram": {
           "title": "Telegram bot",
@@ -641,8 +648,43 @@
       },
       "tabs": {
         "web": "Web assistant",
+        "statements": "Statements",
         "telegram": "Telegram",
         "mcp": "MCP clients"
+      },
+      "statements": {
+        "windowTitle": "Import statement · April 2026",
+        "fileBadge": "visa_april.pdf · In memory",
+        "sectionName": "Visa Card · April",
+        "matchesTotal": "Matches statement total ({amount})",
+        "mismatchTotal": "Statement shows {reported} (difference of {diff})",
+        "refundBadge": "Refund",
+        "paymentBadge": "Card payment",
+        "impactLabel": "April savings:",
+        "confirm": "Add {count, plural, one {# expense} other {# expenses}}",
+        "savedStatus": "Section created · Visa Card ({count, plural, one {# expense} other {# expenses}})",
+        "savedBadge": "Imported",
+        "resetDemo": "Try again",
+        "updatedSavings": "Updated April savings:",
+        "privacyNote": "Supports PDF, .xlsx, .xls, CSV, and Markdown. Uploaded files are discarded right after scanning.",
+        "items": {
+          "mercadona": {
+            "label": "Mercadona",
+            "raw": "CARD PURCHASE MERCADONA S.A. MADRID"
+          },
+          "repsol": {
+            "label": "Repsol",
+            "raw": "E.S. REPSOL M-30"
+          },
+          "zaraRefund": {
+            "label": "Zara",
+            "raw": "REFUND ZARA ONLINE"
+          },
+          "cardPayment": {
+            "label": "Card bill payment",
+            "raw": "CREDIT CARD SETTLEMENT"
+          }
+        }
       },
       "web": {
         "windowTitle": "Gridly Assistant",
@@ -773,7 +815,7 @@
     "trust": {
       "noBank": {
         "title": "No bank login required",
-        "description": "Never asks for banking credentials or depends on third-party aggregators."
+        "description": "Never asks for banking credentials. Uploaded statements are scanned in memory and discarded immediately."
       },
       "security": {
         "title": "Encrypted at rest",
@@ -790,7 +832,7 @@
     },
     "closing": {
       "title": "Start your current year in two minutes, or explore the full demo.",
-      "description": "Every month connected from day one, with the AI assistant, Telegram, MCP, and Excel export."
+      "description": "Every month connected from day one, with the AI assistant, statement scanning, Telegram, MCP, and Excel export."
     },
     "footer": {
       "copyright": "© {year} Gridly",

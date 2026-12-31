@@ -1,15 +1,17 @@
 "use client";
 
-import { useState } from "react";
-import { BotMessageSquare, Check, RotateCcw, Send, Terminal, X } from "lucide-react";
+import { useMemo, useState } from "react";
+import { AlertTriangle, BotMessageSquare, Check, CheckCircle2, FileUp, RotateCcw, Send, Terminal, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { round2 } from "@/lib/calculations";
 import type { LandingAiWritePreview } from "@/lib/landing-preview-data";
+import { computeSelectedStatementSummary } from "@/lib/statement-import";
 import { TAG_COLORS } from "@/lib/tags";
 import { cn, formatCurrency, formatMonthName } from "@/lib/utils";
 
-type ChannelTab = "web" | "telegram" | "mcp";
+type ChannelTab = "web" | "statements" | "telegram" | "mcp";
 type ApprovalState = "pending" | "confirmed" | "cancelled";
 
 interface LandingAiChannelsProps {
@@ -22,6 +24,33 @@ export function LandingAiChannels({ aiPreview }: LandingAiChannelsProps) {
   const [activeTab, setActiveTab] = useState<ChannelTab>("web");
   const [webState, setWebState] = useState<ApprovalState>("pending");
   const [telegramState, setTelegramState] = useState<ApprovalState>("pending");
+  const [statementState, setStatementState] = useState<"review" | "saved">("review");
+  const [selectedStatementIds, setSelectedStatementIds] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(aiPreview.statementItems.map((item) => [item.id, item.defaultSelected]))
+  );
+
+  const statementSummary = useMemo(
+    () =>
+      computeSelectedStatementSummary(
+        aiPreview.statementItems.map((item) => ({
+          selected: Boolean(selectedStatementIds[item.id]),
+          amount: item.amount,
+        })),
+        aiPreview.statementReportedTotal
+      ),
+    [aiPreview.statementItems, aiPreview.statementReportedTotal, selectedStatementIds]
+  );
+
+  const statementSavingsAfter = round2(
+    aiPreview.statementSavingsBefore - statementSummary.selectedTotal
+  );
+
+  const resetStatementDemo = () => {
+    setSelectedStatementIds(
+      Object.fromEntries(aiPreview.statementItems.map((item) => [item.id, item.defaultSelected]))
+    );
+    setStatementState("review");
+  };
 
   const channels: Array<{
     id: ChannelTab;
@@ -38,6 +67,14 @@ export function LandingAiChannels({ aiPreview }: LandingAiChannelsProps) {
       title: t("channels.web.title"),
       meta: t("channels.web.meta"),
       description: t("channels.web.description"),
+    },
+    {
+      id: "statements",
+      icon: FileUp,
+      tabLabel: t("tabs.statements"),
+      title: t("channels.statements.title"),
+      meta: t("channels.statements.meta"),
+      description: t("channels.statements.description"),
     },
     {
       id: "telegram",
@@ -85,7 +122,7 @@ export function LandingAiChannels({ aiPreview }: LandingAiChannelsProps) {
           <div
             role="tablist"
             aria-label={t("tablistAria")}
-            className="grid grid-cols-3 gap-1 rounded-lg border border-hero-border bg-wrapped-surface p-1 lg:hidden"
+            className="grid grid-cols-2 gap-1 rounded-lg border border-hero-border bg-wrapped-surface p-1 sm:grid-cols-4 lg:hidden"
           >
             {channels.map((channel) => (
               <button
@@ -294,6 +331,173 @@ export function LandingAiChannels({ aiPreview }: LandingAiChannelsProps) {
                     </div>
                   )}
                 </div>
+              </div>
+            </div>
+          ) : activeTab === "statements" ? (
+            <div
+              id="landing-ai-panel-statements"
+              role="tabpanel"
+              className="surface-wrapped-card overflow-hidden rounded-lg"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hero-border px-5 py-3.5">
+                <div className="flex items-center gap-2">
+                  <FileUp className="size-4 text-hero-accent" aria-hidden="true" />
+                  <span className="text-sm font-medium text-hero-foreground">
+                    {t("statements.windowTitle")}
+                  </span>
+                </div>
+                <span className="font-mono text-xs text-hero-muted-foreground">
+                  {t("statements.fileBadge")}
+                </span>
+              </div>
+
+              <div className="space-y-4 px-5 py-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-hero-border bg-wrapped-bg px-4 py-3">
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-sm font-medium text-hero-foreground">
+                      {t("statements.sectionName")}
+                    </p>
+                    <p className="flex flex-wrap items-center gap-1.5 text-xs text-hero-muted-foreground">
+                      {statementSummary.matchesReportedTotal ? (
+                        <>
+                          <CheckCircle2 className="size-3.5 shrink-0 text-hero-positive" aria-hidden="true" />
+                          <span>
+                            {t("statements.matchesTotal", {
+                              amount: formatCurrency(aiPreview.statementReportedTotal, locale),
+                            })}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <AlertTriangle className="size-3.5 shrink-0 text-warning" aria-hidden="true" />
+                          <span>
+                            {t("statements.mismatchTotal", {
+                              reported: formatCurrency(aiPreview.statementReportedTotal, locale),
+                              diff: formatCurrency(Math.abs(statementSummary.differenceFromReported ?? 0), locale),
+                            })}
+                          </span>
+                        </>
+                      )}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-xl font-light finance-number text-hero-foreground">
+                    {formatCurrency(statementSummary.selectedTotal, locale)}
+                  </span>
+                </div>
+
+                {statementState === "review" ? (
+                  <>
+                    <div className="divide-y divide-hero-border rounded-md border border-hero-border bg-wrapped-bg">
+                      {aiPreview.statementItems.map((item) => {
+                        const checked = Boolean(selectedStatementIds[item.id]);
+                        return (
+                          <label
+                            key={item.id}
+                            className={cn(
+                              "flex cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-sm transition-opacity",
+                              !checked && "opacity-55"
+                            )}
+                          >
+                            <div className="flex min-w-0 items-start gap-2.5">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(event) =>
+                                  setSelectedStatementIds((prev) => ({
+                                    ...prev,
+                                    [item.id]: event.target.checked,
+                                  }))
+                                }
+                                className="mt-1 size-3.5 shrink-0 cursor-pointer accent-primary"
+                              />
+                              <div className="min-w-0 space-y-0.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="font-medium text-hero-foreground">
+                                    {t(`statements.items.${item.labelKey}.label`)}
+                                  </span>
+                                  {item.kind === "refund" ? (
+                                    <span className="rounded-full border border-hero-positive/30 bg-hero-positive/10 px-2 py-0.5 text-xs font-medium text-hero-positive">
+                                      {t("statements.refundBadge")}
+                                    </span>
+                                  ) : null}
+                                  {item.kind === "payment" ? (
+                                    <span className="rounded-full border border-hero-border px-2 py-0.5 text-xs text-hero-muted-foreground">
+                                      {t("statements.paymentBadge")}
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <p className="truncate font-mono text-xs text-hero-muted-foreground">
+                                  {item.date} · {t(`statements.items.${item.labelKey}.raw`)}
+                                </p>
+                              </div>
+                            </div>
+                            <span
+                              className={cn(
+                                "shrink-0 finance-number text-sm font-medium",
+                                item.kind === "refund" ? "text-hero-positive" : "text-hero-foreground"
+                              )}
+                            >
+                              {formatCurrency(item.amount, locale)}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hero-border pt-3.5">
+                      <div className="text-xs text-hero-muted-foreground">
+                        {t("statements.impactLabel")}{" "}
+                        <span className="finance-number">
+                          {formatCurrency(aiPreview.statementSavingsBefore, locale)}
+                        </span>{" "}
+                        →{" "}
+                        <span className="finance-number font-medium text-hero-positive">
+                          {formatCurrency(statementSavingsAfter, locale)}
+                        </span>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={statementSummary.selectedCount === 0}
+                        onClick={() => setStatementState("saved")}
+                      >
+                        {t("statements.confirm", { count: statementSummary.selectedCount })}
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="rounded-md border border-hero-positive/30 bg-hero-positive/10 px-4 py-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-xs font-medium text-hero-foreground">
+                        <Check className="size-4 shrink-0 text-hero-positive" aria-hidden="true" />
+                        <span>
+                          {t("statements.savedStatus", { count: statementSummary.selectedCount })}
+                        </span>
+                        <Badge variant="secondary" className="bg-hero-positive/20 text-hero-positive">
+                          {t("statements.savedBadge")}
+                        </Badge>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={resetStatementDemo}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-hero-accent hover:underline"
+                      >
+                        <RotateCcw className="size-3" aria-hidden="true" />
+                        {t("statements.resetDemo")}
+                      </button>
+                    </div>
+                    <p className="mt-1.5 text-xs text-hero-muted-foreground">
+                      {t("statements.updatedSavings")}{" "}
+                      <span className="finance-number font-medium text-hero-foreground">
+                        {formatCurrency(statementSavingsAfter, locale)}
+                      </span>
+                    </p>
+                  </div>
+                )}
+
+                <p className="text-xs text-hero-muted-foreground">
+                  {t("statements.privacyNote")}
+                </p>
               </div>
             </div>
           ) : activeTab === "telegram" ? (

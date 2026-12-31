@@ -1,6 +1,6 @@
 import { useLocale, useTranslations } from "next-intl";
 import Image from "next/image";
-import { BotMessageSquare, CheckCircle2, Info, Send, Terminal } from "lucide-react";
+import { BotMessageSquare, CheckCircle2, FileUp, Info, Send, Terminal } from "lucide-react";
 import { Link } from "@/i18n/routing";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { Badge } from "@/components/ui/badge";
@@ -76,6 +76,12 @@ export function PublicHero({ accountDeleted = false, authError = false }: Public
       icon: BotMessageSquare,
       label: t("heroChannels.web"),
       meta: t("heroChannels.webMeta"),
+    },
+    {
+      key: "statements",
+      icon: FileUp,
+      label: t("heroChannels.statements"),
+      meta: t("heroChannels.statementsMeta"),
     },
     {
       key: "telegram",
@@ -200,7 +206,7 @@ export function PublicHero({ accountDeleted = false, authError = false }: Public
               </div>
 
               {/* Connected AI channels strip right above the fold */}
-              <div className="grid grid-cols-1 gap-2 border-t border-border/70 pt-5 sm:grid-cols-3 sm:gap-4">
+              <div className="grid grid-cols-1 gap-2.5 border-t border-border/70 pt-5 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-3">
                 {heroChannels.map((channel) => {
                   const Icon = channel.icon;
                   return (

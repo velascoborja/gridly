@@ -14,6 +14,7 @@ import {
   roundCents,
   type ReconciliationResult,
 } from "./month-reconciliation.ts";
+import { computeSelectedStatementSummary } from "./statement-import.ts";
 import type { AdditionalEntry, AdditionalEntryGroup, MonthData, RecurringExpense, YearConfig, YearData, YearRecurringExpense } from "./types";
 
 export const LANDING_PREVIEW_YEAR = 2026;
@@ -46,6 +47,15 @@ export interface LandingYearPreview {
   monthBars: LandingMonthBar[];
 }
 
+export interface LandingStatementPreviewItem {
+  id: string;
+  labelKey: "mercadona" | "repsol" | "zaraRefund" | "cardPayment";
+  date: string;
+  amount: number;
+  kind: "expense" | "refund" | "payment";
+  defaultSelected: boolean;
+}
+
 export interface LandingAiWritePreview {
   monthNumber: number;
   year: number;
@@ -57,6 +67,11 @@ export interface LandingAiWritePreview {
   telegramExpenseAmount: number;
   telegramSavingsBefore: number;
   telegramSavingsAfter: number;
+  statementItems: LandingStatementPreviewItem[];
+  statementReportedTotal: number;
+  statementSelectedTotal: number;
+  statementSavingsBefore: number;
+  statementSavingsAfter: number;
 }
 
 export interface LandingReconciliationPreview {
@@ -316,6 +331,48 @@ export function getLandingAiWritePreview(yearPreview: LandingYearPreview = getLa
   const telegramSavingsBefore = round2(april.savings);
   const telegramSavingsAfter = round2(april.savings - LANDING_TELEGRAM_EXPENSE_AMOUNT);
 
+  const statementItems: LandingStatementPreviewItem[] = [
+    {
+      id: "stmt-1",
+      labelKey: "mercadona",
+      date: "2026-04-06",
+      amount: 64.8,
+      kind: "expense",
+      defaultSelected: true,
+    },
+    {
+      id: "stmt-2",
+      labelKey: "repsol",
+      date: "2026-04-11",
+      amount: 52.4,
+      kind: "expense",
+      defaultSelected: true,
+    },
+    {
+      id: "stmt-3",
+      labelKey: "zaraRefund",
+      date: "2026-04-15",
+      amount: -19.2,
+      kind: "refund",
+      defaultSelected: true,
+    },
+    {
+      id: "stmt-4",
+      labelKey: "cardPayment",
+      date: "2026-04-01",
+      amount: 340,
+      kind: "payment",
+      defaultSelected: false,
+    },
+  ];
+  const statementReportedTotal = 98;
+  const statementSummary = computeSelectedStatementSummary(
+    statementItems.map((item) => ({ selected: item.defaultSelected, amount: item.amount })),
+    statementReportedTotal
+  );
+  const statementSavingsBefore = round2(april.savings);
+  const statementSavingsAfter = round2(april.savings - statementSummary.selectedTotal);
+
   return {
     monthNumber: april.month,
     year: LANDING_PREVIEW_YEAR,
@@ -327,6 +384,11 @@ export function getLandingAiWritePreview(yearPreview: LandingYearPreview = getLa
     telegramExpenseAmount: LANDING_TELEGRAM_EXPENSE_AMOUNT,
     telegramSavingsBefore,
     telegramSavingsAfter,
+    statementItems,
+    statementReportedTotal,
+    statementSelectedTotal: statementSummary.selectedTotal,
+    statementSavingsBefore,
+    statementSavingsAfter,
   };
 }
 

@@ -53,6 +53,11 @@ test("landing AI write preview computes exact before/after monthly savings impac
     Number((aiPreview.telegramSavingsBefore - aiPreview.telegramSavingsAfter).toFixed(2)),
     LANDING_TELEGRAM_EXPENSE_AMOUNT
   );
+  assert.equal(aiPreview.statementSelectedTotal, aiPreview.statementReportedTotal);
+  assert.equal(
+    Number((aiPreview.statementSavingsBefore - aiPreview.statementSavingsAfter).toFixed(2)),
+    aiPreview.statementSelectedTotal
+  );
 });
 
 test("landing reconciliation preview balances exactly to zero with real calculation engine", () => {
