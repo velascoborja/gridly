@@ -51,3 +51,24 @@ test("additional entry rows do not render a separate edit action", async () => {
     "display rows should not expose a separate edit action button",
   );
 });
+
+test("expense card actions group add-group and import-statement on mobile without dangling dividers", async () => {
+  const source = await readSource("src/components/monthly/additional-entries-card.tsx");
+
+  assert.match(
+    source,
+    /<div className="@container">/,
+    "action bar wrapper should establish a container query context",
+  );
+  assert.match(
+    source,
+    /type === "expense" && onOpenStatementImport[\s\S]*?"flex-col items-start gap-2 @sm:flex-row @sm:items-center @sm:gap-x-3 @sm:gap-y-1\.5"/,
+    "three-action expense toolbar should stack primary and secondary rows below @sm",
+  );
+  assert.match(
+    source,
+    /onOpenStatementImport \? "hidden @sm:block" : undefined/,
+    "divider after Add entry should be hidden while stacked below @sm",
+  );
+});
+

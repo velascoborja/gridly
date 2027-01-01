@@ -485,38 +485,53 @@ export function AdditionalEntriesCard({
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-2.5">
-        <div>
+        <div className="@container">
           {!readOnly && !addingFormOpen && !addingGroupOpen ? (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pb-1">
+            <div
+              className={cn(
+                "flex pb-1",
+                type === "expense" && onOpenStatementImport
+                  ? "flex-col items-start gap-2 @sm:flex-row @sm:items-center @sm:gap-x-3 @sm:gap-y-1.5"
+                  : "flex-wrap items-center gap-x-3 gap-y-1.5"
+              )}
+            >
               <button
-                className="inline-flex items-center gap-2 rounded-md text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+                className="inline-flex items-center gap-2 rounded-md text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground"
                 onClick={() => setAddingFormOpen(true)}
                 type="button"
               >
-                <Plus className="h-3.5 w-3.5" /> {t("addEntry")}
+                <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {t("addEntry")}
               </button>
               {type === "expense" && (
                 <>
-                  <div className="h-3.5 w-px bg-border" />
-                  <button
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground/70 transition-colors hover:text-muted-foreground"
-                    onClick={() => setAddingGroupOpen(true)}
-                    type="button"
-                  >
-                    <FolderPlus className="h-3 w-3" /> {t("addGroup")}
-                  </button>
-                  {onOpenStatementImport ? (
-                    <>
-                      <div className="h-3.5 w-px bg-border" />
-                      <button
-                        className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground/70 transition-colors hover:text-muted-foreground"
-                        onClick={onOpenStatementImport}
-                        type="button"
-                      >
-                        <FileUp className="h-3 w-3" aria-hidden="true" /> {t("importStatement")}
-                      </button>
-                    </>
-                  ) : null}
+                  <div
+                    aria-hidden="true"
+                    className={cn(
+                      "h-3.5 w-px shrink-0 bg-border",
+                      onOpenStatementImport ? "hidden @sm:block" : undefined
+                    )}
+                  />
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                    <button
+                      className="inline-flex items-center gap-1.5 rounded-md text-xs font-medium whitespace-nowrap text-muted-foreground/70 transition-colors hover:text-muted-foreground"
+                      onClick={() => setAddingGroupOpen(true)}
+                      type="button"
+                    >
+                      <FolderPlus className="h-3 w-3 shrink-0" aria-hidden="true" /> {t("addGroup")}
+                    </button>
+                    {onOpenStatementImport ? (
+                      <>
+                        <div aria-hidden="true" className="h-3.5 w-px shrink-0 bg-border" />
+                        <button
+                          className="inline-flex items-center gap-1.5 rounded-md text-xs font-medium whitespace-nowrap text-muted-foreground/70 transition-colors hover:text-muted-foreground"
+                          onClick={onOpenStatementImport}
+                          type="button"
+                        >
+                          <FileUp className="h-3 w-3 shrink-0" aria-hidden="true" /> {t("importStatement")}
+                        </button>
+                      </>
+                    ) : null}
+                  </div>
                 </>
               )}
             </div>
