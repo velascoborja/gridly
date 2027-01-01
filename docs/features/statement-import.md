@@ -41,7 +41,7 @@ The system prompt treats document content strictly as untrusted data and asks th
 
 ## Review UI & Atomic Persistence
 
-- **Entry point:** `AdditionalEntriesCard` (`src/components/monthly/additional-entries-card.tsx`) exposes **Import statement** beside **Add entry** and **Add group** for editable expense cards when AI is enabled. Inside narrow containers (`< @sm`), **Add group** and **Import statement** stack together on a second row below **Add entry** without leaving a trailing divider.
+- **Entry point:** `AdditionalEntriesCard` (`src/components/monthly/additional-entries-card.tsx`) exposes **Import statement** beside **Add entry** and **Add group** for editable expense cards when AI is enabled. Inside narrow containers (`< @sm`), **Add entry** collapses to an icon-only button (`aria-label` preserved) so all three actions stay on a single row.
 - **Modal:** `StatementImportModal` (`src/components/monthly/statement-import-modal.tsx`) renders a centered `Dialog` on desktop (`>= 768px`) and a bottom `Sheet` on mobile (`< 768px`), closing automatically if the user switches months.
   - **Upload step:** drag-and-drop zone + file picker with client-side size/extension validation and cancelable scanning via `AbortController`.
   - **Review step:** editable section name, section-level `TagPicker`, live selected-count and total summary with automatic comparison against `reportedTotal`, contextual warning banner, select/deselect all, manual row addition, and per-row editing (checkbox, description, signed amount expression via `parseStatementAmountInput`, badges for payments/refunds/other-month/possible duplicates, and row removal).

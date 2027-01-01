@@ -52,7 +52,7 @@ test("additional entry rows do not render a separate edit action", async () => {
   );
 });
 
-test("expense card actions group add-group and import-statement on mobile without dangling dividers", async () => {
+test("expense card collapses Add entry to icon-only on mobile so statement import fits on one line", async () => {
   const source = await readSource("src/components/monthly/additional-entries-card.tsx");
 
   assert.match(
@@ -62,13 +62,13 @@ test("expense card actions group add-group and import-statement on mobile withou
   );
   assert.match(
     source,
-    /type === "expense" && onOpenStatementImport[\s\S]*?"flex-col items-start gap-2 @sm:flex-row @sm:items-center @sm:gap-x-3 @sm:gap-y-1\.5"/,
-    "three-action expense toolbar should stack primary and secondary rows below @sm",
+    /aria-label=\{t\("addEntry"\)\}/,
+    "icon-only Add entry button should keep an accessible label",
   );
   assert.match(
     source,
-    /onOpenStatementImport \? "hidden @sm:block" : undefined/,
-    "divider after Add entry should be hidden while stacked below @sm",
+    /<span className=\{type === "expense" && onOpenStatementImport \? "hidden @sm:inline" : undefined\}>/,
+    "Add entry label should hide below @sm only when statement import is shown",
   );
 });
 

@@ -487,51 +487,46 @@ export function AdditionalEntriesCard({
       <CardContent className="flex flex-col gap-2.5">
         <div className="@container">
           {!readOnly && !addingFormOpen && !addingGroupOpen ? (
-            <div
-              className={cn(
-                "flex pb-1",
-                type === "expense" && onOpenStatementImport
-                  ? "flex-col items-start gap-2 @sm:flex-row @sm:items-center @sm:gap-x-3 @sm:gap-y-1.5"
-                  : "flex-wrap items-center gap-x-3 gap-y-1.5"
-              )}
-            >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pb-1">
               <button
-                className="inline-flex items-center gap-2 rounded-md text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground"
+                className={cn(
+                  "inline-flex items-center rounded-md text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground",
+                  type === "expense" && onOpenStatementImport
+                    ? "size-7 justify-center border border-border/70 bg-muted/35 text-foreground @sm:size-auto @sm:justify-start @sm:gap-2 @sm:border-0 @sm:bg-transparent @sm:text-muted-foreground"
+                    : "gap-2"
+                )}
+                aria-label={t("addEntry")}
+                title={type === "expense" && onOpenStatementImport ? t("addEntry") : undefined}
                 onClick={() => setAddingFormOpen(true)}
                 type="button"
               >
-                <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {t("addEntry")}
+                <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className={type === "expense" && onOpenStatementImport ? "hidden @sm:inline" : undefined}>
+                  {t("addEntry")}
+                </span>
               </button>
               {type === "expense" && (
                 <>
-                  <div
-                    aria-hidden="true"
-                    className={cn(
-                      "h-3.5 w-px shrink-0 bg-border",
-                      onOpenStatementImport ? "hidden @sm:block" : undefined
-                    )}
-                  />
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                    <button
-                      className="inline-flex items-center gap-1.5 rounded-md text-xs font-medium whitespace-nowrap text-muted-foreground/70 transition-colors hover:text-muted-foreground"
-                      onClick={() => setAddingGroupOpen(true)}
-                      type="button"
-                    >
-                      <FolderPlus className="h-3 w-3 shrink-0" aria-hidden="true" /> {t("addGroup")}
-                    </button>
-                    {onOpenStatementImport ? (
-                      <>
-                        <div aria-hidden="true" className="h-3.5 w-px shrink-0 bg-border" />
-                        <button
-                          className="inline-flex items-center gap-1.5 rounded-md text-xs font-medium whitespace-nowrap text-muted-foreground/70 transition-colors hover:text-muted-foreground"
-                          onClick={onOpenStatementImport}
-                          type="button"
-                        >
-                          <FileUp className="h-3 w-3 shrink-0" aria-hidden="true" /> {t("importStatement")}
-                        </button>
-                      </>
-                    ) : null}
-                  </div>
+                  <div aria-hidden="true" className="h-3.5 w-px shrink-0 bg-border" />
+                  <button
+                    className="inline-flex items-center gap-1.5 rounded-md text-xs font-medium whitespace-nowrap text-muted-foreground/70 transition-colors hover:text-muted-foreground"
+                    onClick={() => setAddingGroupOpen(true)}
+                    type="button"
+                  >
+                    <FolderPlus className="h-3 w-3 shrink-0" aria-hidden="true" /> {t("addGroup")}
+                  </button>
+                  {onOpenStatementImport ? (
+                    <>
+                      <div aria-hidden="true" className="h-3.5 w-px shrink-0 bg-border" />
+                      <button
+                        className="inline-flex items-center gap-1.5 rounded-md text-xs font-medium whitespace-nowrap text-muted-foreground/70 transition-colors hover:text-muted-foreground"
+                        onClick={onOpenStatementImport}
+                        type="button"
+                      >
+                        <FileUp className="h-3 w-3 shrink-0" aria-hidden="true" /> {t("importStatement")}
+                      </button>
+                    </>
+                  ) : null}
                 </>
               )}
             </div>
