@@ -9,6 +9,7 @@ import {
   parseMaxOutputTokens,
   parseMonthlyLimitEur,
   parseReasoningEffort,
+  parseTranscriptionModel,
   parseUsdToEurRate,
   type AiReasoningEffort,
   type AiUsageSnapshot,
@@ -20,6 +21,10 @@ export function isAiAssistantEnabled(): boolean {
 
 export function getAiChatModel(): string {
   return process.env.AI_CHAT_MODEL?.trim() || DEFAULT_AI_CHAT_MODEL;
+}
+
+export function getAiTranscriptionModel(): string | null {
+  return parseTranscriptionModel(process.env.AI_TRANSCRIPTION_MODEL);
 }
 
 export function getAiChatReasoningEffort(): AiReasoningEffort | undefined {

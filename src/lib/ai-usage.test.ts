@@ -5,13 +5,16 @@ import {
   DEFAULT_AI_MAX_OUTPUT_TOKENS,
   DEFAULT_AI_MONTHLY_LIMIT_EUR,
   DEFAULT_AI_REASONING_EFFORT,
+  DEFAULT_AI_TRANSCRIPTION_MODEL,
   DEFAULT_AI_USD_TO_EUR,
   extractStepCostUsd,
+  extractTranscriptionCostUsd,
   getNextUtcMonthStartIso,
   getUtcMonthKey,
   parseMaxOutputTokens,
   parseMonthlyLimitEur,
   parseReasoningEffort,
+  parseTranscriptionModel,
   parseUsdToEurRate,
 } from "./ai-usage.ts";
 
@@ -45,6 +48,13 @@ test("env parsers handle defaults, valid overrides, disable flags, and invalid i
   assert.equal(parseMaxOutputTokens(undefined), DEFAULT_AI_MAX_OUTPUT_TOKENS);
   assert.equal(parseMaxOutputTokens("8192"), 8192);
   assert.equal(parseMaxOutputTokens("10"), DEFAULT_AI_MAX_OUTPUT_TOKENS);
+
+  assert.equal(parseTranscriptionModel(undefined), DEFAULT_AI_TRANSCRIPTION_MODEL);
+  assert.equal(parseTranscriptionModel("  "), DEFAULT_AI_TRANSCRIPTION_MODEL);
+  assert.equal(parseTranscriptionModel("openai/gpt-transcribe"), "openai/gpt-transcribe");
+  for (const off of ["off", "OFF", "false", "0", "no", "disabled", "none"]) {
+    assert.equal(parseTranscriptionModel(off), null, off);
+  }
 });
 
 test("extractStepCostUsd prefers gateway cost, falls back to marketCost for BYOK, then tokens", () => {
@@ -60,6 +70,15 @@ test("extractStepCostUsd prefers gateway cost, falls back to marketCost for BYOK
   // Missing gateway metadata falls back to conservative token pricing
   const fallback = extractStepCostUsd(undefined, { inputTokens: 1_000_000, outputTokens: 200_000 });
   assert.equal(fallback, 2);
+});
+
+test("extractTranscriptionCostUsd prefers gateway cost and falls back to duration pricing", () => {
+  assert.equal(extractTranscriptionCostUsd({ gateway: { cost: "0.0012" } }, 15), 0.0012);
+  assert.equal(extractTranscriptionCostUsd({ gateway: { cost: "0", marketCost: "0.0015" } }, 15), 0.0015);
+  // 29.2s rounds up to 30s = 0.5 min at $0.006/min = $0.003
+  assert.equal(extractTranscriptionCostUsd(undefined, 29.2), 0.003);
+  assert.equal(extractTranscriptionCostUsd(undefined, 0), 0);
+  assert.equal(extractTranscriptionCostUsd(undefined, undefined), 0);
 });
 
 test("buildUsageSnapshot computes EUR spend, remaining budget, and limit status", () => {

@@ -6,8 +6,10 @@ import {
   buildTelegramDeepLink,
   buildTelegramMenuCommands,
   chunkMarkdown,
+  formatTelegramVoiceTranscriptQuote,
   isTelegramConversationExpired,
   isTelegramQueryCommand,
+  isTelegramVoiceWithinLimits,
   isWellFormedTelegramLinkToken,
   markdownToTelegramHtml,
   normalizeTelegramMarkdown,
@@ -16,6 +18,8 @@ import {
   parseTelegramUpdate,
   stripTelegramHtml,
   TELEGRAM_BOT_MENU_COMMANDS,
+  TELEGRAM_VOICE_MAX_DURATION_SECONDS,
+  TELEGRAM_VOICE_MAX_FILE_BYTES,
   telegramLocaleFromLanguageCode,
   toModelMessages,
   toScopeGuardMessages,
@@ -56,6 +60,7 @@ test("parseTelegramUpdate accepts private messages and callback queries only", (
     fromId: 7,
     languageCode: "en-GB",
     text: "hola",
+    voice: null,
   });
   assert.equal(parseTelegramUpdate(msg({ message_id: undefined })), null);
   assert.equal(parseTelegramUpdate(msg({ chat: { id: 5, type: "group" } })), null);
@@ -64,7 +69,42 @@ test("parseTelegramUpdate accepts private messages and callback queries only", (
   assert.equal(parseTelegramUpdate("nope"), null);
   const nonText = parseTelegramUpdate(msg({ text: undefined, photo: [{}] }));
   assert.equal(nonText?.kind, "message");
-  if (nonText?.kind === "message") assert.equal(nonText.text, null);
+  if (nonText?.kind === "message") {
+    assert.equal(nonText.text, null);
+    assert.equal(nonText.voice, null);
+  }
+
+  const voiceMsg = parseTelegramUpdate(
+    msg({
+      text: undefined,
+      voice: {
+        file_id: "AwACAgQAAxkBAAIB",
+        duration: 12,
+        mime_type: "audio/ogg",
+        file_size: 48_120,
+      },
+    })
+  );
+  assert.deepEqual(voiceMsg, {
+    kind: "message",
+    updateId: 10,
+    messageId: 42,
+    chatId: 5,
+    fromId: 7,
+    languageCode: "en-GB",
+    text: null,
+    voice: {
+      fileId: "AwACAgQAAxkBAAIB",
+      duration: 12,
+      mimeType: "audio/ogg",
+      fileSize: 48_120,
+    },
+  });
+
+  // Malformed voice payloads are ignored rather than crashing update parsing.
+  const badVoice = parseTelegramUpdate(msg({ text: undefined, voice: { file_id: "", duration: -1 } }));
+  assert.equal(badVoice?.kind, "message");
+  if (badVoice?.kind === "message") assert.equal(badVoice.voice, null);
 
   assert.deepEqual(parseTelegramUpdate(cb()), {
     kind: "callback_query",
@@ -80,6 +120,59 @@ test("parseTelegramUpdate accepts private messages and callback queries only", (
   assert.equal(parseTelegramUpdate(cb({ message: { message_id: 99, chat: { id: 5, type: "group" } } })), null);
   assert.equal(parseTelegramUpdate(cb({ message: undefined })), null);
   assert.equal(parseTelegramUpdate(cb({ data: undefined })), null);
+});
+
+test("voice note limits and transcript quote formatting enforce bounds cleanly", () => {
+  assert.equal(
+    isTelegramVoiceWithinLimits({
+      fileId: "f1",
+      duration: TELEGRAM_VOICE_MAX_DURATION_SECONDS,
+      mimeType: "audio/ogg",
+      fileSize: TELEGRAM_VOICE_MAX_FILE_BYTES,
+    }),
+    true
+  );
+  assert.equal(
+    isTelegramVoiceWithinLimits({
+      fileId: "f1",
+      duration: TELEGRAM_VOICE_MAX_DURATION_SECONDS + 1,
+      mimeType: "audio/ogg",
+      fileSize: 1000,
+    }),
+    false
+  );
+  assert.equal(
+    isTelegramVoiceWithinLimits({
+      fileId: "f1",
+      duration: 10,
+      mimeType: "audio/ogg",
+      fileSize: TELEGRAM_VOICE_MAX_FILE_BYTES + 1,
+    }),
+    false
+  );
+  assert.equal(
+    isTelegramVoiceWithinLimits({
+      fileId: "f1",
+      duration: 10,
+      mimeType: null,
+      fileSize: null,
+    }),
+    true
+  );
+
+  assert.equal(formatTelegramVoiceTranscriptQuote("   "), "");
+  assert.equal(
+    formatTelegramVoiceTranscriptQuote("Añade 45 €\n  de gimnasio"),
+    "> 🎤 Añade 45 € de gimnasio"
+  );
+  const longQuote = formatTelegramVoiceTranscriptQuote("a".repeat(500));
+  assert.ok(longQuote.startsWith("> 🎤 "));
+  assert.ok(longQuote.endsWith("…"));
+  assert.ok(longQuote.length <= 406);
+  assert.equal(
+    markdownToTelegramHtml(formatTelegramVoiceTranscriptQuote("Añade 45 € de gimnasio"), "https://gridly.app"),
+    "<blockquote>🎤 Añade 45 € de gimnasio</blockquote>"
+  );
 });
 
 test("action callback data encodes/decodes within Telegram's 64-byte limit", () => {

@@ -11,15 +11,19 @@ export const AI_REASONING_EFFORTS = [
 export type AiReasoningEffort = (typeof AI_REASONING_EFFORTS)[number];
 
 export const DEFAULT_AI_CHAT_MODEL = "openai/gpt-6-luna";
+export const DEFAULT_AI_TRANSCRIPTION_MODEL = "deepgram/nova-3";
 export const DEFAULT_AI_REASONING_EFFORT: AiReasoningEffort = "xhigh";
 export const DEFAULT_AI_STATEMENT_REASONING_EFFORT: AiReasoningEffort = "low";
 export const DEFAULT_AI_MAX_OUTPUT_TOKENS = 16384;
 export const DEFAULT_AI_MONTHLY_LIMIT_EUR = 2.0;
 export const DEFAULT_AI_USD_TO_EUR = 0.92;
 
-// Conservative fallback rates (USD per 1M tokens) used only if gateway omits cost metadata.
+// Conservative fallback rates used only if gateway omits cost metadata.
 const FALLBACK_INPUT_USD_PER_MILLION = 1.0;
 const FALLBACK_OUTPUT_USD_PER_MILLION = 5.0;
+const FALLBACK_TRANSCRIPTION_USD_PER_MINUTE = 0.006;
+
+const DISABLED_FLAG_VALUES = new Set(["off", "false", "0", "no", "disabled", "none"]);
 
 export interface AiUsageSnapshot {
   enabled: boolean;
@@ -80,6 +84,18 @@ export function parseMaxOutputTokens(raw: string | undefined): number {
   return parsed;
 }
 
+/**
+ * Resolves `AI_TRANSCRIPTION_MODEL`: returns null when explicitly disabled
+ * (`off`/`false`/`0`/`no`/`disabled`/`none`), otherwise the trimmed slug or
+ * `DEFAULT_AI_TRANSCRIPTION_MODEL`.
+ */
+export function parseTranscriptionModel(raw: string | undefined): string | null {
+  if (raw === undefined || raw.trim() === "") return DEFAULT_AI_TRANSCRIPTION_MODEL;
+  const trimmed = raw.trim();
+  if (DISABLED_FLAG_VALUES.has(trimmed.toLowerCase())) return null;
+  return trimmed;
+}
+
 function parseNonNegativeNumber(value: unknown): number | null {
   if (typeof value === "number") {
     return Number.isFinite(value) && value >= 0 ? value : null;
@@ -88,6 +104,21 @@ function parseNonNegativeNumber(value: unknown): number | null {
     const parsed = Number(value);
     return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
   }
+  return null;
+}
+
+function extractGatewayCostUsd(providerMetadata: Record<string, unknown> | undefined): number | null {
+  const gatewayMeta =
+    providerMetadata && typeof providerMetadata.gateway === "object" && providerMetadata.gateway !== null
+      ? (providerMetadata.gateway as Record<string, unknown>)
+      : undefined;
+
+  const directCost = parseNonNegativeNumber(gatewayMeta?.cost);
+  const marketCost = parseNonNegativeNumber(gatewayMeta?.marketCost);
+
+  if (directCost !== null && directCost > 0) return directCost;
+  if (marketCost !== null && marketCost > 0) return marketCost;
+  if (directCost === 0 && marketCost === 0) return 0;
   return null;
 }
 
@@ -100,17 +131,8 @@ export function extractStepCostUsd(
   providerMetadata: Record<string, unknown> | undefined,
   usage: StepUsageLike | undefined
 ): number {
-  const gatewayMeta =
-    providerMetadata && typeof providerMetadata.gateway === "object" && providerMetadata.gateway !== null
-      ? (providerMetadata.gateway as Record<string, unknown>)
-      : undefined;
-
-  const directCost = parseNonNegativeNumber(gatewayMeta?.cost);
-  const marketCost = parseNonNegativeNumber(gatewayMeta?.marketCost);
-
-  if (directCost !== null && directCost > 0) return directCost;
-  if (marketCost !== null && marketCost > 0) return marketCost;
-  if (directCost === 0 && marketCost === 0) return 0;
+  const gatewayCost = extractGatewayCostUsd(providerMetadata);
+  if (gatewayCost !== null) return gatewayCost;
 
   const inputTokens = Math.max(0, usage?.inputTokens ?? 0);
   const outputTokens = Math.max(0, usage?.outputTokens ?? 0);
@@ -120,6 +142,25 @@ export function extractStepCostUsd(
     (inputTokens * FALLBACK_INPUT_USD_PER_MILLION) / 1_000_000 +
     (outputTokens * FALLBACK_OUTPUT_USD_PER_MILLION) / 1_000_000
   );
+}
+
+/**
+ * Extracts transcription cost in USD: prefers AI Gateway cost metadata, falling
+ * back to a conservative per-minute rate based on audio duration (rounded up
+ * to whole seconds).
+ */
+export function extractTranscriptionCostUsd(
+  providerMetadata: Record<string, unknown> | undefined,
+  durationInSeconds: number | undefined
+): number {
+  const gatewayCost = extractGatewayCostUsd(providerMetadata);
+  if (gatewayCost !== null) return gatewayCost;
+
+  if (typeof durationInSeconds !== "number" || !Number.isFinite(durationInSeconds) || durationInSeconds <= 0) {
+    return 0;
+  }
+  const billedSeconds = Math.ceil(durationInSeconds);
+  return (billedSeconds / 60) * FALLBACK_TRANSCRIPTION_USD_PER_MINUTE;
 }
 
 export function roundCostEur(amount: number): number {

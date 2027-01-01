@@ -4,7 +4,9 @@ import { isWriteMcpTool, parseMcpToolOutput, type WriteMcpToolName } from "@/lib
 import {
   appendTelegramTurns,
   buildTelegramActionCallbackData,
+  formatTelegramVoiceTranscriptQuote,
   isTelegramQueryCommand,
+  isTelegramVoiceWithinLimits,
   isWellFormedTelegramLinkToken,
   parseBotCommand,
   parseTelegramActionCallbackData,
@@ -30,6 +32,7 @@ import {
   executeGridlyMcpWriteTool,
   type GridlyChatMcpBridge,
 } from "@/lib/server/ai-mcp-bridge";
+import { getAiTranscriptionModel, getUserMonthlyAiUsage } from "@/lib/server/ai-usage";
 import { computeWriteActionPreview } from "@/lib/server/ai-write-preview";
 import {
   buildAssistantModelSettings,
@@ -43,6 +46,7 @@ import {
   sendTelegramMessage,
   sendTelegramTyping,
   setTelegramMessageReaction,
+  TelegramFileTooLargeError,
   type TelegramInlineKeyboardMarkup,
 } from "./api";
 import { getAppUrl } from "./config";
@@ -60,9 +64,10 @@ import {
   markTelegramLinkUsed,
   saveTelegramConversation,
 } from "./store";
+import { transcribeTelegramVoice } from "./transcribe";
 
 // Handles one Telegram update end to end: account linking, bot commands,
-// assistant turns (reads + write proposals) and inline confirmation callbacks.
+// text & voice assistant turns (reads + write proposals) and inline confirmation callbacks.
 // See docs/features/telegram-assistant.md.
 
 type Locale = "es" | "en";
@@ -83,6 +88,9 @@ type TelegramMessageKey =
   | "historyCleared"
   | "help"
   | "onlyText"
+  | "unsupportedMessage"
+  | "voiceTooLong"
+  | "voiceEmpty"
   | "tooLong"
   | "monthlyLimit"
   | "error"
@@ -332,52 +340,111 @@ async function handleCallbackQuery(
   ).catch(() => {});
 }
 
+function prependVoiceQuote(voiceQuote: string | null, markdown: string): string {
+  return voiceQuote ? `${voiceQuote}\n\n${markdown}` : markdown;
+}
+
 async function handleLinkedMessage(
   incoming: TelegramMessageIncoming,
   userId: string,
   locale: Locale,
   deadline: number
 ): Promise<void> {
-  const { chatId, text } = incoming;
-  if (text === null) {
-    await reply(chatId, locale, "onlyText");
-    return;
-  }
+  const { chatId, text, voice } = incoming;
+  let userPrompt: string;
+  let voiceQuote: string | null = null;
 
-  if (text.length > MAX_USER_MESSAGE_CHARS) {
-    await reply(chatId, locale, "tooLong");
-    return;
-  }
+  if (text !== null) {
+    if (text.length > MAX_USER_MESSAGE_CHARS) {
+      await reply(chatId, locale, "tooLong");
+      return;
+    }
 
-  let userPrompt = text;
-  const command = parseBotCommand(text);
-  if (command) {
-    if (isTelegramQueryCommand(command.command)) {
-      userPrompt = await resolveQueryCommandPrompt(locale, command.command, command.arg);
-    } else {
-      switch (command.command) {
-        case "start":
-          await reply(chatId, locale, "alreadyLinked");
-          return;
-        case "new":
-          await clearTelegramConversation(userId);
-          await reply(chatId, locale, "historyCleared");
-          return;
-        case "unlink":
-          await deleteTelegramLinkByTelegramUser(incoming.fromId);
-          await reply(chatId, locale, "unlinked");
-          return;
-        case "help":
-          await reply(chatId, locale, "help");
-          return;
+    userPrompt = text;
+    const command = parseBotCommand(text);
+    if (command) {
+      if (isTelegramQueryCommand(command.command)) {
+        userPrompt = await resolveQueryCommandPrompt(locale, command.command, command.arg);
+      } else {
+        switch (command.command) {
+          case "start":
+            await reply(chatId, locale, "alreadyLinked");
+            return;
+          case "new":
+            await clearTelegramConversation(userId);
+            await reply(chatId, locale, "historyCleared");
+            return;
+          case "unlink":
+            await deleteTelegramLinkByTelegramUser(incoming.fromId);
+            await reply(chatId, locale, "unlinked");
+            return;
+          case "help":
+            await reply(chatId, locale, "help");
+            return;
+        }
       }
     }
+
+    await Promise.all([
+      sendTelegramTyping(chatId).catch(() => {}),
+      setTelegramMessageReaction(chatId, incoming.messageId, "👀").catch(() => {}),
+    ]);
+  } else {
+    const transcriptionModel = getAiTranscriptionModel();
+    if (!voice || !transcriptionModel) {
+      await reply(chatId, locale, transcriptionModel ? "unsupportedMessage" : "onlyText");
+      return;
+    }
+
+    if (!isTelegramVoiceWithinLimits(voice)) {
+      await reply(chatId, locale, "voiceTooLong");
+      return;
+    }
+
+    const usage = await getUserMonthlyAiUsage(userId);
+    if (usage.isLimitReached) {
+      await reply(chatId, locale, "monthlyLimit");
+      return;
+    }
+
+    await Promise.all([
+      sendTelegramTyping(chatId).catch(() => {}),
+      setTelegramMessageReaction(chatId, incoming.messageId, "👀").catch(() => {}),
+    ]);
+
+    let transcriptText: string;
+    try {
+      const transcript = await transcribeTelegramVoice({
+        userId,
+        locale,
+        voice,
+        modelId: transcriptionModel,
+        abortSignal: AbortSignal.timeout(Math.max(1_000, deadline - Date.now())),
+      });
+      transcriptText = transcript.text;
+    } catch (error) {
+      if (error instanceof TelegramFileTooLargeError) {
+        await reply(chatId, locale, "voiceTooLong");
+        return;
+      }
+      throw error;
+    }
+
+    if (!transcriptText) {
+      await reply(chatId, locale, "voiceEmpty");
+      return;
+    }
+
+    if (transcriptText.length > MAX_USER_MESSAGE_CHARS) {
+      await reply(chatId, locale, "tooLong");
+      return;
+    }
+
+    userPrompt = transcriptText;
+    voiceQuote = formatTelegramVoiceTranscriptQuote(transcriptText) || null;
+    await sendTelegramTyping(chatId).catch(() => {});
   }
 
-  await Promise.all([
-    sendTelegramTyping(chatId).catch(() => {}),
-    setTelegramMessageReaction(chatId, incoming.messageId, "👀").catch(() => {}),
-  ]);
   const history = await loadTelegramConversation(userId);
 
   const gate = await gateAssistantTurn(userId, toScopeGuardMessages(history, userPrompt));
@@ -387,7 +454,7 @@ async function handleLinkedMessage(
   }
   if (gate.status === "out_of_scope") {
     const t = await getTranslations({ locale, namespace: "Assistant" });
-    await sendTelegramMessage(chatId, t("scopeRefusal"));
+    await sendTelegramMessage(chatId, prependVoiceQuote(voiceQuote, t("scopeRefusal")));
     return;
   }
 
@@ -404,15 +471,17 @@ async function handleLinkedMessage(
       await reply(chatId, locale, "error");
       return;
     }
-    await sendTelegramMessage(chatId, answer);
+    await sendTelegramMessage(chatId, prependVoiceQuote(voiceQuote, answer));
     await saveTelegramConversation(userId, appendTelegramTurns(history, userPrompt, answer));
     return;
   }
 
   const historyNotes: string[] = [];
   if (answer.trim()) {
-    await sendTelegramMessage(chatId, answer);
+    await sendTelegramMessage(chatId, prependVoiceQuote(voiceQuote, answer));
     historyNotes.push(answer.trim());
+  } else if (voiceQuote) {
+    await sendTelegramMessage(chatId, voiceQuote);
   }
 
   const tTelegram = await getTranslations({ locale, namespace: "Telegram" });

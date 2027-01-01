@@ -190,3 +190,83 @@ export async function setTelegramMessageReaction(
     reaction: emoji ? [{ type: "emoji", emoji }] : [],
   });
 }
+
+const TELEGRAM_FILE_DOWNLOAD_TIMEOUT_MS = 15_000;
+
+export class TelegramFileTooLargeError extends Error {
+  constructor(readonly maxBytes: number) {
+    super(`Telegram file exceeds ${maxBytes} bytes`);
+    this.name = "TelegramFileTooLargeError";
+  }
+}
+
+/**
+ * Resolves a Telegram `file_id` via `getFile` and downloads its binary contents
+ * up to `maxBytes`. Errors never include the bot token or file download URL.
+ */
+export async function downloadTelegramFile(
+  fileId: string,
+  options: { maxBytes: number; abortSignal?: AbortSignal }
+): Promise<Uint8Array> {
+  const fileInfo = await callTelegramApi("getFile", { file_id: fileId });
+  if (!fileInfo || typeof fileInfo !== "object") {
+    throw new TelegramApiError("getFile", 502, "missing file metadata");
+  }
+  const record = fileInfo as Record<string, unknown>;
+  const filePath = typeof record.file_path === "string" ? record.file_path.replace(/^\/+/, "") : "";
+  const fileSize = typeof record.file_size === "number" ? record.file_size : null;
+
+  if (!filePath) {
+    throw new TelegramApiError("getFile", 502, "missing file_path");
+  }
+  if (fileSize !== null && fileSize > options.maxBytes) {
+    throw new TelegramFileTooLargeError(options.maxBytes);
+  }
+
+  const signals = [AbortSignal.timeout(TELEGRAM_FILE_DOWNLOAD_TIMEOUT_MS)];
+  if (options.abortSignal) signals.push(options.abortSignal);
+
+  const response = await fetch(`${TELEGRAM_API_URL}/file/bot${getTelegramBotToken()}/${filePath}`, {
+    method: "GET",
+    signal: AbortSignal.any(signals),
+  });
+  if (!response.ok) {
+    throw new TelegramApiError("downloadFile", response.status, response.statusText || "download failed");
+  }
+
+  const contentLength = Number(response.headers.get("content-length"));
+  if (Number.isFinite(contentLength) && contentLength > options.maxBytes) {
+    throw new TelegramFileTooLargeError(options.maxBytes);
+  }
+
+  if (!response.body) {
+    const buffer = new Uint8Array(await response.arrayBuffer());
+    if (buffer.byteLength > options.maxBytes) {
+      throw new TelegramFileTooLargeError(options.maxBytes);
+    }
+    return buffer;
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    totalBytes += value.byteLength;
+    if (totalBytes > options.maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw new TelegramFileTooLargeError(options.maxBytes);
+    }
+    chunks.push(value);
+  }
+
+  const out = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
+}

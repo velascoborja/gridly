@@ -18,6 +18,7 @@ The assistant is enabled whenever `AI_GATEWAY_API_KEY` or Vercel OIDC (`VERCEL_O
 | `AI_CHAT_SCOPE_GUARD_MODEL` | `nvidia/nemotron-3.5-lightning-free` | Gateway `provider/model` slug for the scope guard classifier. The default is on the free tier; its provider may retain prompts for model improvement |
 | `AI_STATEMENT_MODEL` | `AI_CHAT_MODEL` | Optional Gateway `provider/model` override used by [Card Statement Import](statement-import.md) (must support PDF `file-input` and structured outputs) |
 | `AI_STATEMENT_REASONING_EFFORT` | `low` | Reasoning effort for statement scanning (`src/lib/server/statement-scanner.ts`); shares the same monthly EUR cap and `ai_monthly_usage` table |
+| `AI_TRANSCRIPTION_MODEL` | `deepgram/nova-3` | Optional Gateway speech-to-text `provider/model` slug used by [Telegram Assistant](telegram-assistant.md) voice notes (`off`/`false`/`0`/`no`/`disabled`/`none` disables voice notes); shares the same monthly EUR cap and `ai_monthly_usage` table |
 
 Parsing and snapshot math live in `src/lib/ai-usage.ts`; server env readers and DB queries live in `src/lib/server/ai-usage.ts`.
 

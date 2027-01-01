@@ -7,6 +7,17 @@ import type { ModelMessage } from "ai";
 import { resolveSafeGridlyHref } from "./ai-chat.ts";
 import type { ScopeGuardMessageLike } from "./ai-scope.ts";
 
+export interface TelegramVoiceNote {
+  fileId: string;
+  duration: number;
+  mimeType: string | null;
+  fileSize: number | null;
+}
+
+export const TELEGRAM_VOICE_MAX_DURATION_SECONDS = 180;
+export const TELEGRAM_VOICE_MAX_FILE_BYTES = 10 * 1024 * 1024;
+const TELEGRAM_VOICE_QUOTE_MAX_CHARS = 400;
+
 export interface TelegramMessageIncoming {
   kind: "message";
   updateId: number;
@@ -16,6 +27,8 @@ export interface TelegramMessageIncoming {
   languageCode: string | null;
   /** Null for non-text messages (photos, voice notes, stickers…). */
   text: string | null;
+  /** Present when the user sends a Telegram voice note (`message.voice`). */
+  voice: TelegramVoiceNote | null;
 }
 
 export interface TelegramCallbackIncoming {
@@ -33,6 +46,42 @@ export type TelegramIncoming = TelegramMessageIncoming | TelegramCallbackIncomin
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+function parseTelegramVoice(raw: unknown): TelegramVoiceNote | null {
+  if (!isRecord(raw) || typeof raw.file_id !== "string" || !raw.file_id.trim()) return null;
+  if (typeof raw.duration !== "number" || !Number.isFinite(raw.duration) || raw.duration < 0) {
+    return null;
+  }
+  return {
+    fileId: raw.file_id.trim(),
+    duration: raw.duration,
+    mimeType: typeof raw.mime_type === "string" && raw.mime_type.trim() ? raw.mime_type.trim() : null,
+    fileSize:
+      typeof raw.file_size === "number" && Number.isFinite(raw.file_size) && raw.file_size >= 0
+        ? raw.file_size
+        : null,
+  };
+}
+
+export function isTelegramVoiceWithinLimits(voice: TelegramVoiceNote): boolean {
+  if (voice.duration > TELEGRAM_VOICE_MAX_DURATION_SECONDS) return false;
+  if (voice.fileSize !== null && voice.fileSize > TELEGRAM_VOICE_MAX_FILE_BYTES) return false;
+  return true;
+}
+
+/**
+ * Formats a voice note's transcript as a compact Markdown blockquote to prepend
+ * to the bot's reply so the user can immediately verify what was understood.
+ */
+export function formatTelegramVoiceTranscriptQuote(transcript: string): string {
+  const collapsed = transcript.replace(/\s+/g, " ").trim();
+  if (!collapsed) return "";
+  const clipped =
+    collapsed.length > TELEGRAM_VOICE_QUOTE_MAX_CHARS
+      ? `${collapsed.slice(0, TELEGRAM_VOICE_QUOTE_MAX_CHARS - 1).trimEnd()}…`
+      : collapsed;
+  return `> 🎤 ${clipped}`;
 }
 
 /**
@@ -57,6 +106,7 @@ export function parseTelegramUpdate(raw: unknown): TelegramIncoming | null {
       fromId: from.id,
       languageCode: typeof from.language_code === "string" ? from.language_code : null,
       text: typeof message.text === "string" ? message.text : null,
+      voice: parseTelegramVoice(message.voice),
     };
   }
 

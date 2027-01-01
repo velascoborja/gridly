@@ -51,6 +51,8 @@ test("the whole turn shares one time budget that ends before the route's max dur
   assert.doesNotMatch(handler, /ASSISTANT_TIMEOUT_MS/);
 });
 
+const transcribeService = read("../src/lib/server/telegram/transcribe.ts");
+
 test("Telegram messages exist in both locales", () => {
   for (const key of [
     "notLinked",
@@ -62,6 +64,9 @@ test("Telegram messages exist in both locales", () => {
     "historyCleared",
     "help",
     "onlyText",
+    "unsupportedMessage",
+    "voiceTooLong",
+    "voiceEmpty",
     "tooLong",
     "monthlyLimit",
     "error",
@@ -120,7 +125,7 @@ test("set-webhook and dev-poll scripts subscribe to messages and callback querie
   assert.match(handler, /resolveQueryCommandPrompt\(locale, command\.command, command\.arg\)/);
 });
 
-test("Telegram API client supports inline keyboards, message edits and callback answers", () => {
+test("Telegram API client supports inline keyboards, message edits, callback answers and bounded file downloads", () => {
   assert.doesNotMatch(api, /console\.\w+\([^)]*TELEGRAM_BOT_TOKEN/);
   assert.doesNotMatch(api, /console\.\w+\([^)]*getTelegramBotToken/);
   assert.match(api, /stripTelegramHtml\(/);
@@ -129,6 +134,24 @@ test("Telegram API client supports inline keyboards, message edits and callback 
   assert.match(api, /callTelegramApiWithRetry\("editMessageText"/);
   assert.match(api, /callTelegramApi\("editMessageReplyMarkup"/);
   assert.match(api, /callTelegramApi\("answerCallbackQuery"/);
+  assert.match(api, /callTelegramApi\("getFile"/);
+  assert.match(api, /export async function downloadTelegramFile\(/);
+  assert.match(api, /class TelegramFileTooLargeError/);
+});
+
+test("voice notes check limits and monthly cap before transcribing via AI Gateway and record usage", () => {
+  const i = (s) => handler.indexOf(s);
+  assert.ok(i("isTelegramVoiceWithinLimits(voice)") >= 0);
+  assert.ok(i("getUserMonthlyAiUsage(userId)") > i("isTelegramVoiceWithinLimits(voice)"));
+  assert.ok(i("transcribeTelegramVoice(") > i("getUserMonthlyAiUsage(userId)"));
+  assert.match(handler, /formatTelegramVoiceTranscriptQuote\(/);
+  assert.match(handler, /TelegramFileTooLargeError/);
+  assert.match(transcribeService, /downloadTelegramFile\(/);
+  assert.match(transcribeService, /gateway\.transcriptionModel\(/);
+  assert.match(transcribeService, /NoTranscriptGeneratedError\.isInstance/);
+  assert.match(transcribeService, /extractTranscriptionCostUsd\(/);
+  assert.match(transcribeService, /recordAiUsageStep\(/);
+  assert.match(envExample, /AI_TRANSCRIPTION_MODEL=/);
 });
 
 test("the channel needs the bot token, username, webhook secret and the assistant", () => {
